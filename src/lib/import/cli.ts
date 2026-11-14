@@ -24,11 +24,14 @@ single transaction. Nothing is changed if any file has an error.
 
 Note: run it as "pnpm run import", not "pnpm import" (a built-in pnpm command).`;
 
+/** The environment variables the import reads (process.env fits). */
+export type CliEnv = { readonly NODE_ENV?: string; readonly DATABASE_URL?: string };
+
 export type CliIo = { out: (line: string) => void; err: (line: string) => void };
 
 export async function runImportCli(
   argv: string[],
-  env: NodeJS.ProcessEnv,
+  env: CliEnv,
   io: CliIo,
 ): Promise<number> {
   let args: ReturnType<typeof parse>;
