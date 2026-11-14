@@ -1,0 +1,6 @@
+source_document_id,url,archive_url,publisher,title,doc_type,published_at,retrieved_at,source_note
+ЖИШЭЭ-SRC-001,https://example.org/jishee-budget,,ЖИШЭЭ Баянзүрх дүүрэг,ЖИШЭЭ 2026 оны төсвийн тогтоол,BUDGET_RESOLUTION,2026-01-10,2026-02-01,Зохиомол жишээ — бодит баримт биш
+ЖИШЭЭ-SRC-002,https://example.org/jishee-tender,,ЖИШЭЭ БЗД ХАА,ЖИШЭЭ тендерийн үр дүн,TENDER_RESULT,2026-02-16,2026-02-16,Зохиомол жишээ — бодит баримт биш
+ЖИШЭЭ-SRC-003,https://example.org/jishee-bids,,ЖИШЭЭ БЗД ХАА,ЖИШЭЭ тендерийн санал,TENDER_RESULT,2026-02-16,2026-02-16,Зохиомол жишээ — бодит баримт биш
+ЖИШЭЭ-SRC-004,https://example.org/jishee-contract,,ЖИШЭЭ БЗД,ЖИШЭЭ гэрээ,CONTRACT,2026-03-01,2026-03-01,Зохиомол жишээ — бодит баримт биш
+ЖИШЭЭ-SRC-005,https://example.org/jishee-progress,,ЖИШЭЭ БЗД,ЖИШЭЭ явцын тайлан,PROGRESS_REPORT,2026-05-30,2026-05-30,Зохиомол жишээ — бодит баримт биш
