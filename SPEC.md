@@ -1,6 +1,6 @@
-# Төсвийн мөр — build spec
+# Tenderly — build spec
 
-You are building "Төсвийн мөр" (repo: `tusviin-mur`), a public, read-only civic
+You are building "Tenderly" (repo: `tenderly`), a public, read-only civic
 web app for an anti-corruption hackathon in Mongolia. For each project funded
 by the Bayanzurkh district budget (Ulaanbaatar), it shows one page tracing the
 money: budget approved → tender → contract → progress. Every fact links to its

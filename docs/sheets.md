@@ -1,4 +1,4 @@
-# Төсвийн мөр — Google Sheets → CSV import spec
+# Tenderly — Google Sheets → CSV import spec
 
 Энэ баримт нь PM-ийн бөглөх Google Sheet болон developer-ийн CSV importer-ийн хоорондох гэрээ юм.
 

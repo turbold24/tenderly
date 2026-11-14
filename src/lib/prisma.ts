@@ -5,10 +5,10 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { createPrismaClient } from "./db";
 
-const globalForPrisma = globalThis as unknown as { tusviinMurPrisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as { tenderlyPrisma?: PrismaClient };
 
 export function getPrisma(): PrismaClient {
   // Kept on globalThis so dev-server reloads reuse one connection pool.
-  globalForPrisma.tusviinMurPrisma ??= createPrismaClient();
-  return globalForPrisma.tusviinMurPrisma;
+  globalForPrisma.tenderlyPrisma ??= createPrismaClient();
+  return globalForPrisma.tenderlyPrisma;
 }

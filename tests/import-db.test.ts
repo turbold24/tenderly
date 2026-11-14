@@ -142,7 +142,7 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
     let tmp: string;
 
     beforeEach(async () => {
-      tmp = await mkdtemp(path.join(os.tmpdir(), "tusviin-mur-"));
+      tmp = await mkdtemp(path.join(os.tmpdir(), "tenderly-"));
     });
 
     afterAll(async () => {

@@ -1,4 +1,6 @@
-# Төсвийн мөр (tusviin-mur)
+# Tenderly
+
+Төсвөөс санхүүжилт хүртэлх мөнгөний мөр
 
 A public, read-only civic web app that follows the money for projects
 funded by the Bayanzurkh district budget (Ulaanbaatar): budget approved →

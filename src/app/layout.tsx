@@ -12,7 +12,7 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "Төсвийн мөр", template: "%s · Төсвийн мөр" },
+  title: { default: "Tenderly", template: "%s · Tenderly" },
   description: "Баянзүрх дүүргийн төсвийн хөрөнгө оруулалт: төсөв, тендер, гэрээ, санхүүжилт, эх сурвалжтай нь.",
 };
 
@@ -25,10 +25,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="min-h-screen font-sans antialiased">
         <header className="border-b border-stone-200 bg-white">
           <div className="mx-auto flex max-w-3xl items-baseline justify-between gap-4 px-4 py-3">
-            <Link href="/" className="text-lg font-semibold tracking-tight text-stone-900 no-underline">
-              Төсвийн мөр
-            </Link>
-            <span className="text-sm text-stone-500">Баянзүрх дүүрэг</span>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <Link href="/" className="text-lg font-semibold tracking-tight text-stone-900 no-underline">
+                Tenderly
+              </Link>
+              <span className="text-sm text-stone-500">Төсвөөс санхүүжилт хүртэлх мөнгөний мөр</span>
+            </div>
+            <span className="shrink-0 text-sm text-stone-500">Баянзүрх дүүрэг</span>
           </div>
         </header>
         <main className="mx-auto max-w-3xl px-4 py-6">{children}</main>
