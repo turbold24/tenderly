@@ -139,14 +139,14 @@ model SourceDocument {
   /// Not in the sheet; reserved for a future archiving script.
   sha256      String?
 
-  projects            Project[]
-  budgetLines         BudgetLine[]
-  tenders             Tender[]
-  bids                Bid[]
-  contracts           Contract[]       @relation("ContractSource")
-  contractAmendments  Contract[]       @relation("ContractAmendmentSource")
-  contractHandovers   Contract[]       @relation("ContractHandoverSource")
-  progressReports     ProgressReport[]
+  projects           Project[]
+  budgetLines        BudgetLine[]
+  tenders            Tender[]
+  bids               Bid[]
+  contracts          Contract[]       @relation("ContractSource")
+  contractAmendments Contract[]       @relation("ContractAmendmentSource")
+  contractHandovers  Contract[]       @relation("ContractHandoverSource")
+  progressReports    ProgressReport[]
 }
 
 model Project {
@@ -154,7 +154,8 @@ model Project {
   /// Lower-cased id (BZD-2026-001 → bzd-2026-001); never changes with the name.
   slug                 String       @unique
   name                 String
-  adminUnitCode        String
+  /// Blank until the official khoroo codes are entered in AdminUnits.
+  adminUnitCode        String?
   fiscalYear           Int
   lat                  Float?
   lng                  Float?
@@ -167,7 +168,7 @@ model Project {
   sourceDocumentId     String?
   notes                String?
 
-  adminUnit       AdminUnit        @relation(fields: [adminUnitCode], references: [code])
+  adminUnit       AdminUnit?       @relation(fields: [adminUnitCode], references: [code])
   sourceDocument  SourceDocument?  @relation(fields: [sourceDocumentId], references: [id])
   budgetLines     BudgetLine[]
   tenders         Tender[]
@@ -239,8 +240,9 @@ model Tender {
 model Bid {
   id               Int              @id @default(autoincrement())
   tenderId         String
-  /// 7-digit company register number. Never an individual.
-  supplierRegister String
+  /// 7-digit company register number, null when the source does not give
+  /// it. Never an individual.
+  supplierRegister String?
   supplierName     String
   priceMnt         BigInt?
   priceUnit        AmountUnit?
@@ -254,6 +256,8 @@ model Bid {
   tender         Tender         @relation(fields: [tenderId], references: [id])
   sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
 
+  // NULL registers never collide here; the importer checks duplicates by
+  // name when the register is blank.
   @@unique([tenderId, supplierRegister])
 }
 
@@ -261,7 +265,8 @@ model Contract {
   id                        Int                @id @default(autoincrement())
   projectId                 String
   tenderId                  String?
-  supplierRegister          String
+  /// 7-digit company register number, null when the source does not give it.
+  supplierRegister          String?
   supplierName              String
   amountMnt                 BigInt
   amountUnit                AmountUnit
@@ -314,14 +319,21 @@ model ProgressReport {
 }
 
 model Signal {
-  id          Int            @id @default(autoincrement())
-  projectId   String
-  ruleId      String
-  ruleVersion Int
-  category    SignalCategory
-  status      SignalStatus
-  inputs      Json
-  computedAt  DateTime
+  id                  Int            @id @default(autoincrement())
+  projectId           String
+  ruleId              String
+  ruleVersion         Int
+  category            SignalCategory
+  status              SignalStatus
+  /// The values the rule used, plus `reason` (NOT_COMPUTABLE) and `evidence`
+  /// (the rows the result rests on, with their source documents).
+  inputs              Json
+  /// A FIRED or NOT_FIRED result that would change without the UNVERIFIED
+  /// rows. The page marks it "баталгаажаагүй өгөгдөл дээр суурилсан".
+  basedOnUnverified   Boolean        @default(false)
+  /// Source documents of the UNVERIFIED rows behind it, for that marker's link.
+  unverifiedSourceIds String[]       @default([])
+  computedAt          DateTime
 
   project Project @relation(fields: [projectId], references: [id])
 

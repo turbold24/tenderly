@@ -230,11 +230,12 @@ export function validateDataset(raw: RawDataset): ValidationResult {
     }
   }
 
-  // ---- bids: one winner per tender, one bid per company per tender
+  // ---- bids: one winner per tender, one bid per company per tender. A
+  // company is its register number, or its name when the register is blank.
   const bidsByTender = groupBy(bids, (b) => b.data.tenderId);
   for (const [tenderId, tenderBids] of bidsByTender) {
     let winnerRow: number | null = null;
-    const registerRow = new Map<string, number>();
+    const companyRow = new Map<string, number>();
     for (const bid of tenderBids) {
       if (bid.data.isWinner) {
         if (winnerRow === null) {
@@ -249,16 +250,19 @@ export function validateDataset(raw: RawDataset): ValidationResult {
           );
         }
       }
-      const first = registerRow.get(bid.data.supplierRegister);
+      const register = bid.data.supplierRegister ?? null;
+      const company =
+        register !== null ? `register:${register}` : `name:${foldName(bid.data.supplierName)}`;
+      const first = companyRow.get(company);
       if (first !== undefined) {
         add(
           "bids",
           bid.rowNumber,
-          "supplier_register",
-          `company ${bid.data.supplierRegister} already has a bid for tender "${tenderId}" in row ${first}`,
+          register !== null ? "supplier_register" : "supplier_name",
+          `company ${register ?? `"${bid.data.supplierName}"`} already has a bid for tender "${tenderId}" in row ${first}`,
         );
       } else {
-        registerRow.set(bid.data.supplierRegister, bid.rowNumber);
+        companyRow.set(company, bid.rowNumber);
       }
     }
   }
@@ -394,6 +398,11 @@ export function validateRowsOnly(tables: Partial<RawDataset>): ImportIssue[] {
     const rawTable = tables[table];
     return rawTable ? parseRows(table, rawTable).issues : [];
   });
+}
+
+/** Case- and spacing-insensitive company name, for duplicate checks only. */
+function foldName(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {

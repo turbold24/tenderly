@@ -22,25 +22,27 @@ Importing this folder as is loads nothing: every data row is an example.
 | `Contracts`  | `contracts.csv`        |
 | `Progress`   | `progress_reports.csv` |
 
-## Changes the Google Sheet still needs
+## Changes from the original workbook
 
 Exported from `tusviin-mur-data-collection-template.xlsx` (2026-11-14), then
-changed as agreed on 2026-11-14. Make the same changes in the Google Sheet:
+changed as agreed on 2026-11-14. The live Google Sheet received the same
+changes on 2026-11-14 (its row-5 headers were checked against these files):
 
-1. Rename the amount columns (row 5):
+1. Amount columns renamed (row 5):
    - `Budgets`: `amount_mnt` → `amount`
    - `Tenders`: `budget_amount_mnt` → `budget_amount`
    - `Bids`: `price_mnt` → `price`
    - `Contracts`: `contract_amount_mnt` → `contract_amount`
-2. In `Contracts`, add four columns (with these row 6 descriptions):
-   - `amendment_source_document_id` (after `extended_end_date`):
-     "extended_end_date байвал заавал: сунгалтын нэмэлт өөрчлөлтийн Sources дахь ID"
-   - `amendment_source_page`: "Нэмэлт өөрчлөлтийн хуудас/заалт байвал"
-   - `handover_source_document_id` (after `handed_over_at`):
-     "handed_over_at байвал заавал: хүлээлгэн өгсөн актын Sources дахь ID"
-   - `handover_source_page`: "Актын хуудас/заалт байвал"
-3. The `Заавар` tab still mentions `amount_mnt` and the old export rule
-   (rows 1–4 and 6 removed before export); update its text to match
-   docs/sheets.md.
+2. `Contracts` gained four columns (row 6 descriptions in parentheses):
+   - `amendment_source_document_id` after `extended_end_date`
+     ("extended_end_date байвал заавал: сунгалтын нэмэлт өөрчлөлтийн Sources дахь ID")
+   - `amendment_source_page` ("Нэмэлт өөрчлөлтийн хуудас/заалт байвал")
+   - `handover_source_document_id` after `handed_over_at`
+     ("handed_over_at байвал заавал: хүлээлгэн өгсөн актын Sources дахь ID")
+   - `handover_source_page` ("Актын хуудас/заалт байвал")
+3. In the Google Sheet only: the four amount columns and the four new
+   `Contracts` columns use the *Plain text* number format from row 7 down, so
+   decimals are not rounded on download and page numbers are not turned into
+   dates; the `Заавар` tab text was updated to match docs/sheets.md.
 
 Column order does not matter to the importer, only the names on row 5.

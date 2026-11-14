@@ -8,7 +8,8 @@
 - CSV-г Google Sheets-ээс шууд татна (File → Download → Comma-separated values). Мөр устгахгүй, нэмэхгүй.
 - Importer 1–4-р мөрийг (гарчиг, заавар) алгасаж, 5-р мөрийг header гэж уншина, 6-р мөрийг (баганын тайлбар) алгасна.
 - 7-р мөр нь ЖИШЭЭ мөр. Мөрийн өөрийн түлхүүр багана `ЖИШЭЭ`-ээр эхэлсэн бол importer тэр мөрийг хаана ч байсан алгасна. Түлхүүр багана: `AdminUnits` — `admin_unit_code`; `Sources` — `source_document_id`; `Tenders`, `Bids` — `tender_id`; `Projects`, `Budgets`, `Contracts`, `Progress` — `project_id`. Бодит мөр `ЖИШЭЭ` ID руу заавал алдаа өгнө.
-- Бодит өгөгдөл 8-р мөрөөс эхэлнэ. 7-р мөрөнд бодит өгөгдөл байвал importer алдаа өгнө. Огноо `YYYY-MM-DD`; мөнгөн дүн зөвхөн тоо байна.
+- Бодит өгөгдөл 8-р мөрөөс эхэлнэ. 7-р мөрөнд бодит өгөгдөл байвал importer алдаа өгнө. Огноо `YYYY-MM-DD`; мөнгөн дүн зөвхөн тоо байна (`742212418` ба `742,212,418` хоёул болно: таслал, зай нь зөвхөн мянгатын тусгаарлагч).
+- Багана нэмэх, хасахдаа зөвхөн 5-р мөрийн нэрийг бүү өөрчил: баганыг бүхэлд нь (Insert column) нэмж, доорх бүх мөрийг хамт шилжүүлнэ. Өөр хуулбараас мөр paste хийхдээ `data/template/`-ийн баганын дарааллыг баримтална.
 - `slug`-ийг PM оруулахгүй. Importer зөвхөн `project_id`-аас үүсгэнэ: `BZD-2026-001` → `bzd-2026-001`. Нэр өөрчлөгдсөн ч URL өөрчлөгдөхгүй.
 - `file_path`, `sha256`-г PM оруулахгүй. Хэрэв архивын скрипт хэрэгтэй бол `Sources`-ийн `source_document_id`-аар баяжуулна.
 
@@ -21,13 +22,35 @@
 | `Sources` | `source_documents.csv` | `SourceDocument` | Нэг эх сурвалжийн баримтыг нэг л удаа оруулна. |
 | `Budgets` | `budget_lines.csv` | `BudgetLine` | `APPROVED` ба `AMENDED`-г нийлүүлж болохгүй. |
 | `Tenders` | `tenders.csv` | `Tender` | `tender_id` нь PM-ийн тогтвортой, дахин давтагдахгүй import key. |
-| `Bids` | `bids.csv` | `Bid` | `tender_id`-аар Tender-тэй холбогдоно. |
-| `Contracts` | `contracts.csv` | `Contract` | `tender_id` хоосон байж болно. Анхны гэрээ (`source_document_id`, `source_page`), сунгалт (`amendment_source_document_id`, `amendment_source_page`), хүлээлгэн өгөлт (`handover_source_document_id`, `handover_source_page`) тус бүр өөрийн нотолгоотой. |
-| `Progress` | `progress_reports.csv` | `ProgressReport` | `percent` нь 0–100 байна. |
+| `Bids` | `bids.csv` | `Bid` | `tender_id`-аар Tender-тэй холбогдоно. `supplier_register` хоосон байж болно. |
+| `Contracts` | `contracts.csv` | `Contract` | 19 багана (доор). `tender_id`, `supplier_register` хоосон байж болно. Анхны гэрээ, сунгалт, хүлээлгэн өгөлт тус бүр өөрийн нотолгоотой. |
+| `Progress` | `progress_reports.csv` | `ProgressReport` | `percent` нь 0–100, бутархай байж болно (`13.8`). Санхүүжилтийн гүйцэтгэл, биет явц биш (доор). |
+
+## Contracts tab: 19 багана
+
+5-р мөрийн дараалал (`data/template/contracts.csv`-тэй яг ижил):
+
+1. `project_id`, `tender_id`, `supplier_register`, `supplier_name`
+2. `contract_amount`, `contract_amount_unit`
+3. `signed_at`, `start_date`, `end_date`
+4. `extended_end_date`, `amendment_source_document_id`, `amendment_source_page` — сунгалт ба түүнийг тогтоосон нэмэлт өөрчлөлт
+5. `handed_over_at`, `handover_source_document_id`, `handover_source_page` — хүлээлгэн өгөлт ба түүний акт
+6. `source_document_id`, `source_page` — гэрээ өөрөө
+7. `verification_status`, `notes`
+
+`extended_end_date` бөглөсөн бол `amendment_source_document_id` заавал; `handed_over_at` бөглөсөн бол `handover_source_document_id` заавал. Огноо, баримт хоёулаа хоосон байвал зүгээр: огноогүй гэрээ (жишээ нь Шилэн дансны тайлангаас зөвхөн дүнг авсан гэрээ) хүчинтэй мөр.
+
+## Progress tab: санхүүжилтийн гүйцэтгэл
+
+Одоогийн бүх Progress мөр нь **санхүүжилтийн гүйцэтгэл**: `percent` = (тухайн жилийн хуримтлагдсан санхүүжилт) / (тухайн жилийн төсөв), дүүргийн сар бүрийн Шилэн дансны тайлангаас. Биет ажлын явц биш.
+
+- UI энэ алхмыг “Санхүүжилтийн гүйцэтгэл” гэж нэрлэнэ; “Явц”, “ажлын гүйцэтгэл” гэж хэзээ ч нэрлэхгүй. “N% дууссан” гэж хэзээ ч харуулахгүй. 100% нь тухайн жилийн мөнгө олгогдсон гэсэн үг, ажил дууссан гэсэн үг биш.
+- Хувийг үргэлж `report_date`-тэй хамт харуулна.
+- Signal engine `percent`-ийг ажлын явц гэж хэзээ ч уншихгүй. Зөвхөн мөнгө олгогдсон эсэхийг (`percent` > 0) мэднэ. `progress-stale` зөвхөн `report_date`-ийг ашиглана.
 
 ## Тогтвортой ID ба холбоос
 
-- `admin_unit_code`: албан нутаг дэвсгэрийн код. PM үүнийг `AdminUnits` tab-аас сонгоно.
+- `admin_unit_code`: албан нутаг дэвсгэрийн код. PM үүнийг `AdminUnits` tab-аас сонгоно. Албан кодын жагсаалт орох хүртэл хоосон байж болно (хоосон = тодорхойгүй).
 - `project_id`: PM өгөх, давхардахгүй ID. Жишээ: `BZD-2026-001`.
 - `tender_id`: PM өгөх, давхардахгүй ID. Албан `tender_code` давхцах, багцтай байх, дахин зарлагдах боломжтой тул join key болгож ашиглахгүй.
 - `source_document_id`: PM өгөх, давхардахгүй ID. Бусад fact row бүр эх сурвалжийн ID-тай байх ёстой.
@@ -38,11 +61,12 @@
 - Бүх dropdown нь stop validation-той. Жагсаалтад байхгүй утгыг importer мөн reject хийнэ.
 - `verification_status` зөвхөн `Budgets`, `Tenders`, `Contracts`, `Progress`-д байна: `VERIFIED`, `UNVERIFIED`, `REJECTED`.
 - `REJECTED` мөрийг (tender, budget, contract, progress) app болон signal engine бүх нийлбэр, timeline, signal тооцооноос хасна. Тэдгээрийг зөвхөн дотоод шалгалтын зорилгоор хадгалах бөгөөд баталгаатай баримт мэт хэзээ ч үзүүлэхгүй.
-- `UNVERIFIED` мөрийг хадгалж, UI дээр “Баталгаажаагүй” гэж тод харуулна. Хоосон `verification_status` (`Budgets`, `Contracts`, `Progress`) нь `UNVERIFIED` гэж тооцогдоно.
+- `UNVERIFIED` мөрийг хадгалж, UI дээр “Баталгаажаагүй” гэж тод харуулна. Хоосон `verification_status` (`Budgets`, `Contracts`, `Progress`) нь `UNVERIFIED` гэж тооцогдоно. Signal-д `UNVERIFIED` мөр тооцогдоно, гэхдээ тэмдэглэгдэнэ (доор).
 - `Projects` болон `Sources` verification status-гүй. Тэдгээрийн эх сурвалжийн холбоос, тайлбар нь Sources/notes-д байна.
 - `Projects` search status утгууд: `NOT_SEARCHED`, `SEARCHED_NOT_FOUND`, `FOUND`.
 - Sheet-ийн дүнгийн баганууд: `amount`, `budget_amount`, `price`, `contract_amount`. Тэдгээрийн нэгж `amount_unit`, `budget_amount_unit`, `price_unit`, `contract_amount_unit`: `MNT`, `THOUSAND_MNT`, `MILLION_MNT`. Importer бүх дүнг MNT BigInt болгон normalise хийж, original text-г хадгална. `*_mnt` / `*Mnt` нь зөвхөн normalise хийсний дараах Prisma талбар.
 - `invitation_id` болон `supplier_register` текст хэлбэртэй. Эхний `0` болон урт цифрийг Excel/Sheets тоо болгон хөрвүүлэхгүй.
+- `supplier_register` нь компанийн 7 оронтой дугаар, эсвэл эх сурвалж өгөөгүй бол хоосон. Хувь хүний регистрийн дугаар хэзээ ч болохгүй. Хоосон үед нэг тендерт нэг компани хоёр санал өгсөн эсэхийг `supplier_name`-ээр (том жижиг үсэг, илүү зайг үл тооцон) шалгана.
 
 ## Importer шаардлага
 
@@ -50,3 +74,12 @@
 - Буруу мөр дээр файл, Sheet-ийн мөрийн дугаар (шууд татсан CSV-ийн мөрийн дугаартай ижил), багана, шалтгааныг харуулж import-ыг бүтнээр нь зогсооно.
 - `source_document_id` заасан мөр бүр Sources-д байх ёстой. `tender_id` заасан Bid/Contract бүр Tenders-д байх ёстой.
 - `SEARCHED_NOT_FOUND` нь “олдоогүй” гэсэн бүтэцтэй data-quality тэмдэглэл. Үүнийг зөрчил, авлигын нотолгоо гэж хэзээ ч харуулахгүй.
+
+## Signal ба баталгаажаагүй өгөгдөл
+
+- `REJECTED` мөрийг (tender, budget, contract, progress) signal тооцооноос бүрэн хасна. Хасагдсан tender-ийн саналууд (Bids) хамт хасагдана.
+- `VERIFIED` ба `UNVERIFIED` мөр хоёулаа тооцогдоно.
+- `FIRED` эсвэл `NOT_FIRED` үр дүн `UNVERIFIED` мөрөөс хамаарч байвал (тэр мөрүүдийг хасахад үр дүн өөрчлөгдөх бол) signal `basedOnUnverified: true` тэмдэгтэй, тэр мөрүүдийн `source_document_id`-ийн жагсаалттай хадгалагдана. UI тухайн signal-ийн хажууд “баталгаажаагүй өгөгдөл дээр суурилсан” гэсэн тэмдгийг эх сурвалжийн холбоостой харуулна. `NOT_COMPUTABLE` үр дүнд энэ тэмдэг тавигдахгүй.
+- Бүрэн байдлын дүрэм сулрахгүй: `weak-competition-near-budget` нь `bid_list_status = COMPLETE` ба яг нэг `VALID` санал шаардана, эс бөгөөс `NOT_COMPUTABLE`. Одоогоор бүх шинэ tender `UNKNOWN` тул тэдгээрт `NOT_COMPUTABLE` гарах нь хэвийн.
+- Хоосон утгыг (огноо, регистр, хороо) importer болон signal хэзээ ч нөхөж бөглөхгүй, таамаглахгүй. Шаардлагатай утга дутуу бол signal `NOT_COMPUTABLE` болно.
+- Гэрээний (сунгасан бол `extended_end_date`, үгүй бол `end_date`) хугацаа өнгөрсөн ба `handed_over_at` хоосон бол signal нь **мэдээлэл дутуу** (DATA_GAP) ангилалд “Гэрээний хугацаа дууссан, хүлээлцсэн баримт олдоогүй” гэж гарна. Ажил хоцорсон, дуусаагүй гэж хэзээ ч хэлэхгүй. `end_date` хоосон бол `NOT_COMPUTABLE`. Дууссан огнооноос хойших онд санхүүжилт олгогдсон (`percent` > 0) Progress мөр байвал “гэрээний хугацаа дууссанаас хойш санхүүжилт олгогдсон” гэж дэлгэрэнгүйд нэмнэ; ангиллыг өөрчлөхгүй. Хүлээлгэн өгсөн актыг олбол `handed_over_at` ба `handover_source_document_id`-г бөглөхөд signal арилна.

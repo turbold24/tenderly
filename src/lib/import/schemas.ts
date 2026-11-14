@@ -28,12 +28,12 @@ import { type AmountText, toMnt } from "./amount";
 import {
   amountField,
   booleanField,
-  companyRegisterField,
   dateField,
   enumField,
   enumFieldOr,
   idField,
   optionalAmountField,
+  optionalCompanyRegisterField,
   optionalDateField,
   optionalDecimalField,
   optionalEnumField,
@@ -143,7 +143,8 @@ export const adminUnitRow = adminUnitColumns.transform(
 export const projectColumns = z.object({
   project_id: idField(),
   project_name: requiredText(),
-  admin_unit_code: idField(),
+  // Blank until the PM has the official khoroo codes (AdminUnits is empty).
+  admin_unit_code: optionalIdField(),
   fiscal_year: yearField(),
   latitude: optionalDecimalField(),
   longitude: optionalDecimalField(),
@@ -333,7 +334,7 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
 
 export const bidColumns = z.object({
   tender_id: idField(),
-  supplier_register: companyRegisterField(),
+  supplier_register: optionalCompanyRegisterField(),
   supplier_name: requiredText(),
   price: optionalAmountField(),
   price_unit: optionalEnumField(AmountUnit),
@@ -369,7 +370,7 @@ export const bidRow = bidColumns.transform((r, ctx): Prisma.BidCreateManyInput =
 export const contractColumns = z.object({
   project_id: idField(),
   tender_id: optionalIdField(),
-  supplier_register: companyRegisterField(),
+  supplier_register: optionalCompanyRegisterField(),
   supplier_name: requiredText(),
   contract_amount: amountField(),
   contract_amount_unit: enumField(AmountUnit),
