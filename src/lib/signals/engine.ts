@@ -136,6 +136,7 @@ function toContractFact(c: Prisma.ContractCreateManyInput): ContractFact {
 function toProgressFact(r: Prisma.ProgressReportCreateManyInput): ProgressFact {
   return {
     reportDate: requiredDate(r.reportDate),
+    fundsPaid: r.percent > 0,
     sourceDocumentId: r.sourceDocumentId,
     sourcePage: r.sourcePage ?? null,
     verificationStatus: r.verificationStatus,

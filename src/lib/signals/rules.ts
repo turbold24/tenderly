@@ -248,19 +248,22 @@ function competitionForTender(
 // ------------------------------------------------------------------- rule 4
 
 /**
- * possibly-overdue (ATTENTION), per contract: the effective end date
+ * possibly-overdue (DATA_GAP), per contract: the effective end date
  * (extendedEndDate ?? endDate) is before asOfDate and no handover is
- * recorded.
+ * recorded. The only evidence is a missing handover act, so this is a data
+ * gap, never a finding that the work is late or unfinished (the rule ID is
+ * internal and never shown).
  *
- * SPEC.md's original rule also required "latest progress percent < 100".
- * Our progress rows are financial execution, so 100 % means this year's
- * money was paid, not that the work is finished; the rule no longer reads
- * progress at all (decision pending with the PM, see SPEC.md).
+ * Its status never depends on progress: our progress rows are financial
+ * execution, so 100 % means this year's money was paid, not that the work is
+ * finished. As a supporting fact only, it lists financing reports that prove
+ * money was paid after the end date (see fundingAfterEnd); they never change
+ * the status or the category.
  */
 export const possiblyOverdue: Rule = {
   id: "possibly-overdue",
-  version: 1,
-  category: "ATTENTION",
+  version: 2, // v1 was ATTENTION and had no supporting facts
+  category: "DATA_GAP",
   evaluate(facts, asOfDate) {
     if (facts.contracts.length === 0) {
       return notComputable("no_contract", { asOfDate: formatIsoDate(asOfDate), contracts: [] }, []);
@@ -274,6 +277,7 @@ export const possiblyOverdue: Rule = {
         status = "NOT_COMPUTABLE";
         reason = "no_end_date";
       } else status = effectiveEnd.getTime() < asOfDate.getTime() ? "FIRED" : "NOT_FIRED";
+      const funding = status === "FIRED" && effectiveEnd !== null ? fundingAfterEnd(facts.progressReports, effectiveEnd) : [];
       return {
         status,
         reason,
@@ -286,6 +290,12 @@ export const possiblyOverdue: Rule = {
           handedOverAt: iso(c.handedOverAt),
           status,
           reason,
+          fundingReportsAfterEnd: funding.map((r) => ({
+            reportDate: formatIsoDate(r.reportDate),
+            sourceDocumentId: r.sourceDocumentId,
+            sourcePage: r.sourcePage,
+            verificationStatus: r.verificationStatus,
+          })),
         },
       };
     });
@@ -298,5 +308,19 @@ export const possiblyOverdue: Rule = {
     };
   },
 };
+
+/**
+ * Financing reports that prove money was paid after the contract ended. A
+ * report's percent is the cumulative share of its calendar year's budget
+ * paid by reportDate, so it proves a payment after the end date only when
+ * something was paid (percent > 0) and that year began after the end date.
+ * A report later in the same year as the end date proves nothing: the money
+ * may have been paid before the end date.
+ */
+export function fundingAfterEnd(reports: ProgressFact[], effectiveEnd: Date): ProgressFact[] {
+  return reports
+    .filter((r) => r.fundsPaid && effectiveEnd.getTime() < Date.UTC(r.reportDate.getUTCFullYear(), 0, 1))
+    .sort((a, b) => a.reportDate.getTime() - b.reportDate.getTime());
+}
 
 export const RULES: readonly Rule[] = [tenderUnverified, progressStale, weakCompetitionNearBudget, possiblyOverdue];

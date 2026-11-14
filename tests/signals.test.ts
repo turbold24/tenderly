@@ -3,6 +3,7 @@ import { parseIsoDate } from "@/lib/dates";
 import { validateDataset } from "@/lib/import/validate";
 import { SIGNAL_CONFIG } from "@/lib/signals/config";
 import { computeSignals, evaluateProject } from "@/lib/signals/engine";
+import { POSSIBLY_OVERDUE_TEXT, describeSignal } from "@/lib/signals/messages";
 import {
   RULES,
   possiblyOverdue,
@@ -80,7 +81,14 @@ function contract(over: Partial<ContractFact> = {}): ContractFact {
 }
 
 function report(date: string, over: Partial<ProgressFact> = {}): ProgressFact {
-  return { reportDate: d(date), sourceDocumentId: `SRC-REPORT-${date}`, sourcePage: null, verificationStatus: "VERIFIED", ...over };
+  return {
+    reportDate: d(date),
+    fundsPaid: true,
+    sourceDocumentId: `SRC-REPORT-${date}`,
+    sourcePage: null,
+    verificationStatus: "VERIFIED",
+    ...over,
+  };
 }
 
 function project(over: Partial<ProjectFacts> = {}): ProjectFacts {
@@ -280,9 +288,9 @@ describe("weak-competition-near-budget", () => {
 // ------------------------------------------------------------------ rule 4
 
 describe("possibly-overdue", () => {
-  it("FIRED: the end date has passed and no handover is recorded", () => {
+  it("FIRED as a DATA_GAP: the end date has passed and no handover is recorded", () => {
     const r = run(possiblyOverdue, project({ contracts: [contract({ endDate: d("2026-10-31") })] }));
-    expect(r).toMatchObject({ status: "FIRED", category: "ATTENTION" });
+    expect(r).toMatchObject({ status: "FIRED", category: "DATA_GAP", ruleVersion: 2 });
     expect(r.inputs).toMatchObject({ asOfDate: "2026-11-14", contracts: [{ effectiveEndDate: "2026-10-31", handedOverAt: null }] });
   });
 
@@ -307,6 +315,67 @@ describe("possibly-overdue", () => {
       basedOnUnverified: false,
       unverifiedSourceIds: [],
     });
+  });
+
+  it("says only that the end date passed and no handover document was found", () => {
+    const r = run(possiblyOverdue, project({ contracts: [contract({ endDate: d("2025-11-25") })] }));
+    const text = describeSignal(r);
+    expect(text).toEqual({
+      message: "Гэрээний хугацаа дууссан, хүлээлцсэн баримт олдоогүй",
+      details: ["Гэрээний дуусах огноо: 2025-11-25"],
+    });
+    // Nothing that says or implies late or unfinished work.
+    for (const line of [text.message!, ...text.details]) {
+      expect(line).not.toMatch(/хоцор|хоцрогд|хэтэр|дуусаагүй|гүйцээгүй|саатал|зөрчил/i);
+    }
+  });
+
+  it("names the extended end date and the original one", () => {
+    const r = run(possiblyOverdue, project({ contracts: [contract({ endDate: d("2026-08-31"), extendedEndDate: d("2026-10-15") })] }));
+    expect(describeSignal(r).details).toEqual(["Гэрээний сунгасан дуусах огноо: 2026-10-15 (анхны огноо 2026-08-31)"]);
+  });
+
+  it("adds financing paid after the end date as a supporting fact, without changing the category", () => {
+    const facts = project({
+      contracts: [contract({ endDate: d("2025-11-25"), verificationStatus: "UNVERIFIED", sourceDocumentId: "SRC-203" })],
+      progressReports: [report("2026-10-31", { verificationStatus: "UNVERIFIED", sourceDocumentId: "SRC-472", sourcePage: "№ 2 мөр" })],
+    });
+    const r = run(possiblyOverdue, facts);
+    expect(r).toMatchObject({ status: "FIRED", category: "DATA_GAP", basedOnUnverified: true, unverifiedSourceIds: ["SRC-203"] });
+    expect(r.inputs).toMatchObject({
+      contracts: [
+        {
+          fundingReportsAfterEnd: [
+            { reportDate: "2026-10-31", sourceDocumentId: "SRC-472", sourcePage: "№ 2 мөр", verificationStatus: "UNVERIFIED" },
+          ],
+        },
+      ],
+    });
+    expect(describeSignal(r).details).toEqual([
+      "Гэрээний дуусах огноо: 2025-11-25",
+      POSSIBLY_OVERDUE_TEXT.fundedAfterEnd(["2026-10-31"]),
+    ]);
+    expect(POSSIBLY_OVERDUE_TEXT.fundedAfterEnd(["2026-10-31"])).toContain("хугацаа дууссанаас хойш санхүүжилт олгогдсон");
+  });
+
+  it("claims financing after the end date only when a report proves it", () => {
+    const end = { endDate: d("2025-11-25") };
+    const funding = (reports: ProgressFact[], over: Partial<ContractFact> = end) =>
+      run(possiblyOverdue, project({ contracts: [contract(over)], progressReports: reports })).inputs;
+    // Nothing was paid (0 %).
+    expect(funding([report("2026-10-31", { fundsPaid: false })])).toMatchObject({ contracts: [{ fundingReportsAfterEnd: [] }] });
+    // Same calendar year as the end date: the year's money may predate it.
+    expect(funding([report("2026-10-31")], { endDate: d("2026-03-01") })).toMatchObject({ contracts: [{ fundingReportsAfterEnd: [] }] });
+    // A REJECTED report is ignored.
+    expect(funding([report("2026-10-31", { verificationStatus: "REJECTED" })])).toMatchObject({ contracts: [{ fundingReportsAfterEnd: [] }] });
+    // The extended end date is the one compared.
+    expect(funding([report("2026-10-31")], { endDate: d("2025-08-31"), extendedEndDate: d("2026-02-01") })).toMatchObject({
+      contracts: [{ fundingReportsAfterEnd: [] }],
+    });
+  });
+
+  it("has no wording for results that did not fire", () => {
+    expect(describeSignal(run(possiblyOverdue, project()))).toEqual({ message: null, details: [] });
   });
 
   it("does not read progress: a 100 % financial report does not mean the work is finished", () => {

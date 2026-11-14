@@ -4,7 +4,8 @@
  *
  * ProgressFact deliberately has no percent: every progress row we have is
  * financial execution (money paid / this year's budget), not physical
- * completion, so no rule may interpret it.
+ * completion, so no rule may interpret it. Rules see only whether any money
+ * had been paid (fundsPaid), which cannot be read as "work finished".
  */
 import type {
   AmountScope,
@@ -62,6 +63,8 @@ export type ContractFact = {
 
 export type ProgressFact = {
   reportDate: Date;
+  /** percent > 0: some of the year's budget had been paid by reportDate. */
+  fundsPaid: boolean;
   sourceDocumentId: string;
   sourcePage: string | null;
   verificationStatus: VerificationStatus;

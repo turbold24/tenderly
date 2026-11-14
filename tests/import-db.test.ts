@@ -176,6 +176,12 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
       expect(stale).toMatchObject({ status: "NOT_FIRED", basedOnUnverified: true, unverifiedSourceIds: ["SAMPLE-SRC-015"] });
       expect(stale.inputs).toMatchObject({ latestReportDate: "2026-10-31", reason: null });
 
+      // Extended end 2026-10-15 passed, no handover: a data gap. The 2026-10-31
+      // report is in the same year, so it does not prove payment after the end.
+      const ended = signals.find((s) => s.projectId === "SAMPLE-P003" && s.ruleId === "possibly-overdue")!;
+      expect(ended).toMatchObject({ status: "FIRED", category: "DATA_GAP", ruleVersion: 2 });
+      expect(ended.inputs).toMatchObject({ contracts: [{ effectiveEndDate: "2026-10-15", fundingReportsAfterEnd: [] }] });
+
       const weak = signals.find((s) => s.projectId === "SAMPLE-P001" && s.ruleId === "weak-competition-near-budget")!;
       expect(weak).toMatchObject({ status: "FIRED", category: "ATTENTION", basedOnUnverified: false, unverifiedSourceIds: [] });
       expect(weak.inputs).toMatchObject({
