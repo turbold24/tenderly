@@ -50,6 +50,9 @@ What the import does (`scripts/import.ts`, code in `src/lib/import/`):
 4. Records an `ImportRun` (only the latest is kept). `--as-of` sets "today"
    for this import and its signals; the default is today's date in
    Ulaanbaatar.
+5. Computes the signals (`src/lib/signals/`) for every project with the same
+   `asOfDate` and writes them in the same transaction, then prints how many
+   fired, did not fire, could not be computed, and rest on UNVERIFIED rows.
 
 Exit codes: `0` imported, `1` invalid data or database error (nothing
 changed), `2` bad command line, `3` refused for safety.
@@ -84,8 +87,10 @@ the changes the Google Sheet still needs.
   | `sample-p002` ЖИШЭЭ Гудамжны гэрэлтүүлэг | Missing tender: the only candidate is `REJECTED` and tender/contract searches are `SEARCHED_NOT_FOUND`; conflicting amendments on the same date (budget unresolved); lines at two budget levels and both scopes |
   | `sample-p003` ЖИШЭЭ Спорт талбайн засвар | Unverified manual tender link; incomplete bid list (2 of 4 bids, one with unknown evaluation); contract extended by an amendment, past its new end date, not handed over; a `REJECTED` budget line and a `REJECTED` progress report kept for internal checking |
 
-- `data/sheets/` — real data exported from the team's Google Sheet. Not added
-  yet. Values there are never invented or edited by hand outside the sheet.
+- `data/sheets/` — real data: the eight tabs downloaded from the team's
+  Google Sheet, renamed to the importer's file names. Values there are never
+  invented or edited by hand outside the sheet. Every progress row in it is
+  financial execution (Shilen Dans), not physical progress.
 
 ### Sources
 
@@ -125,6 +130,14 @@ See `prisma/schema.prisma`; the sheet side is [docs/sheets.md](docs/sheets.md).
   `0` = a document says no bids).
 - **Every project name has a source**: the project's own `source_document_id`
   or a budget line that is not `REJECTED`.
+- **Gaps the import accepts as "not known"**: a blank `admin_unit_code` (the
+  official khoroo codes are not entered yet) and a blank `supplier_register`
+  (tender.gov.mn result tables and OpenDataLab give company names only). With
+  a blank register, duplicate bids are detected by company name.
+- **Signals** count VERIFIED and UNVERIFIED rows and ignore REJECTED ones. A
+  FIRED or NOT_FIRED result that would change without its UNVERIFIED rows is
+  stored with `basedOnUnverified` and those rows' source documents. No rule
+  reads the progress percent.
 - Validation rules are spelled out in `tests/validate.test.ts`.
 
 ## Tests
@@ -154,7 +167,12 @@ Open questions for the team, with the default currently implemented:
    different years are not distinguished.
 3. Amounts with möngö are rounded to whole tugrik (original text kept).
 4. Company register numbers must be exactly 7 digits.
-5. Amount columns in the Google Sheet are formatted as *Plain text*, because
+5. `possibly-overdue` no longer reads the progress percent (it is financial
+   execution, so 100 % does not mean finished): it fires when the contract's
+   end date has passed and no handover is recorded. Awaiting the team's
+   decision; the alternative is to keep it NOT_COMPUTABLE until there is a
+   physical progress measure.
+6. Amount columns in the Google Sheet are formatted as *Plain text*, because
    a CSV download uses the displayed value (with `#,##0`, `158.5` would have
    been exported as `159`). If someone reformats them, decimals can be lost
    again without any import error.

@@ -48,7 +48,8 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   sha256? are not in the sheet; they are reserved for an archiving script.
 - **Project**: id (the PM's stable ID, e.g. `BZD-2026-001`), slug (unique; the
   lower-cased id, e.g. `bzd-2026-001`, so renaming a project never changes its
-  URL), name, adminUnitCode, fiscalYear, lat?, lng?, locationNote? (how the
+  URL), name, adminUnitCode? (blank until the official khoroo codes are
+  entered), fiscalYear, lat?, lng?, locationNote? (how the
   coordinates were determined), tenderSearchStatus, contractSearchStatus,
   progressSearchStatus (NOT_SEARCHED | SEARCHED_NOT_FOUND | FOUND),
   sourceDocumentId? (document for the name). A project's name and location
@@ -70,10 +71,12 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   linkNote? (required for NAME and MANUAL),
   bidListStatus (COMPLETE | PARTIAL | UNKNOWN),
   reportedBidderCount?, sourceDocumentId
-- **Bid**: tenderId, supplierRegister, supplierName, priceMnt?,
+- **Bid**: tenderId, supplierRegister? (blank when the source gives the
+  company name only), supplierName, priceMnt?,
   evaluationStatus (VALID | ELIMINATED | UNKNOWN), isWinner (boolean),
   comment?, sourceDocumentId
-- **Contract**: projectId, tenderId?, supplierRegister, supplierName,
+- **Contract** (the sheet's 19-column Contracts tab, listed in
+  `docs/sheets.md`): projectId, tenderId?, supplierRegister?, supplierName,
   amountMnt, signedAt?, startDate?, endDate?, extendedEndDate?,
   amendmentSourceDocumentId? + amendmentSourcePage? (the amendment that set
   extendedEndDate), handedOverAt?, handoverSourceDocumentId? +
@@ -81,9 +84,15 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   sourcePage? (the contract itself),
   verificationStatus (VERIFIED | UNVERIFIED | REJECTED)
 - **ProgressReport**: projectId, reportDate, percent, note?, sourceDocumentId,
-  sourcePage?, verificationStatus (VERIFIED | UNVERIFIED | REJECTED)
+  sourcePage?, verificationStatus (VERIFIED | UNVERIFIED | REJECTED).
+  Every row we have is **financial execution**, not physical progress:
+  percent = this year's cumulative financing / this year's budget, from the
+  district's monthly Shilen Dans report. 100 means the year's money was paid
+  out, not that the work is finished.
 - **Signal**: projectId, ruleId, ruleVersion, category (DATA_GAP | ATTENTION),
-  status (FIRED | NOT_FIRED | NOT_COMPUTABLE), inputs (Json), computedAt
+  status (FIRED | NOT_FIRED | NOT_COMPUTABLE), inputs (Json: the values used,
+  the NOT_COMPUTABLE reason, and the evidence rows with their source
+  documents), basedOnUnverified, unverifiedSourceIds, computedAt
 - **ImportRun**: id, ranAt, asOfDate, sourceDir. Keep only the latest
   successful run.
 
@@ -101,7 +110,10 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
 - Rows with verificationStatus REJECTED (tenders, budget lines, contracts,
   progress reports) are kept for internal checking only: they are excluded
   from every total, timeline and signal, and never shown as evidence.
-  UNVERIFIED rows are kept and shown, clearly marked "Баталгаажаагүй".
+  UNVERIFIED rows are kept and shown, clearly marked "Баталгаажаагүй", and
+  count in signals, flagged (see "Signals").
+- A blank cell is never filled in or inferred, by the importer or the
+  signals (e.g. no startDate from signedAt, no bidder count from Bid rows).
 - Distinguish missing data from a verified negative finding, in the data
   model and in the UI. A project's search statuses record what was looked
   for; SEARCHED_NOT_FOUND is a data-quality note, never evidence of
@@ -149,7 +161,7 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   `--allow-production`, and always refuse a directory named `sample`.
   Refuse an import with no projects (it would empty the site) unless
   `--allow-empty`.
-- `data/sheets/` = real data exported from our Google Sheet (I will add it).
+- `data/sheets/` = real data exported from our Google Sheet.
   `data/sample/` = 3 fictional projects you create for development, every
   name prefixed "ЖИШЭЭ", laid out like a sheet download (IDs start with
   `SAMPLE-` so they are not skipped as examples), designed to exercise
@@ -163,18 +175,32 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
 ## Signals (`src/lib/signals`, pure functions, unit-tested)
 
 Each rule returns FIRED | NOT_FIRED | NOT_COMPUTABLE plus the inputs it used.
-Thresholds live in one config file. Rows with verificationStatus REJECTED
-(tenders, budget lines, contracts, progress reports) are ignored everywhere.
-"Today" is ImportRun.asOfDate, never the system clock.
-Never infer the number of bidders from imported Bid rows alone. "Latest
-progress report" always means the one with the greatest reportDate.
+Thresholds live in one config file. "Today" is ImportRun.asOfDate, never the
+system clock. Never infer the number of bidders from imported Bid rows alone.
+"Latest progress report" always means the one with the greatest reportDate.
+
+- **REJECTED** rows (tenders with their bids, budget lines, contracts,
+  progress reports) are removed before any rule runs.
+- **UNVERIFIED and VERIFIED** rows both count. A FIRED or NOT_FIRED result
+  that rests on UNVERIFIED rows (leaving them out would change the status)
+  carries `basedOnUnverified: true` and the source documents of those rows;
+  the page shows "баталгаажаагүй өгөгдөл дээр суурилсан" next to it, with
+  the source link. NOT_COMPUTABLE results are never flagged.
+- **Progress percent is never read by any rule.** Our progress rows are
+  financial execution; no signal may treat percent as physical completion.
+- Completeness rules are never relaxed to make a rule computable.
+- A project with several tenders or contracts is evaluated per item and
+  combined: any FIRED → FIRED; else any NOT_COMPUTABLE → NOT_COMPUTABLE;
+  else NOT_FIRED.
 
 1. **tender-unverified** (DATA_GAP): the project has a budget line but no
-   tender with verificationStatus VERIFIED.
+   tender with verificationStatus VERIFIED. NOT_COMPUTABLE if the project
+   has no budget line.
 2. **progress-stale** (DATA_GAP): a contract exists with startDate <= asOfDate
    AND no handedOverAt AND the latest progress report is missing or older
-   than 90 days before asOfDate. NOT_COMPUTABLE if there is no contract or no
-   startDate (work may not have started).
+   than 90 days before asOfDate. Uses reportDate only, never percent.
+   NOT_COMPUTABLE if there is no contract or no startDate (work may not have
+   started).
 3. **weak-competition-near-budget** (ATTENTION): bidListStatus is COMPLETE AND
    exactly one bid has evaluationStatus VALID AND
    contract.amountMnt / tender.budgetAmountMnt >= 0.98. UNKNOWN bids never
@@ -182,27 +208,35 @@ progress report" always means the one with the greatest reportDate.
    bidListStatus is not COMPLETE, the contract or tender budget is missing,
    or the tender has more than one contract or an ambiguous contract link.
 4. **possibly-overdue** (ATTENTION): (extendedEndDate ?? endDate) < asOfDate
-   AND no handedOverAt AND the latest progress percent < 100.
-   NOT_COMPUTABLE if the end date is missing, there is no progress report, or
-   the latest report is stale by rule 2's threshold (then rule 2 carries the
-   message instead). Wording must say "possibly overdue according to the
-   report of <reportDate>", never a confirmed contractual delay.
+   AND no handedOverAt. NOT_COMPUTABLE if there is no contract or the end
+   date is missing. Wording must say "possibly overdue: the contract end date
+   <date> has passed and no handover act is recorded", never a confirmed
+   contractual delay.
+   *Pending decision:* the original rule also required "latest progress
+   percent < 100" (and a recent report). Since percent is financial
+   execution, that condition was dropped rather than misread.
 
 ## Pages (Step 3)
 
 - `/` : one-sentence explanation; totals (projects, total effective
   TOTAL_COST budget, projects with a FIRED ATTENTION signal); project list
-  with a khoroo filter. No map yet.
+  with a khoroo filter (projects without an adminUnitCode are listed under
+  "Тодорхойгүй"). No map yet.
 - `/tusul/[slug]` : project header; a 4-step timeline (Төсөв, Тендер, Гэрээ,
-  Явц). Each step shows its facts, source link, archived-copy link if any,
-  retrievedAt, and a state badge: "Баталгаажсан", "Баталгаажаагүй холбоос",
-  or "Мэдээлэл дутуу". A step without data shows the project's search status
-  for it. Progress percent is always shown with its reportDate.
+  Санхүүжилтийн гүйцэтгэл). Each step shows its facts, source link,
+  archived-copy link if any, retrievedAt, and a state badge: "Баталгаажсан",
+  "Баталгаажаагүй холбоос", or "Мэдээлэл дутуу". A step without data shows
+  the project's search status for it. The fourth step is never called "Явц"
+  or "ажлын гүйцэтгэл", and its percent is never shown as "N% дууссан": it
+  is the share of this year's budget paid out, always with its reportDate.
   Below: signals grouped as "Мэдээлэл дутуу" and "Анхаарал шаардсан", each
   with its formula and actual inputs (e.g.
   "298,000,000 / 300,000,000 = 99.3% ≥ 98%") and the text
   "Энэ нь зөрчлийн нотолгоо биш, шалгах шаардлагатай үзүүлэлт."
   NOT_COMPUTABLE signals are shown as "Тооцох боломжгүй" with the reason.
+  A signal with basedOnUnverified shows "баталгаажаагүй өгөгдөл дээр
+  суурилсан" next to it, linking the source documents in
+  unverifiedSourceIds.
 - Shared header/footer; the footer shows the data as-of date and the same
   disclaimer. Clean, readable, mobile-first; no component library needed.
 
@@ -220,7 +254,8 @@ normalization, effective budget with amendments, conflicting same-date
 amendments, mixed budget scopes and levels, incomplete bid lists, zero valid
 bids, tenders with multiple contracts, missing documents, contract
 extensions, handed-over projects, projects not yet started, stale progress
-reports, and all three signal statuses for every rule.
+reports, and all three signal statuses for every rule; UNVERIFIED rows
+counted and flagged, REJECTED rows ignored, in every rule that reads them.
 
 ## Conventions
 
