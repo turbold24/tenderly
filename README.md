@@ -2,12 +2,12 @@
 
 A public, read-only civic web app that follows the money for projects
 funded by the Bayanzurkh district budget (Ulaanbaatar): budget approved →
-tender → contract → progress. Every fact links to its source document, and
+tender → contract → financing. Every fact links to its source document, and
 rule-based signals point out things worth checking. Signals are prompts to
 check, never proof of wrongdoing.
 
-Status: **Step 1 of 4** (data model, import, sample data). The signal engine
-and the web pages are not built yet.
+Status: **Step 3 of 4** (data model, import, signals, and the two pages).
+Step 4 (end-to-end check and deployment notes) is next.
 
 ## Requirements
 
@@ -20,7 +20,21 @@ and the web pages are not built yet.
 pnpm install                 # also runs `prisma generate`
 cp .env.example .env         # then set DATABASE_URL and TEST_DATABASE_URL
 pnpm db:deploy               # apply migrations to DATABASE_URL
+pnpm run import data/sheets  # or data/sample for the fictional projects
+pnpm dev                     # http://localhost:3000
 ```
+
+Production: `pnpm build` (needs no database) then `pnpm start`, with
+`DATABASE_URL` set at run time.
+
+Pages (UI copy in Mongolian):
+
+- `/` — what the site is, totals (projects, effective total-cost budget per
+  budget level, projects with a fired "Анхаарал шаардсан" signal) and the
+  project list with a khoroo filter.
+- `/tusul/<project_id in lower case>` — one project: budget, tender,
+  contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
+  then its signals.
 
 ## Importing data
 
@@ -154,11 +168,44 @@ database, and refuse to run if it equals `DATABASE_URL`.
 
 ## Rendering behaviour
 
-TODO (Step 3).
+Every page is rendered on the server **per request** (`dynamic =
+"force-dynamic"` in `src/app/layout.tsx`); the build output lists `/` and
+`/tusul/[slug]` as `ƒ (Dynamic)`. Nothing is prerendered or cached, so a new
+import shows up on the next page load.
+
+- `pnpm build` never connects to the database: the Prisma client is created
+  on first use in a request (`src/lib/prisma.ts`). Verified with
+  `DATABASE_URL` pointing at a closed port.
+- At run time a page that cannot reach the database shows a Mongolian error
+  page; an unknown project slug gives a 404.
+- Static generation and ISR are **not** enabled. The pages are ready for it:
+  data is read only in server components, nothing reads cookies, headers or
+  search params (the khoroo filter runs in the browser), and the page
+  content depends only on the database. Switching means replacing the
+  `dynamic` line and adding `generateStaticParams` for `/tusul/[slug]`.
 
 ## Budget selection algorithm
 
-TODO (implemented and documented with the pages).
+Implemented in `src/lib/budget/effective.ts` (tests in
+`tests/budget.test.ts`). For each project, separately for every
+(amount scope, budget level) pair — `TOTAL_COST` / `YEAR_ALLOCATION` ×
+district / capital / state:
+
+1. Ignore `REJECTED` lines. `VERIFIED` and `UNVERIFIED` lines both count;
+   an unverified result is marked "баталгаажаагүй".
+2. If there are `AMENDED` lines, take the ones with the latest `decidedAt`.
+   Otherwise take the `APPROVED` lines with the latest `decidedAt`.
+3. If those lines all have the same amount, that is the effective budget
+   (a `VERIFIED` line is preferred as the cited evidence). If they disagree,
+   the budget is unresolved and shown as "Тодорхойгүй".
+
+Assumptions: APPROVED and AMENDED lines are never added together; an
+amendment replaces the whole amount for its scope and level. Different
+scopes and levels are never mixed or added: the project page shows each
+pair separately, and the home page totals only the effective `TOTAL_COST`,
+one total per budget level. Projects whose `TOTAL_COST` is unresolved are
+left out of that total and counted beside it; projects without a
+`TOTAL_COST` line are counted too.
 
 ## Unresolved assumptions
 
@@ -175,7 +222,12 @@ Open questions for the team, with the default currently implemented:
    the end date" is added as a supporting fact only when a report from a
    later calendar year shows money paid, because a report's percent is that
    year's cumulative total.
-6. Amount columns in the Google Sheet are formatted as *Plain text*, because
+6. Page and signal wording in Mongolian, other than possibly-overdue's
+   agreed message, was written by the developer and needs the team's review:
+   `src/lib/labels.ts`, `src/lib/signals/messages.ts`, `src/lib/steps.ts`.
+   Until AdminUnits is filled in, the khoroo filter offers only
+   "Тодорхойгүй".
+7. Amount columns in the Google Sheet are formatted as *Plain text*, because
    a CSV download uses the displayed value (with `#,##0`, `158.5` would have
    been exported as `159`). If someone reformats them, decimals can be lost
    again without any import error.
