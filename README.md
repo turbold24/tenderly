@@ -154,10 +154,10 @@ Open questions for the team, with the default currently implemented:
    different years are not distinguished.
 3. Amounts with möngö are rounded to whole tugrik (original text kept).
 4. Company register numbers must be exactly 7 digits.
-5. Amount cells in the sheet use the number format `#,##0`, which Google
-   Sheets also applies to the CSV download: `158.5` in a `MILLION_MNT` row
-   would be exported as `159`. The amount columns should use a format that
-   keeps decimals (or plain text) before real data is entered.
+5. Amount columns in the Google Sheet are formatted as *Plain text*, because
+   a CSV download uses the displayed value (with `#,##0`, `158.5` would have
+   been exported as `159`). If someone reformats them, decimals can be lost
+   again without any import error.
 
 ## Provenance of the code
 

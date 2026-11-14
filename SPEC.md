@@ -33,32 +33,55 @@ elegant.
 Money is BigInt in MNT (tugrik). Companies only: never store data about
 private individuals.
 
-- **AdminUnit**: code (PK, official territorial code), name, level,
-  parentCode?. Reference data; the source of the code list is documented once
-  in README.md, not per row.
-- **SourceDocument**: id, url, archiveUrl?, filePath?, publisher, title,
-  docType, publishedAt?, retrievedAt, sha256?
-- **Project**: id, slug (unique), name, adminUnitCode, fiscalYear, lat?, lng?,
-  locationNote? (how the coordinates were determined). A project's name and
-  location come from its budget line's source document.
+The sheet side of this model (tabs, columns, export rules) is the
+PM–developer contract in `docs/sheets.md`; `data/template/` holds each tab as
+downloaded and is the source of truth for column names. Every amount is
+stored as `*Mnt` (normalized) plus its unit and the cell text as typed. Every
+row may carry the PM's `notes?` (internal, never shown as a fact).
+
+- **AdminUnit**: code (PK, official territorial code), name,
+  level (DISTRICT | KHOROO), parentCode?. Reference data; the source of the
+  code list is documented once in README.md, not per row.
+- **SourceDocument**: id, url, archiveUrl?, publisher, title,
+  docType (BUDGET_RESOLUTION | TENDER_NOTICE | TENDER_RESULT | CONTRACT |
+  PROGRESS_REPORT | OTHER), publishedAt?, retrievedAt, note?. filePath? and
+  sha256? are not in the sheet; they are reserved for an archiving script.
+- **Project**: id (the PM's stable ID, e.g. `BZD-2026-001`), slug (unique; the
+  lower-cased id, e.g. `bzd-2026-001`, so renaming a project never changes its
+  URL), name, adminUnitCode, fiscalYear, lat?, lng?, locationNote? (how the
+  coordinates were determined), tenderSearchStatus, contractSearchStatus,
+  progressSearchStatus (NOT_SEARCHED | SEARCHED_NOT_FOUND | FOUND),
+  sourceDocumentId? (document for the name). A project's name and location
+  come from its own sourceDocumentId or from a budget line that is not
+  REJECTED.
 - **BudgetLine**: projectId, kind (APPROVED | AMENDED),
   amountScope (TOTAL_COST | YEAR_ALLOCATION),
-  budgetLevel (DISTRICT | CAPITAL | STATE), amountMnt, originalAmountText,
-  resolutionNo, decidedAt, sourceDocumentId, sourcePage?
-- **Tender**: projectId, tenderCode, invitationId?, procuringEntity, method,
-  budgetAmountMnt?, publishedAt?, openedAt?, status,
+  budgetLevel (DISTRICT | CAPITAL | STATE), amountMnt, amountUnit, amountText,
+  originalAmountText? (the document's own wording), resolutionNo, decidedAt,
+  sourceDocumentId, sourcePage?,
+  verificationStatus (VERIFIED | UNVERIFIED | REJECTED)
+- **Tender**: id (the PM's stable ID; tenderCode is not a key because lots and
+  re-announcements repeat it), projectId, tenderCode?, invitationId?,
+  procuringEntity, method? (text as written in the source),
+  budgetAmountMnt?, publishedAt?, openedAt?,
+  status (OPEN | AWARDED | CANCELLED | UNKNOWN),
   matchMethod (CODE | NAME | MANUAL),
   verificationStatus (VERIFIED | UNVERIFIED | REJECTED), verifiedAt?,
-  linkNote?, bidListStatus (COMPLETE | PARTIAL | UNKNOWN),
+  linkNote? (required for NAME and MANUAL),
+  bidListStatus (COMPLETE | PARTIAL | UNKNOWN),
   reportedBidderCount?, sourceDocumentId
 - **Bid**: tenderId, supplierRegister, supplierName, priceMnt?,
   evaluationStatus (VALID | ELIMINATED | UNKNOWN), isWinner (boolean),
   comment?, sourceDocumentId
 - **Contract**: projectId, tenderId?, supplierRegister, supplierName,
-  amountMnt, signedAt?, startDate?, endDate?, extendedEndDate?, handedOverAt?,
-  sourceDocumentId, sourcePage?
+  amountMnt, signedAt?, startDate?, endDate?, extendedEndDate?,
+  amendmentSourceDocumentId? + amendmentSourcePage? (the amendment that set
+  extendedEndDate), handedOverAt?, handoverSourceDocumentId? +
+  handoverSourcePage? (the act that records handedOverAt), sourceDocumentId +
+  sourcePage? (the contract itself),
+  verificationStatus (VERIFIED | UNVERIFIED | REJECTED)
 - **ProgressReport**: projectId, reportDate, percent, note?, sourceDocumentId,
-  sourcePage?
+  sourcePage?, verificationStatus (VERIFIED | UNVERIFIED | REJECTED)
 - **Signal**: projectId, ruleId, ruleVersion, category (DATA_GAP | ATTENTION),
   status (FIRED | NOT_FIRED | NOT_COMPUTABLE), inputs (Json), computedAt
 - **ImportRun**: id, ranAt, asOfDate, sourceDir. Keep only the latest
@@ -73,11 +96,20 @@ private individuals.
   documented source.
 - Never fabricate documents, URLs, dates, amounts, or project facts.
 - Show an archived-copy link only when archiveUrl exists.
+- A contract's extension and handover each cite their own document; an
+  extendedEndDate or handedOverAt without one is rejected at import.
+- Rows with verificationStatus REJECTED (tenders, budget lines, contracts,
+  progress reports) are kept for internal checking only: they are excluded
+  from every total, timeline and signal, and never shown as evidence.
+  UNVERIFIED rows are kept and shown, clearly marked "Баталгаажаагүй".
 - Distinguish missing data from a verified negative finding, in the data
-  model and in the UI.
+  model and in the UI. A project's search statuses record what was looked
+  for; SEARCHED_NOT_FOUND is a data-quality note, never evidence of
+  wrongdoing.
 
 ## Budget rules
 
+- Ignore REJECTED budget lines.
 - Resolve the effective budget separately for each combination of
   (amountScope, budgetLevel): the latest AMENDED line by decidedAt, else the
   APPROVED line.
@@ -91,37 +123,49 @@ private individuals.
   were excluded.
 - Document the selection algorithm and its assumptions in README.md.
 
-## Import (`scripts/import.ts`, run as `pnpm import <dir>`)
+## Import (`scripts/import.ts`, run as `pnpm run import <dir>`)
+
+(`pnpm import` is a built-in pnpm command and never reaches the script.)
 
 - Reads one CSV per table from `<dir>`: admin_units, source_documents,
-  projects, budget_lines, tenders, bids, contracts, progress_reports.
+  projects, budget_lines, tenders, bids, contracts, progress_reports. Each is
+  the sheet tab downloaded from Google Sheets as is: rows 1–4 and 6 are
+  ignored, row 5 is the header, rows whose own ID starts with "ЖИШЭЭ" are the
+  sheet's examples and are skipped, and real data starts on row 8. Error row
+  numbers are sheet row numbers.
 - Validates ALL files with zod before touching the database. On error: print
   file, row number, field, reason; exit non-zero; change nothing.
 - Validation includes cross-row rules: a bid with isWinner = true must have
   evaluationStatus VALID; foreign keys must resolve.
 - Replaces all tables in a single transaction (atomic, idempotent full
   reload). A failed import must leave the previous successful dataset intact.
-- Amount columns come with a unit column (MNT | THOUSAND_MNT | MILLION_MNT);
-  normalize to MNT and keep the original text.
+- Amount columns (amount, budget_amount, price, contract_amount) come with
+  a unit column (MNT | THOUSAND_MNT | MILLION_MNT); normalize to MNT and keep
+  the original text.
 - Records the ImportRun; asOfDate defaults to today, overridable with
   `--as-of=YYYY-MM-DD`. Import and signal generation use the same asOfDate.
 - After loading, runs the signal rules and writes Signal rows (Step 2).
 - Safety: when NODE_ENV=production, refuse to run without
   `--allow-production`, and always refuse a directory named `sample`.
+  Refuse an import with no projects (it would empty the site) unless
+  `--allow-empty`.
 - `data/sheets/` = real data exported from our Google Sheet (I will add it).
   `data/sample/` = 3 fictional projects you create for development, every
-  name prefixed "ЖИШЭЭ", designed to exercise different states (complete
-  chain, missing tender, incomplete bid list, extended contract).
+  name prefixed "ЖИШЭЭ", laid out like a sheet download (IDs start with
+  `SAMPLE-` so they are not skipped as examples), designed to exercise
+  different states (complete chain, missing tender, incomplete bid list,
+  extended contract).
   Never mix the two; never invent values in `data/sheets`.
-- Write `docs/sheets.md`: for each CSV, every column, its type, allowed
-  values, whether required, and an example. This becomes the template for the
-  person filling in the Google Sheet, so write it for a non-developer.
+- `docs/sheets.md` is the PM–developer contract for the sheet export (in
+  Mongolian). Column names come from `data/template/`, the sheet's tabs as
+  downloaded; a test keeps the importer's columns equal to it.
 
 ## Signals (`src/lib/signals`, pure functions, unit-tested)
 
 Each rule returns FIRED | NOT_FIRED | NOT_COMPUTABLE plus the inputs it used.
-Thresholds live in one config file. Tenders with verificationStatus REJECTED
-are ignored everywhere. "Today" is ImportRun.asOfDate, never the system clock.
+Thresholds live in one config file. Rows with verificationStatus REJECTED
+(tenders, budget lines, contracts, progress reports) are ignored everywhere.
+"Today" is ImportRun.asOfDate, never the system clock.
 Never infer the number of bidders from imported Bid rows alone. "Latest
 progress report" always means the one with the greatest reportDate.
 
@@ -152,7 +196,8 @@ progress report" always means the one with the greatest reportDate.
 - `/tusul/[slug]` : project header; a 4-step timeline (Төсөв, Тендер, Гэрээ,
   Явц). Each step shows its facts, source link, archived-copy link if any,
   retrievedAt, and a state badge: "Баталгаажсан", "Баталгаажаагүй холбоос",
-  or "Мэдээлэл дутуу". Progress percent is always shown with its reportDate.
+  or "Мэдээлэл дутуу". A step without data shows the project's search status
+  for it. Progress percent is always shown with its reportDate.
   Below: signals grouped as "Мэдээлэл дутуу" and "Анхаарал шаардсан", each
   with its formula and actual inputs (e.g.
   "298,000,000 / 300,000,000 = 99.3% ≥ 98%") and the text
@@ -168,7 +213,9 @@ script, tender API fetcher, Telegram bot, chatbots or AI-generated scores.
 
 ## Tests
 
-Cover: CSV validation errors, winner/evaluation consistency, unit
+Cover: CSV validation errors, the sheet layout (header row, example rows),
+search statuses that contradict the rows, REJECTED rows, winner/evaluation
+consistency, unit
 normalization, effective budget with amendments, conflicting same-date
 amendments, mixed budget scopes and levels, incomplete bid lists, zero valid
 bids, tenders with multiple contracts, missing documents, contract
@@ -192,7 +239,7 @@ how to verify it, and wait for me.
 - **Step 1**: Prisma schema, migration, zod schemas, import script, sample
   data, `docs/sheets.md`, import tests.
   Done when: the migration applies, `pnpm test` passes, and
-  `pnpm import data/sample` loads all tables.
+  `pnpm run import data/sample` loads all tables.
 - **Step 2**: signal engine wired into the import, with unit tests.
   Done when: every rule is tested in all three statuses.
 - **Step 3**: the two pages.
