@@ -200,13 +200,14 @@ export const optionalSha256Field = () =>
   });
 
 /**
- * A company's 7-digit state register number. We store data about companies
- * only, so anything that looks like an individual's register number is
- * rejected outright.
+ * A company's 7-digit state register number, or blank when the source does
+ * not give it (tender.gov.mn result tables and OpenDataLab list names only).
+ * We store data about companies only, so anything that looks like an
+ * individual's register number is rejected outright.
  */
-export const companyRegisterField = () =>
+export const optionalCompanyRegisterField = () =>
   z.string().transform((s, ctx) => {
-    if (s === "") return fail(ctx, REQUIRED);
+    if (s === "") return null;
     if (PERSONAL_REGISTER.test(s)) {
       return fail(
         ctx,

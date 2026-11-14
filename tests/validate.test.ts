@@ -244,6 +244,15 @@ describe("companies only", () => {
     const raw = setCell(await sampleRaw(), "contracts", 8, "supplier_register", "123456");
     expectOnlyIssue(raw, { file: "contracts.csv", row: 8, field: "supplier_register", message: /7-digit/ });
   });
+
+  it("accepts a blank supplier_register (the source names the company only)", async () => {
+    const raw = await sampleRaw();
+    setCell(raw, "bids", 9, "supplier_register", "");
+    setCell(raw, "contracts", 8, "supplier_register", "");
+    const result = validateDataset(raw);
+    expect(issuesOf(result)).toEqual([]);
+    expect(result.ok && result.dataset.contracts[0]!.supplierRegister).toBeNull();
+  });
 });
 
 describe("winner / evaluation consistency", () => {
@@ -274,6 +283,14 @@ describe("winner / evaluation consistency", () => {
   it("rejects the same company bidding twice on one tender", async () => {
     const raw = setCell(await sampleRaw(), "bids", 9, "supplier_register", "0000001");
     expectOnlyIssue(raw, { file: "bids.csv", row: 9, field: "supplier_register", message: /already has a bid .* in row 8/ });
+  });
+
+  it("compares company names when the register is blank", async () => {
+    const raw = await sampleRaw();
+    setCell(raw, "bids", 8, "supplier_register", "");
+    setCell(raw, "bids", 9, "supplier_register", "");
+    setCell(raw, "bids", 9, "supplier_name", "  жишээ  барилга ХХК ");
+    expectOnlyIssue(raw, { file: "bids.csv", row: 9, field: "supplier_name", message: /already has a bid .* in row 8/ });
   });
 });
 
@@ -432,6 +449,15 @@ describe("references between files (foreign keys)", () => {
     const both = await sampleRaw();
     appendRow(both, "contracts", { ...contract, verification_status: "REJECTED" });
     expect(issuesOf(validateDataset(both))).toEqual([]);
+  });
+});
+
+describe("admin units", () => {
+  it("accepts a blank admin_unit_code (the khoroo codes are not entered yet)", async () => {
+    const raw = setCell(await sampleRaw(), "projects", 8, "admin_unit_code", "");
+    const result = validateDataset(raw);
+    expect(issuesOf(result)).toEqual([]);
+    expect(result.ok && result.dataset.projects[0]!.adminUnitCode).toBeNull();
   });
 });
 
