@@ -1,0 +1,4 @@
+id,slug,name,admin_unit_code,fiscal_year,lat,lng,location_note
+P001,zhishee-tsetserleg-urgutgul,ЖИШЭЭ Цэцэрлэгийн барилгын өргөтгөл,SAMPLE-BZD-01,2026,47.9172,106.9581,ЖИШЭЭ: хөгжүүлэлтэд зориулсан зохиомол цэг
+P002,zhishee-gudamjny-gereltuuleg,ЖИШЭЭ Гудамжны гэрэлтүүлэг,SAMPLE-BZD-02,2026,,,
+P003,zhishee-sport-talbai,ЖИШЭЭ Спорт талбайн засвар,SAMPLE-BZD-03,2026,47.9234,107.0102,ЖИШЭЭ: хөгжүүлэлтэд зориулсан зохиомол цэг

@@ -1,0 +1,6 @@
+tender_id,supplier_register,supplier_name,price,price_unit,evaluation_status,is_winner,comment,source_document_id
+T001,0000001,ЖИШЭЭ Барилга ХХК,"298,000,000",MNT,VALID,TRUE,,D005
+T001,0000002,ЖИШЭЭ Бүтээн байгуулалт ХХК,"285,500,000",MNT,ELIMINATED,FALSE,ЖИШЭЭ: туршлагын шаардлага хангаагүй,D005
+T001,0000003,ЖИШЭЭ Инженеринг ХХК,279.9,MILLION_MNT,ELIMINATED,FALSE,ЖИШЭЭ: баталгааны хугацаа дутуу,D005
+T003,0000004,ЖИШЭЭ Спорт Констракшн ХХК,405,MILLION_MNT,VALID,TRUE,,D011
+T003,0000005,ЖИШЭЭ Зам Гүүр ХХК,"398,750",THOUSAND_MNT,UNKNOWN,FALSE,ЖИШЭЭ: хуулбарт үнэлгээний дүгнэлт харагдахгүй байна,D011
