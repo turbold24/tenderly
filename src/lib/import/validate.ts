@@ -62,21 +62,12 @@ export function validateDataset(raw: RawDataset): ValidationResult {
     issues.push({ file: fileNameOf(table), row, field, message });
 
   function parseTable<T extends TableName>(table: T): Parsed<RowOutput<T>>[] {
-    const schema = ROW_SCHEMAS[table];
-    const parsed: Parsed<RowOutput<T>>[] = [];
-    for (const row of raw[table].rows) {
-      const result = schema.safeParse(row.cells);
-      if (result.success) {
-        parsed.push({ rowNumber: row.rowNumber, data: result.data as RowOutput<T> });
-        continue;
-      }
-      for (const zodIssue of result.error.issues) {
-        const field = zodIssue.path.length > 0 ? String(zodIssue.path[0]) : null;
-        add(table, row.rowNumber, field, zodIssue.message);
-        if (field) failedCells.add(cellKey(table, row.rowNumber, field));
-      }
+    const result = parseRows(table, raw[table]);
+    for (const i of result.issues) {
+      issues.push(i);
+      if (i.row !== null && i.field !== null) failedCells.add(cellKey(table, i.row, i.field));
     }
-    return parsed;
+    return result.parsed;
   }
 
   const adminUnits = parseTable("admin_units");
@@ -302,6 +293,40 @@ export function validateDataset(raw: RawDataset): ValidationResult {
       progressReports: rows(progressReports),
     },
   };
+}
+
+/** Checks every row of one table against its schema. */
+function parseRows<T extends TableName>(
+  table: T,
+  rawTable: RawTable,
+): { parsed: Parsed<RowOutput<T>>[]; issues: ImportIssue[] } {
+  const schema = ROW_SCHEMAS[table];
+  const parsed: Parsed<RowOutput<T>>[] = [];
+  const issues: ImportIssue[] = [];
+  for (const row of rawTable.rows) {
+    const result = schema.safeParse(row.cells);
+    if (result.success) {
+      parsed.push({ rowNumber: row.rowNumber, data: result.data as RowOutput<T> });
+      continue;
+    }
+    for (const zodIssue of result.error.issues) {
+      const field = zodIssue.path.length > 0 ? String(zodIssue.path[0]) : null;
+      issues.push({ file: fileNameOf(table), row: row.rowNumber, field, message: zodIssue.message });
+    }
+  }
+  return { parsed, issues };
+}
+
+/**
+ * Row-by-row checks only, for when some files are missing or unreadable:
+ * the person still gets every row problem in the files that could be read.
+ * Checks across files need all of them and are skipped.
+ */
+export function validateRowsOnly(tables: Partial<RawDataset>): ImportIssue[] {
+  return TABLE_NAMES.flatMap((table) => {
+    const rawTable = tables[table];
+    return rawTable ? parseRows(table, rawTable).issues : [];
+  });
 }
 
 function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
