@@ -321,18 +321,19 @@ describe("possibly-overdue", () => {
     const r = run(possiblyOverdue, project({ contracts: [contract({ endDate: d("2025-11-25") })] }));
     const text = describeSignal(r);
     expect(text).toEqual({
-      message: "Гэрээний хугацаа дууссан, хүлээлцсэн баримт олдоогүй",
-      details: ["Гэрээний дуусах огноо: 2025-11-25"],
+      title: "Гэрээний хугацаа дууссан, хүлээлцсэн баримт олдоогүй",
+      lines: ["Гэрээний дуусах огноо: 2025-11-25"],
+      reason: null,
     });
     // Nothing that says or implies late or unfinished work.
-    for (const line of [text.message!, ...text.details]) {
+    for (const line of [text.title, ...text.lines]) {
       expect(line).not.toMatch(/хоцор|хоцрогд|хэтэр|дуусаагүй|гүйцээгүй|саатал|зөрчил/i);
     }
   });
 
   it("names the extended end date and the original one", () => {
     const r = run(possiblyOverdue, project({ contracts: [contract({ endDate: d("2026-08-31"), extendedEndDate: d("2026-10-15") })] }));
-    expect(describeSignal(r).details).toEqual(["Гэрээний сунгасан дуусах огноо: 2026-10-15 (анхны огноо 2026-08-31)"]);
+    expect(describeSignal(r).lines).toEqual(["Гэрээний сунгасан дуусах огноо: 2026-10-15 (анхны огноо 2026-08-31)"]);
   });
 
   it("adds financing paid after the end date as a supporting fact, without changing the category", () => {
@@ -351,7 +352,7 @@ describe("possibly-overdue", () => {
         },
       ],
     });
-    expect(describeSignal(r).details).toEqual([
+    expect(describeSignal(r).lines).toEqual([
       "Гэрээний дуусах огноо: 2025-11-25",
       POSSIBLY_OVERDUE_TEXT.fundedAfterEnd(["2026-10-31"]),
     ]);
@@ -374,8 +375,12 @@ describe("possibly-overdue", () => {
     });
   });
 
-  it("has no wording for results that did not fire", () => {
-    expect(describeSignal(run(possiblyOverdue, project()))).toEqual({ message: null, details: [] });
+  it("gives the reason when it cannot be computed", () => {
+    expect(describeSignal(run(possiblyOverdue, project()))).toEqual({
+      title: POSSIBLY_OVERDUE_TEXT.fired,
+      lines: [],
+      reason: "Гэрээ байхгүй.",
+    });
   });
 
   it("does not read progress: a 100 % financial report does not mean the work is finished", () => {
