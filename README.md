@@ -9,6 +9,11 @@ check, never proof of wrongdoing.
 Status: **Step 1 of 4** (data model, import, sample data). The signal engine
 and the web pages are not built yet.
 
+> **Known gap:** the sheet contract ([docs/sheets.md](docs/sheets.md)) and its
+> column template ([data/template/](data/template/)) were updated after Step 1.
+> The importer, schema and `data/sample` still use the Step 1 column names and
+> do not yet accept CSVs exported under the contract.
+
 ## Requirements
 
 - Node.js ≥ 22.12, pnpm 11
@@ -54,8 +59,9 @@ Safety: when `NODE_ENV=production`, the import refuses to run without
 `--allow-production`, always refuses a directory named `sample`, and refuses
 any data whose names carry the sample marker "ЖИШЭЭ".
 
-The column-by-column guide for filling in the Google Sheet is
-[docs/sheets.md](docs/sheets.md).
+The PM–developer contract for the Google Sheet export is
+[docs/sheets.md](docs/sheets.md) (in Mongolian). Column names come from the
+sheet itself, exported to [data/template/](data/template/).
 
 ## Data
 
@@ -101,8 +107,7 @@ See `prisma/schema.prisma`. Choices beyond the original spec:
   `PARTIAL`/`UNKNOWN`, `evaluationStatus` `UNKNOWN`, tender
   `verificationStatus` `REJECTED` (checked and wrong), and
   `reportedBidderCount` (blank = unknown, `0` = a document says no bids).
-- Validation rules beyond the spec are listed in
-  [docs/sheets.md](docs/sheets.md#what-the-import-checks).
+- Validation rules beyond the spec are listed in `tests/validate.test.ts`.
 
 ## Tests
 
@@ -131,8 +136,6 @@ Open questions for the team, with the default currently implemented:
    different years are not distinguished.
 3. Amounts with möngö are rounded to whole tugrik (original text kept).
 4. Company register numbers must be exactly 7 digits.
-5. `docs/sheets.md` is written in English with Mongolian glosses for every
-   allowed value.
 
 ## Provenance of the code
 
