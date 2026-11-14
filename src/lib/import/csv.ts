@@ -1,14 +1,34 @@
 import { parse } from "csv-parse/sync";
 import type { ImportIssue } from "./errors";
+import { EXAMPLE_PREFIX } from "./tables";
+
+/**
+ * Layout of every tab, which is downloaded from Google Sheets as is
+ * (File → Download → CSV), so CSV row numbers equal sheet row numbers.
+ */
+export const SHEET_LAYOUT = {
+  /** Rows 1–4: title and instructions; ignored. */
+  headerRow: 5,
+  /** Row 6: a description of each column; ignored. */
+  descriptionRow: 6,
+  /** Row 7: the ЖИШЭЭ example row. */
+  exampleRow: 7,
+  firstDataRow: 8,
+} as const;
 
 export type RawRow = {
-  /** Spreadsheet row number: the header is row 1, the first data row is row 2. */
+  /** Sheet row number (same as the CSV row number). */
   rowNumber: number;
   /** Normalized cell text for every expected column ("" when blank). */
   cells: Record<string, string>;
 };
 
-export type RawTable = { file: string; rows: RawRow[] };
+export type RawTable = {
+  file: string;
+  rows: RawRow[];
+  /** Row numbers of ЖИШЭЭ example rows that were skipped. */
+  exampleRows: number[];
+};
 
 /**
  * Removes things that are invisible in a spreadsheet but break matching:
@@ -36,19 +56,23 @@ export function columnLetter(index: number): string {
 }
 
 /**
- * Parses one CSV file. The header row must contain every expected column
- * (in any order, case-insensitive). Columns whose header starts with "_" are
- * ignored, so the sheet can keep helper columns. Fully blank rows are
- * skipped but still counted, so row numbers match the sheet.
+ * Parses one tab downloaded as CSV. Row 5 must hold every expected column
+ * (any order, case-insensitive); columns starting with "_" are ignored so the
+ * sheet can keep helper columns. Rows 1–4 and 6 are ignored. From row 7 on,
+ * fully blank rows and ЖИШЭЭ example rows (by `exampleKeyColumn`) are
+ * skipped; any other row on row 7 is an error, because row 7 is reserved for
+ * the example and real data starts on row 8.
  */
 export function parseCsvText(
   file: string,
   text: string,
   expectedColumns: readonly string[],
+  exampleKeyColumn: string,
 ): { table: RawTable | null; issues: ImportIssue[] } {
   const issues: ImportIssue[] = [];
   const fileIssue = (message: string, row: number | null = null, field: string | null = null) =>
     issues.push({ file, row, field, message });
+  const { headerRow, exampleRow } = SHEET_LAYOUT;
 
   let records: string[][];
   try {
@@ -59,21 +83,31 @@ export function parseCsvText(
     return { table: null, issues };
   }
 
-  const headerRecord = records[0];
-  if (!headerRecord || headerRecord.every((c) => normalizeCell(c) === "")) {
-    fileIssue("is empty; the first row must contain the column names");
+  const headerRecord = records[headerRow - 1];
+  const header = (headerRecord ?? []).map((c) => normalizeCell(c).toLowerCase());
+  if (!header.some((name) => expectedColumns.includes(name))) {
+    const found = records
+      .slice(0, 10)
+      .findIndex((r) => r.some((c) => expectedColumns.includes(normalizeCell(c).toLowerCase())));
+    fileIssue(
+      found !== -1
+        ? `the column names are on row ${found + 1}, but they must be on row ${headerRow}. ` +
+            "Download the tab from Google Sheets as it is (File → Download → CSV), without adding or deleting rows"
+        : `row ${headerRow} must contain the column names (${expectedColumns.join(", ")})`,
+      headerRow,
+    );
     return { table: null, issues };
   }
 
-  const header = headerRecord.map((c) => normalizeCell(c).toLowerCase());
-  const dataRecords = records.slice(1);
+  const dataStart = exampleRow - 1; // index of row 7
+  const dataRecords = records.slice(dataStart);
   const columnIndex = new Map<string, number>();
 
   header.forEach((name, index) => {
     const letter = columnLetter(index);
     if (name === "") {
       const hasData = dataRecords.some((r) => normalizeCell(r[index] ?? "") !== "");
-      if (hasData) fileIssue(`column ${letter} has data but no column name in row 1`, 1);
+      if (hasData) fileIssue(`column ${letter} has data but no column name in row ${headerRow}`, headerRow);
       return;
     }
     if (name.startsWith("_")) return;
@@ -81,25 +115,26 @@ export function parseCsvText(
       fileIssue(
         `unknown column "${name}" (column ${letter}); expected columns are: ${expectedColumns.join(", ")}. ` +
           `Start a column name with "_" to keep your own notes in it.`,
-        1,
+        headerRow,
       );
       return;
     }
     if (columnIndex.has(name)) {
-      fileIssue(`column "${name}" appears more than once`, 1);
+      fileIssue(`column "${name}" appears more than once`, headerRow);
       return;
     }
     columnIndex.set(name, index);
   });
 
   for (const name of expectedColumns) {
-    if (!columnIndex.has(name)) fileIssue(`missing column "${name}"`, 1);
+    if (!columnIndex.has(name)) fileIssue(`missing column "${name}"`, headerRow);
   }
   if (issues.length > 0) return { table: null, issues };
 
   const rows: RawRow[] = [];
+  const exampleRows: number[] = [];
   dataRecords.forEach((record, i) => {
-    const rowNumber = i + 2;
+    const rowNumber = dataStart + i + 1;
     const normalized = record.map(normalizeCell);
     if (normalized.every((c) => c === "")) return;
 
@@ -111,8 +146,22 @@ export function parseCsvText(
 
     const cells: Record<string, string> = {};
     for (const [name, idx] of columnIndex) cells[name] = normalized[idx] ?? "";
+
+    if ((cells[exampleKeyColumn] ?? "").startsWith(EXAMPLE_PREFIX)) {
+      exampleRows.push(rowNumber);
+      return;
+    }
+    if (rowNumber === exampleRow) {
+      fileIssue(
+        `row ${exampleRow} is reserved for the ${EXAMPLE_PREFIX} example and is never imported; ` +
+          `enter real data from row ${SHEET_LAYOUT.firstDataRow}`,
+        rowNumber,
+        exampleKeyColumn,
+      );
+      return;
+    }
     rows.push({ rowNumber, cells });
   });
 
-  return { table: { file, rows }, issues };
+  return { table: { file, rows, exampleRows }, issues };
 }

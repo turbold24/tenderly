@@ -1,83 +1,118 @@
 import { describe, expect, it } from "vitest";
 import { columnLetter, normalizeCell, parseCsvText } from "@/lib/import/csv";
+import { sheetCsv } from "./helpers";
 
 const COLUMNS = ["id", "name", "amount"] as const;
+const EXAMPLE = ["ЖИШЭЭ-1", "ЖИШЭЭ нэр", "1"];
 
 function parse(text: string) {
-  return parseCsvText("things.csv", text, COLUMNS);
+  return parseCsvText("things.csv", text, COLUMNS, "id");
 }
 
-describe("parseCsvText", () => {
-  it("numbers rows like the spreadsheet: header is row 1", () => {
-    const { table, issues } = parse("id,name,amount\nA,Alpha,1\nB,Beta,2\n");
+describe("parseCsvText: Google Sheets layout", () => {
+  it("reads the header from row 5, ignores rows 1–4 and 6, and numbers rows like the sheet", () => {
+    const { table, issues } = parse(sheetCsv([...COLUMNS], [EXAMPLE, ["A", "Alpha", "1"], ["B", "Beta", "2"]]));
     expect(issues).toEqual([]);
-    expect(table!.rows.map((r) => r.rowNumber)).toEqual([2, 3]);
+    expect(table!.rows.map((r) => r.rowNumber)).toEqual([8, 9]);
     expect(table!.rows[1]!.cells).toEqual({ id: "B", name: "Beta", amount: "2" });
   });
 
+  it("skips ЖИШЭЭ example rows anywhere from row 7 on, and reports them", () => {
+    const rows = [EXAMPLE, ["A", "Alpha", "1"], ["ЖИШЭЭ-2", "Another example", "2"]];
+    const { table, issues } = parse(sheetCsv([...COLUMNS], rows));
+    expect(issues).toEqual([]);
+    expect(table!.rows.map((r) => r.cells.id)).toEqual(["A"]);
+    expect(table!.exampleRows).toEqual([7, 9]);
+  });
+
+  it("decides example rows by the table's own key column only", () => {
+    // A real row that merely mentions ЖИШЭЭ in another column is kept, so a
+    // wrong reference is reported later instead of silently dropped.
+    const { table } = parse(sheetCsv([...COLUMNS], [EXAMPLE, ["A", "ЖИШЭЭ нэр", "1"]]));
+    expect(table!.rows.map((r) => r.cells.id)).toEqual(["A"]);
+  });
+
+  it("refuses real data on row 7, the example row", () => {
+    const { issues } = parse(sheetCsv([...COLUMNS], [["A", "Alpha", "1"]]));
+    expect(issues).toEqual([
+      expect.objectContaining({ row: 7, field: "id", message: expect.stringMatching(/row 7 is reserved.*from row 8/) }),
+    ]);
+  });
+
+  it("accepts a blank row 7 and a tab with no data rows at all", () => {
+    expect(parse(sheetCsv([...COLUMNS], [["", "", ""], ["A", "Alpha", "1"]])).table!.rows).toHaveLength(1);
+    const empty = parse(sheetCsv([...COLUMNS], []));
+    expect(empty.issues).toEqual([]);
+    expect(empty.table!.rows).toEqual([]);
+  });
+
   it("skips blank rows but keeps counting them", () => {
-    const { table } = parse("id,name,amount\nA,Alpha,1\n,,\n\nB,Beta,2\n");
-    expect(table!.rows.map((r) => r.rowNumber)).toEqual([2, 5]);
+    const { table } = parse(sheetCsv([...COLUMNS], [EXAMPLE, ["A", "Alpha", "1"], ["", "", ""], ["B", "Beta", "2"]]));
+    expect(table!.rows.map((r) => r.rowNumber)).toEqual([8, 10]);
+  });
+
+  it("explains when rows above the header were deleted", () => {
+    const stripped = "id,name,amount\nA,Alpha,1\n";
+    const { table, issues } = parse(stripped);
+    expect(table).toBeNull();
+    expect(issues[0]).toMatchObject({ row: 5, message: expect.stringMatching(/column names are on row 1, but they must be on row 5/) });
+  });
+
+  it("reports a file without any header", () => {
+    const { issues } = parse("just,some\ntext,here\n");
+    expect(issues[0]!.message).toMatch(/row 5 must contain the column names/);
   });
 
   it("counts a quoted multi-line cell as one row", () => {
-    const { table } = parse('id,name,amount\nA,"line one\nline two",1\nB,Beta,2\n');
-    expect(table!.rows.map((r) => r.rowNumber)).toEqual([2, 3]);
+    const { table } = parse(sheetCsv([...COLUMNS], [EXAMPLE, ["A", "line one\nline two", "1"], ["B", "Beta", "2"]]));
+    expect(table!.rows.map((r) => r.rowNumber)).toEqual([8, 9]);
     expect(table!.rows[0]!.cells.name).toBe("line one\nline two");
   });
 
   it("accepts columns in any order and header case, and a UTF-8 BOM", () => {
-    const { table, issues } = parse("﻿Amount,ID,Name\n5,A,Alpha\n");
+    const { table, issues } = parse("﻿" + sheetCsv(["Amount", "ID", "Name"], [["1", "ЖИШЭЭ-1", "x"], ["5", "A", "Alpha"]]));
     expect(issues).toEqual([]);
     expect(table!.rows[0]!.cells).toEqual({ id: "A", name: "Alpha", amount: "5" });
   });
 
   it("ignores columns starting with _", () => {
-    const { table, issues } = parse("id,name,amount,_notes\nA,Alpha,1,ask Bat\n");
+    const { table, issues } = parse(sheetCsv(["id", "name", "amount", "_notes"], [[...EXAMPLE, ""], ["A", "Alpha", "1", "ask Bat"]]));
     expect(issues).toEqual([]);
     expect(table!.rows[0]!.cells).not.toHaveProperty("_notes");
   });
 
-  it("reports missing, unknown and duplicate columns on row 1", () => {
-    const { table, issues } = parse("id,nmae,id\nA,Alpha,A\n");
+  it("reports unknown, duplicate and missing columns on row 5", () => {
+    const { table, issues } = parse(sheetCsv(["id", "nmae", "id"], []));
     expect(table).toBeNull();
     expect(issues).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ row: 1, message: expect.stringMatching(/unknown column "nmae" \(column B\)/) }),
-        expect.objectContaining({ row: 1, message: 'column "id" appears more than once' }),
-        expect.objectContaining({ row: 1, message: 'missing column "name"' }),
-        expect.objectContaining({ row: 1, message: 'missing column "amount"' }),
+        expect.objectContaining({ row: 5, message: expect.stringMatching(/unknown column "nmae" \(column B\)/) }),
+        expect.objectContaining({ row: 5, message: 'column "id" appears more than once' }),
+        expect.objectContaining({ row: 5, message: 'missing column "name"' }),
+        expect.objectContaining({ row: 5, message: 'missing column "amount"' }),
       ]),
     );
   });
 
-  it("reports an empty file", () => {
-    const { table, issues } = parse("");
-    expect(table).toBeNull();
-    expect(issues[0]!.message).toMatch(/is empty/);
-  });
+  it("reports data in a column without a name, but not text in rows 1–4 or 6", () => {
+    const ok = parse(sheetCsv(["id", "name", "amount", ""], [[...EXAMPLE, ""]], ["a", "b", "c", "a description"]));
+    expect(ok.issues).toEqual([]);
 
-  it("reports data in a column without a name", () => {
-    const { issues } = parse("id,name,amount,\nA,Alpha,1,oops\n");
+    const { issues } = parse(sheetCsv(["id", "name", "amount", ""], [[...EXAMPLE, ""], ["A", "Alpha", "1", "oops"]]));
     expect(issues).toEqual([
-      expect.objectContaining({ row: 1, message: "column D has data but no column name in row 1" }),
+      expect.objectContaining({ row: 5, message: "column D has data but no column name in row 5" }),
     ]);
   });
 
-  it("ignores trailing empty columns without a name", () => {
-    const { issues } = parse("id,name,amount,,\nA,Alpha,1,,\n");
-    expect(issues).toEqual([]);
-  });
-
   it("reports a row with more cells than columns", () => {
-    const { issues } = parse("id,name,amount\nA,Alpha,1,extra\n");
+    const { issues } = parse(sheetCsv([...COLUMNS], [EXAMPLE]) + "A,Alpha,1,extra\n");
     expect(issues).toEqual([
-      expect.objectContaining({ row: 2, message: "has a value in column D, which has no column name" }),
+      expect.objectContaining({ row: 8, message: "has a value in column D, which has no column name" }),
     ]);
   });
 
   it("reports malformed CSV", () => {
-    const { table, issues } = parse('id,name,amount\nA,"unclosed,1\n');
+    const { table, issues } = parse(sheetCsv([...COLUMNS], [EXAMPLE]) + 'A,"unclosed,1\n');
     expect(table).toBeNull();
     expect(issues[0]!.message).toMatch(/could not be read as CSV/);
   });

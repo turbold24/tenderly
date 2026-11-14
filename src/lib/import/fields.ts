@@ -9,9 +9,9 @@
 import { z } from "zod";
 import { parseIsoDate } from "@/lib/dates";
 import { type AmountText, parseAmountText } from "./amount";
+import { EXAMPLE_PREFIX } from "./tables";
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const COMPANY_REGISTER = /^\d{7}$/;
 // Mongolian personal register numbers: two Cyrillic letters + 8 digits.
 const PERSONAL_REGISTER = /^[А-ЯЁӨҮа-яёөү]{2}\s*\d{8}$/;
@@ -30,32 +30,47 @@ export const requiredText = () => z.string().min(1, REQUIRED);
 
 export const optionalText = () => z.string().transform((s) => (s === "" ? null : s));
 
+function parseIdCell(s: string, ctx: z.RefinementCtx): string {
+  if (s.startsWith(EXAMPLE_PREFIX)) {
+    // Only reachable for a reference: rows whose own ID is ЖИШЭЭ were skipped.
+    return fail(ctx, `"${s}" is a ${EXAMPLE_PREFIX} example ID; example rows are never imported, so point to a real row`);
+  }
+  if (!ID_PATTERN.test(s)) {
+    return fail(
+      ctx,
+      `may only contain Latin letters, digits, '-' and '_', with no spaces, e.g. BZD-2026-001 (got "${s}")`,
+    );
+  }
+  return s;
+}
+
 export const idField = () =>
-  requiredText().regex(
-    ID_PATTERN,
-    "may only contain Latin letters, digits, '-' and '_', with no spaces (e.g. P001)",
-  );
+  z.string().transform((s, ctx) => (s === "" ? fail(ctx, REQUIRED) : parseIdCell(s, ctx)));
 
 export const optionalIdField = () =>
-  z.string().transform((s, ctx) => {
-    if (s === "") return null;
-    if (!ID_PATTERN.test(s)) {
-      return fail(ctx, `must be an ID like P001 with no spaces (got "${s}")`);
-    }
-    return s;
-  });
-
-export const slugField = () =>
-  requiredText().regex(
-    SLUG_PATTERN,
-    "must be lowercase Latin letters and digits separated by single hyphens (e.g. khoroo-12-school-gym)",
-  );
+  z.string().transform((s, ctx) => (s === "" ? null : parseIdCell(s, ctx)));
 
 /** Enum values are matched case-insensitively and stored in upper case. */
 export function enumField<V extends string>(enumObject: Record<string, V>) {
   const values: readonly string[] = Object.values(enumObject);
   return z.string().transform((s, ctx): V => {
     if (s === "") return fail(ctx, `is required; use one of: ${values.join(", ")}`);
+    const upper = s.toUpperCase();
+    if (!values.includes(upper)) {
+      return fail(ctx, `must be one of: ${values.join(", ")} (got "${s}")`);
+    }
+    return upper as V;
+  });
+}
+
+/**
+ * A dropdown whose blank cell means "not known": it becomes `blankValue`
+ * (for example UNKNOWN, UNVERIFIED or NOT_SEARCHED), never something stronger.
+ */
+export function enumFieldOr<V extends string>(enumObject: Record<string, V>, blankValue: V) {
+  const values: readonly string[] = Object.values(enumObject);
+  return z.string().transform((s, ctx): V => {
+    if (s === "") return blankValue;
     const upper = s.toUpperCase();
     if (!values.includes(upper)) {
       return fail(ctx, `must be one of: ${values.join(", ")} (got "${s}")`);

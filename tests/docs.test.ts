@@ -1,25 +1,25 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { parse } from "csv-parse/sync";
 import { describe, expect, it } from "vitest";
-import { TABLE_NAMES, fileNameOf } from "@/lib/import/tables";
+import { SHEET_LAYOUT } from "@/lib/import/csv";
+import { validateDatasetDir } from "@/lib/import/read";
+import { COLUMNS } from "@/lib/import/schemas";
+import { EXAMPLE_KEY_COLUMN, EXAMPLE_PREFIX, SHEET_TAB, TABLE_NAMES, fileNameOf } from "@/lib/import/tables";
+import { TEMPLATE_DIR } from "./helpers";
 
 /**
  * docs/sheets.md is the PM–developer contract for the Google Sheet export;
- * data/template/ holds the sheet's column headers exported per that contract.
+ * data/template/ holds each tab as downloaded from the sheet.
  */
 const contract = readFileSync("docs/sheets.md", "utf8");
-const TEMPLATE_DIR = "data/template";
 const EXPECTED_FILES = TABLE_NAMES.map(fileNameOf).sort();
 
-// The contract skips any row whose key columns start with this marker.
-const SAMPLE_MARKER = "ЖИШЭЭ";
-const KEY_COLUMNS = ["project_id", "tender_id", "source_document_id", "admin_unit_code"];
-
 describe("docs/sheets.md (contract)", () => {
-  it("maps sheet tabs to exactly the CSV files the importer reads", () => {
+  it("maps each sheet tab to the CSV file the importer reads for it", () => {
     // Mapping table rows look like: | `Projects` | `projects.csv` | `Project` | ... |
-    const mapped = [...contract.matchAll(/^\| `[^`]+` \| `([a-z_]+\.csv)` \|/gm)].map((m) => m[1]!);
-    expect(mapped.sort()).toEqual(EXPECTED_FILES);
+    const mapped = [...contract.matchAll(/^\| `([^`]+)` \| `([a-z_]+\.csv)` \|/gm)].map((m) => `${m[1]}→${m[2]}`);
+    const expected = TABLE_NAMES.map((t) => `${SHEET_TAB[t]}→${fileNameOf(t)}`);
+    expect(mapped.sort()).toEqual(expected.sort());
   });
 });
 
@@ -29,29 +29,30 @@ describe("data/template", () => {
     expect(files).toEqual(EXPECTED_FILES);
   });
 
-  for (const file of EXPECTED_FILES) {
+  for (const table of TABLE_NAMES) {
+    const file = fileNameOf(table);
     describe(file, () => {
-      const records: string[][] = parse(readFileSync(`${TEMPLATE_DIR}/${file}`, "utf8"));
-      const [header = [], ...rows] = records;
+      const records: string[][] = parse(readFileSync(`${TEMPLATE_DIR}/${file}`, "utf8"), { relax_column_count: true });
 
-      it("has a header with unique, non-empty snake_case column names", () => {
-        expect(header.length).toBeGreaterThan(0);
-        for (const name of header) expect(name).toMatch(/^[a-z][a-z0-9_]*$/);
-        expect(new Set(header).size).toBe(header.length);
+      it("has the importer's columns, in order, on row 5", () => {
+        expect(records[SHEET_LAYOUT.headerRow - 1]).toEqual([...COLUMNS[table]]);
       });
 
       it("contains only ЖИШЭЭ example rows, never real data", () => {
-        const keyIndexes = header.flatMap((name, i) => (KEY_COLUMNS.includes(name) ? [i] : []));
-        expect(keyIndexes.length).toBeGreaterThan(0);
-        for (const row of rows) {
-          const isExample = keyIndexes.some((i) => (row[i] ?? "").startsWith(SAMPLE_MARKER));
-          expect(isExample, `row ${JSON.stringify(row)}`).toBe(true);
-        }
+        const header = records[SHEET_LAYOUT.headerRow - 1] ?? [];
+        const key = header.indexOf(EXAMPLE_KEY_COLUMN[table]);
+        const rows = records.slice(SHEET_LAYOUT.exampleRow - 1).filter((r) => r.some((c) => c.trim() !== ""));
+        expect(rows.length).toBeGreaterThan(0);
+        for (const row of rows) expect((row[key] ?? "").startsWith(EXAMPLE_PREFIX), JSON.stringify(row)).toBe(true);
       });
     });
   }
 
-  // The Step 1 importer still uses its own column names; it is reworked to
-  // the contract next, and this check replaces the "todo" then.
-  it.todo("importer columns match data/template headers");
+  it("is accepted by the importer and imports nothing", async () => {
+    const result = await validateDatasetDir(TEMPLATE_DIR);
+    expect(result.ok ? [] : result.issues).toEqual([]);
+    if (!result.ok) return;
+    expect(Object.values(result.dataset).every((rows) => rows.length === 0)).toBe(true);
+    expect(result.skippedExampleRows).toBe(12);
+  });
 });

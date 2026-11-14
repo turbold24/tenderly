@@ -4,8 +4,9 @@
  * the current row live here; checks across rows and files live in
  * validate.ts.
  *
- * Column names here are the single source of truth for the CSV headers and
- * for docs/sheets.md (a test checks that the doc lists exactly these).
+ * Column names follow data/template/ (the Google Sheet's row 5); a test
+ * checks that they match exactly. Blank dropdowns that have a "not known"
+ * value (UNKNOWN, UNVERIFIED, NOT_SEARCHED) become that value.
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -19,7 +20,7 @@ import {
   DocType,
   EvaluationStatus,
   MatchMethod,
-  ProcurementMethod,
+  SearchStatus,
   TenderStatus,
   VerificationStatus,
 } from "@/generated/prisma/enums";
@@ -30,6 +31,7 @@ import {
   companyRegisterField,
   dateField,
   enumField,
+  enumFieldOr,
   idField,
   optionalAmountField,
   optionalDateField,
@@ -37,12 +39,10 @@ import {
   optionalEnumField,
   optionalIdField,
   optionalIntField,
-  optionalSha256Field,
   optionalText,
   optionalUrlField,
   percentField,
   requiredText,
-  slugField,
   urlField,
   yearField,
 } from "./fields";
@@ -51,7 +51,6 @@ import type { TableName } from "./tables";
 /** Generous box around Ulaanbaatar; catches swapped or mistyped coordinates. */
 export const ULAANBAATAR_BOUNDS = { minLat: 47.6, maxLat: 48.3, minLng: 106.5, maxLng: 107.6 };
 
-const MAX_PAGE = 10_000;
 const MAX_BIDDERS = 1_000;
 
 function issue(ctx: z.RefinementCtx, column: string, message: string): void {
@@ -90,39 +89,119 @@ function optionalAmountPair(
   return { mnt: convertAmount(ctx, amountColumn, amount, unit), unit, text: amount.raw };
 }
 
+/** A fact's date, its evidence document and page go together. */
+function evidenceGroup(
+  ctx: z.RefinementCtx,
+  date: { column: string; value: Date | null },
+  document: { column: string; value: string | null },
+  page: { column: string; value: string | null },
+  what: string,
+): void {
+  if (date.value !== null && document.value === null) {
+    issue(ctx, document.column, `is required when ${date.column} is filled in: which document shows the ${what}?`);
+  }
+  if (date.value === null && document.value !== null) {
+    issue(ctx, document.column, `must be blank when ${date.column} is blank`);
+  }
+  if (document.value === null && page.value !== null) {
+    issue(ctx, page.column, `must be blank when ${document.column} is blank`);
+  }
+}
+
 function isBefore(a: Date | null, b: Date | null): boolean {
   return a !== null && b !== null && a.getTime() < b.getTime();
 }
 
+const pageField = optionalText;
+const notesField = optionalText;
+
 // ---------------------------------------------------------------- admin_units
 
 export const adminUnitColumns = z.object({
-  code: idField(),
+  admin_unit_code: idField(),
   name: requiredText(),
   level: enumField(AdminUnitLevel),
   parent_code: optionalIdField(),
+  notes: notesField(),
 });
 
 export const adminUnitRow = adminUnitColumns.transform(
   (r, ctx): Prisma.AdminUnitCreateManyInput => {
-    if (r.parent_code === r.code) issue(ctx, "parent_code", "must not be the unit's own code");
-    return { code: r.code, name: r.name, level: r.level, parentCode: r.parent_code };
+    if (r.parent_code === r.admin_unit_code) issue(ctx, "parent_code", "must not be the unit's own code");
+    return {
+      code: r.admin_unit_code,
+      name: r.name,
+      level: r.level,
+      parentCode: r.parent_code,
+      notes: r.notes,
+    };
   },
 );
+
+// ------------------------------------------------------------------- projects
+
+export const projectColumns = z.object({
+  project_id: idField(),
+  project_name: requiredText(),
+  admin_unit_code: idField(),
+  fiscal_year: yearField(),
+  latitude: optionalDecimalField(),
+  longitude: optionalDecimalField(),
+  location_note: optionalText(),
+  tender_search_status: enumFieldOr(SearchStatus, "NOT_SEARCHED"),
+  contract_search_status: enumFieldOr(SearchStatus, "NOT_SEARCHED"),
+  progress_search_status: enumFieldOr(SearchStatus, "NOT_SEARCHED"),
+  source_document_id: optionalIdField(),
+  notes: notesField(),
+});
+
+export const projectRow = projectColumns.transform((r, ctx): Prisma.ProjectCreateManyInput => {
+  const lat = r.latitude;
+  const lng = r.longitude;
+  if ((lat === null) !== (lng === null)) {
+    issue(ctx, lat === null ? "latitude" : "longitude", "latitude and longitude must be filled in together");
+  } else if (lat !== null && lng !== null) {
+    const b = ULAANBAATAR_BOUNDS;
+    if (lat < b.minLat || lat > b.maxLat || lng < b.minLng || lng > b.maxLng) {
+      issue(
+        ctx,
+        "latitude",
+        `point ${lat}, ${lng} is outside Ulaanbaatar; check the numbers and that latitude (≈47.9) and longitude (≈106.9) are not swapped`,
+      );
+    }
+    if (r.location_note === null) {
+      issue(ctx, "location_note", "is required when latitude/longitude are filled in: say how the point was found");
+    }
+  }
+  return {
+    id: r.project_id,
+    slug: r.project_id.toLowerCase(),
+    name: r.project_name,
+    adminUnitCode: r.admin_unit_code,
+    fiscalYear: r.fiscal_year,
+    lat,
+    lng,
+    locationNote: r.location_note,
+    tenderSearchStatus: r.tender_search_status,
+    contractSearchStatus: r.contract_search_status,
+    progressSearchStatus: r.progress_search_status,
+    sourceDocumentId: r.source_document_id,
+    notes: r.notes,
+  };
+});
 
 // ----------------------------------------------------------- source_documents
 
 export const sourceDocumentColumns = z.object({
-  id: idField(),
+  source_document_id: idField(),
   url: urlField(),
   archive_url: optionalUrlField(),
-  file_path: optionalText(),
   publisher: requiredText(),
   title: requiredText(),
   doc_type: enumField(DocType),
   published_at: optionalDateField(),
   retrieved_at: dateField(),
-  sha256: optionalSha256Field(),
+  source_note: optionalText(),
 });
 
 export const sourceDocumentRow = sourceDocumentColumns.transform(
@@ -131,60 +210,18 @@ export const sourceDocumentRow = sourceDocumentColumns.transform(
       issue(ctx, "retrieved_at", "is earlier than published_at");
     }
     return {
-      id: r.id,
+      id: r.source_document_id,
       url: r.url,
       archiveUrl: r.archive_url,
-      filePath: r.file_path,
       publisher: r.publisher,
       title: r.title,
       docType: r.doc_type,
       publishedAt: r.published_at,
       retrievedAt: r.retrieved_at,
-      sha256: r.sha256,
+      note: r.source_note,
     };
   },
 );
-
-// ------------------------------------------------------------------- projects
-
-export const projectColumns = z.object({
-  id: idField(),
-  slug: slugField(),
-  name: requiredText(),
-  admin_unit_code: idField(),
-  fiscal_year: yearField(),
-  lat: optionalDecimalField(),
-  lng: optionalDecimalField(),
-  location_note: optionalText(),
-});
-
-export const projectRow = projectColumns.transform((r, ctx): Prisma.ProjectCreateManyInput => {
-  if ((r.lat === null) !== (r.lng === null)) {
-    issue(ctx, r.lat === null ? "lat" : "lng", "lat and lng must be filled in together");
-  } else if (r.lat !== null && r.lng !== null) {
-    const b = ULAANBAATAR_BOUNDS;
-    if (r.lat < b.minLat || r.lat > b.maxLat || r.lng < b.minLng || r.lng > b.maxLng) {
-      issue(
-        ctx,
-        "lat",
-        `point ${r.lat}, ${r.lng} is outside Ulaanbaatar; check the numbers and that lat (≈47.9) and lng (≈106.9) are not swapped`,
-      );
-    }
-    if (r.location_note === null) {
-      issue(ctx, "location_note", "is required when lat/lng are filled in: say how the point was found");
-    }
-  }
-  return {
-    id: r.id,
-    slug: r.slug,
-    name: r.name,
-    adminUnitCode: r.admin_unit_code,
-    fiscalYear: r.fiscal_year,
-    lat: r.lat,
-    lng: r.lng,
-    locationNote: r.location_note,
-  };
-});
 
 // --------------------------------------------------------------- budget_lines
 
@@ -195,10 +232,13 @@ export const budgetLineColumns = z.object({
   budget_level: enumField(BudgetLevel),
   amount: amountField(),
   amount_unit: enumField(AmountUnit),
+  original_amount_text: optionalText(),
   resolution_no: requiredText(),
   decided_at: dateField(),
   source_document_id: idField(),
-  source_page: optionalIntField(1, MAX_PAGE),
+  source_page: pageField(),
+  verification_status: enumFieldOr(VerificationStatus, "UNVERIFIED"),
+  notes: notesField(),
 });
 
 export const budgetLineRow = budgetLineColumns.transform(
@@ -209,35 +249,39 @@ export const budgetLineRow = budgetLineColumns.transform(
     budgetLevel: r.budget_level,
     amountMnt: convertAmount(ctx, "amount", r.amount, r.amount_unit),
     amountUnit: r.amount_unit,
-    originalAmountText: r.amount.raw,
+    amountText: r.amount.raw,
+    originalAmountText: r.original_amount_text,
     resolutionNo: r.resolution_no,
     decidedAt: r.decided_at,
     sourceDocumentId: r.source_document_id,
     sourcePage: r.source_page,
+    verificationStatus: r.verification_status,
+    notes: r.notes,
   }),
 );
 
 // -------------------------------------------------------------------- tenders
 
 export const tenderColumns = z.object({
-  id: idField(),
   project_id: idField(),
-  tender_code: requiredText(),
+  tender_id: idField(),
+  tender_code: optionalText(),
   invitation_id: optionalText(),
   procuring_entity: requiredText(),
-  method: enumField(ProcurementMethod),
+  method: optionalText(),
   budget_amount: optionalAmountField(),
   budget_amount_unit: optionalEnumField(AmountUnit),
   published_at: optionalDateField(),
   opened_at: optionalDateField(),
-  status: enumField(TenderStatus),
+  status: enumFieldOr(TenderStatus, "UNKNOWN"),
   match_method: enumField(MatchMethod),
   verification_status: enumField(VerificationStatus),
   verified_at: optionalDateField(),
   link_note: optionalText(),
-  bid_list_status: enumField(BidListStatus),
+  bid_list_status: enumFieldOr(BidListStatus, "UNKNOWN"),
   reported_bidder_count: optionalIntField(0, MAX_BIDDERS),
   source_document_id: idField(),
+  notes: notesField(),
 });
 
 export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateManyInput => {
@@ -251,14 +295,18 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
   if (r.verification_status === "VERIFIED" && r.verified_at === null) {
     issue(ctx, "verified_at", "is required when verification_status is VERIFIED");
   }
-  if (r.match_method === "MANUAL" && r.link_note === null) {
-    issue(ctx, "link_note", "is required when match_method is MANUAL: explain why this tender belongs to the project");
+  if (r.match_method !== "CODE" && r.link_note === null) {
+    issue(
+      ctx,
+      "link_note",
+      `is required when match_method is ${r.match_method}: explain why this tender belongs to the project`,
+    );
   }
   if (isBefore(r.opened_at, r.published_at)) {
     issue(ctx, "opened_at", "is earlier than published_at");
   }
   return {
-    id: r.id,
+    id: r.tender_id,
     projectId: r.project_id,
     tenderCode: r.tender_code,
     invitationId: r.invitation_id,
@@ -266,7 +314,7 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
     method: r.method,
     budgetAmountMnt: budget?.mnt ?? null,
     budgetAmountUnit: budget?.unit ?? null,
-    originalBudgetAmountText: budget?.text ?? null,
+    budgetAmountText: budget?.text ?? null,
     publishedAt: r.published_at,
     openedAt: r.opened_at,
     status: r.status,
@@ -277,6 +325,7 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
     bidListStatus: r.bid_list_status,
     reportedBidderCount: r.reported_bidder_count,
     sourceDocumentId: r.source_document_id,
+    notes: r.notes,
   };
 });
 
@@ -288,10 +337,11 @@ export const bidColumns = z.object({
   supplier_name: requiredText(),
   price: optionalAmountField(),
   price_unit: optionalEnumField(AmountUnit),
-  evaluation_status: enumField(EvaluationStatus),
+  evaluation_status: enumFieldOr(EvaluationStatus, "UNKNOWN"),
   is_winner: booleanField(),
   comment: optionalText(),
   source_document_id: idField(),
+  notes: notesField(),
 });
 
 export const bidRow = bidColumns.transform((r, ctx): Prisma.BidCreateManyInput => {
@@ -305,11 +355,12 @@ export const bidRow = bidColumns.transform((r, ctx): Prisma.BidCreateManyInput =
     supplierName: r.supplier_name,
     priceMnt: price?.mnt ?? null,
     priceUnit: price?.unit ?? null,
-    originalPriceText: price?.text ?? null,
+    priceText: price?.text ?? null,
     evaluationStatus: r.evaluation_status,
     isWinner: r.is_winner,
     comment: r.comment,
     sourceDocumentId: r.source_document_id,
+    notes: r.notes,
   };
 });
 
@@ -320,17 +371,21 @@ export const contractColumns = z.object({
   tender_id: optionalIdField(),
   supplier_register: companyRegisterField(),
   supplier_name: requiredText(),
-  amount: amountField(),
-  amount_unit: enumField(AmountUnit),
+  contract_amount: amountField(),
+  contract_amount_unit: enumField(AmountUnit),
   signed_at: optionalDateField(),
   start_date: optionalDateField(),
   end_date: optionalDateField(),
   extended_end_date: optionalDateField(),
-  extension_source_document_id: optionalIdField(),
+  amendment_source_document_id: optionalIdField(),
+  amendment_source_page: pageField(),
   handed_over_at: optionalDateField(),
   handover_source_document_id: optionalIdField(),
+  handover_source_page: pageField(),
   source_document_id: idField(),
-  source_page: optionalIntField(1, MAX_PAGE),
+  source_page: pageField(),
+  verification_status: enumFieldOr(VerificationStatus, "UNVERIFIED"),
+  notes: notesField(),
 });
 
 export const contractRow = contractColumns.transform((r, ctx): Prisma.ContractCreateManyInput => {
@@ -341,35 +396,42 @@ export const contractRow = contractColumns.transform((r, ctx): Prisma.ContractCr
     } else if (r.extended_end_date.getTime() <= r.end_date.getTime()) {
       issue(ctx, "extended_end_date", "must be later than end_date");
     }
-    if (r.extension_source_document_id === null) {
-      issue(ctx, "extension_source_document_id", "is required when extended_end_date is filled in: which document extended the contract?");
-    }
-  } else if (r.extension_source_document_id !== null) {
-    issue(ctx, "extension_source_document_id", "must be blank when extended_end_date is blank");
   }
-  if (r.handed_over_at !== null && r.handover_source_document_id === null) {
-    issue(ctx, "handover_source_document_id", "is required when handed_over_at is filled in: which document records the handover?");
-  }
-  if (r.handed_over_at === null && r.handover_source_document_id !== null) {
-    issue(ctx, "handover_source_document_id", "must be blank when handed_over_at is blank");
-  }
+  evidenceGroup(
+    ctx,
+    { column: "extended_end_date", value: r.extended_end_date },
+    { column: "amendment_source_document_id", value: r.amendment_source_document_id },
+    { column: "amendment_source_page", value: r.amendment_source_page },
+    "extension",
+  );
+  evidenceGroup(
+    ctx,
+    { column: "handed_over_at", value: r.handed_over_at },
+    { column: "handover_source_document_id", value: r.handover_source_document_id },
+    { column: "handover_source_page", value: r.handover_source_page },
+    "handover",
+  );
   return {
     projectId: r.project_id,
     tenderId: r.tender_id,
     supplierRegister: r.supplier_register,
     supplierName: r.supplier_name,
-    amountMnt: convertAmount(ctx, "amount", r.amount, r.amount_unit),
-    amountUnit: r.amount_unit,
-    originalAmountText: r.amount.raw,
+    amountMnt: convertAmount(ctx, "contract_amount", r.contract_amount, r.contract_amount_unit),
+    amountUnit: r.contract_amount_unit,
+    amountText: r.contract_amount.raw,
     signedAt: r.signed_at,
     startDate: r.start_date,
     endDate: r.end_date,
     extendedEndDate: r.extended_end_date,
-    extensionSourceDocumentId: r.extension_source_document_id,
+    amendmentSourceDocumentId: r.amendment_source_document_id,
+    amendmentSourcePage: r.amendment_source_page,
     handedOverAt: r.handed_over_at,
     handoverSourceDocumentId: r.handover_source_document_id,
+    handoverSourcePage: r.handover_source_page,
     sourceDocumentId: r.source_document_id,
     sourcePage: r.source_page,
+    verificationStatus: r.verification_status,
+    notes: r.notes,
   };
 });
 
@@ -381,7 +443,9 @@ export const progressReportColumns = z.object({
   percent: percentField(),
   note: optionalText(),
   source_document_id: idField(),
-  source_page: optionalIntField(1, MAX_PAGE),
+  source_page: pageField(),
+  verification_status: enumFieldOr(VerificationStatus, "UNVERIFIED"),
+  notes: notesField(),
 });
 
 export const progressReportRow = progressReportColumns.transform(
@@ -392,6 +456,8 @@ export const progressReportRow = progressReportColumns.transform(
     note: r.note,
     sourceDocumentId: r.source_document_id,
     sourcePage: r.source_page,
+    verificationStatus: r.verification_status,
+    notes: r.notes,
   }),
 );
 

@@ -1,7 +1,11 @@
 /**
  * Validates a whole import directory: every row against its schema, then the
- * rules that span rows and files (unique IDs, references, bid consistency).
- * Nothing here touches the database.
+ * rules that span rows and files (unique IDs, references, bid consistency,
+ * search statuses). Nothing here touches the database.
+ *
+ * Rows with verification_status REJECTED are kept (for internal checking)
+ * but never count as evidence: they are left out of every consistency rule
+ * below that is about what the public site will show.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { formatIsoDate } from "@/lib/dates";
@@ -24,7 +28,7 @@ export type Dataset = {
 };
 
 export type ValidationResult =
-  | { ok: true; dataset: Dataset }
+  | { ok: true; dataset: Dataset; skippedExampleRows: number }
   | { ok: false; issues: ImportIssue[] };
 
 type Parsed<T> = { rowNumber: number; data: T };
@@ -51,6 +55,11 @@ class KeyIndex {
   }
 }
 
+/** True unless the raw verification_status cell says REJECTED. */
+function countsAsEvidence(cells: Record<string, string>): boolean {
+  return (cells.verification_status ?? "").toUpperCase() !== "REJECTED";
+}
+
 export function validateDataset(raw: RawDataset): ValidationResult {
   const issues: ImportIssue[] = [];
   // Cells that already failed field validation; skip them in reference checks
@@ -65,7 +74,7 @@ export function validateDataset(raw: RawDataset): ValidationResult {
     const result = parseRows(table, raw[table]);
     for (const i of result.issues) {
       issues.push(i);
-      if (i.row !== null && i.field !== null) failedCells.add(cellKey(table, i.row, i.field));
+      if (i.row !== null && i.field !== null) failedCells.add(cellKey(fileNameOf(table), i.row, i.field));
     }
     return result.parsed;
   }
@@ -79,7 +88,7 @@ export function validateDataset(raw: RawDataset): ValidationResult {
   const contracts = parseTable("contracts");
   const progressReports = parseTable("progress_reports");
 
-  // ---- unique keys (case-insensitive, so "P001" and "p001" cannot coexist)
+  // ---- unique keys (case-insensitive: "BZD-1" and "bzd-1" would share a URL)
   function checkUnique(table: TableName, column: string, what: string): KeyIndex {
     const firstSeen = new Map<string, number>();
     const values: string[] = [];
@@ -98,11 +107,26 @@ export function validateDataset(raw: RawDataset): ValidationResult {
     return new KeyIndex(values);
   }
 
-  const adminUnitCodes = checkUnique("admin_units", "code", "code");
-  const documentIds = checkUnique("source_documents", "id", "id");
-  const projectIds = checkUnique("projects", "id", "id");
-  checkUnique("projects", "slug", "slug");
-  const tenderIds = checkUnique("tenders", "id", "id");
+  const adminUnitCodes = checkUnique("admin_units", "admin_unit_code", "code");
+  const documentIds = checkUnique("source_documents", "source_document_id", "ID");
+  const projectIds = checkUnique("projects", "project_id", "ID");
+  const tenderIds = checkUnique("tenders", "tender_id", "ID");
+
+  // ---- each document is entered once
+  const urlRow = new Map<string, { row: number; id: string }>();
+  for (const doc of sourceDocuments) {
+    const first = urlRow.get(doc.data.url);
+    if (first) {
+      add(
+        "source_documents",
+        doc.rowNumber,
+        "url",
+        `this document is already entered as "${first.id}" in row ${first.row}; enter each document once and reuse its ID`,
+      );
+    } else {
+      urlRow.set(doc.data.url, { row: doc.rowNumber, id: doc.data.id });
+    }
+  }
 
   // ---- references between files (checked on the raw cells, so a row with
   // an unrelated error still has its references checked)
@@ -110,7 +134,7 @@ export function validateDataset(raw: RawDataset): ValidationResult {
     for (const row of raw[table].rows) {
       const value = row.cells[column] ?? "";
       if (value === "" || index.has(value)) continue;
-      if (failedCells.has(cellKey(table, row.rowNumber, column))) continue;
+      if (failedCells.has(cellKey(fileNameOf(table), row.rowNumber, column))) continue;
       const suggestion = index.suggest(value);
       add(
         table,
@@ -122,18 +146,18 @@ export function validateDataset(raw: RawDataset): ValidationResult {
     }
   }
 
-  checkRef("admin_units", "parent_code", adminUnitCodes, "admin_units", "code");
-  checkRef("projects", "admin_unit_code", adminUnitCodes, "admin_units", "code");
+  checkRef("admin_units", "parent_code", adminUnitCodes, "admin_units", "admin_unit_code");
+  checkRef("projects", "admin_unit_code", adminUnitCodes, "admin_units", "admin_unit_code");
   for (const table of ["budget_lines", "tenders", "contracts", "progress_reports"] as const) {
-    checkRef(table, "project_id", projectIds, "projects", "id");
+    checkRef(table, "project_id", projectIds, "projects", "project_id");
   }
-  for (const table of ["budget_lines", "tenders", "bids", "contracts", "progress_reports"] as const) {
-    checkRef(table, "source_document_id", documentIds, "source_documents", "id");
+  for (const table of ["projects", "budget_lines", "tenders", "bids", "contracts", "progress_reports"] as const) {
+    checkRef(table, "source_document_id", documentIds, "source_documents", "source_document_id");
   }
-  checkRef("contracts", "extension_source_document_id", documentIds, "source_documents", "id");
-  checkRef("contracts", "handover_source_document_id", documentIds, "source_documents", "id");
-  checkRef("bids", "tender_id", tenderIds, "tenders", "id");
-  checkRef("contracts", "tender_id", tenderIds, "tenders", "id");
+  checkRef("contracts", "amendment_source_document_id", documentIds, "source_documents", "source_document_id");
+  checkRef("contracts", "handover_source_document_id", documentIds, "source_documents", "source_document_id");
+  checkRef("bids", "tender_id", tenderIds, "tenders", "tender_id");
+  checkRef("contracts", "tender_id", tenderIds, "tenders", "tender_id");
 
   // ---- admin unit hierarchy must not loop
   const parentOf = new Map(adminUnits.map((u) => [u.data.code, u.data.parentCode ?? null]));
@@ -151,17 +175,58 @@ export function validateDataset(raw: RawDataset): ValidationResult {
     }
   }
 
-  // ---- every project needs a budget line: its name and location come from it
-  const projectsWithBudget = new Set(raw.budget_lines.rows.map((r) => r.cells.project_id ?? ""));
+  // ---- counts of rows that count as evidence, per project
+  const evidenceCount = (table: TableName) => {
+    const counts = new Map<string, number>();
+    for (const row of raw[table].rows) {
+      if (!countsAsEvidence(row.cells)) continue;
+      const id = row.cells.project_id ?? "";
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  };
+  const budgetCount = evidenceCount("budget_lines");
+  const tenderCount = evidenceCount("tenders");
+  const contractCount = evidenceCount("contracts");
+  const progressCount = evidenceCount("progress_reports");
+
   for (const project of projects) {
-    if (!projectsWithBudget.has(project.data.id)) {
+    const p = project.data;
+    // Every displayed fact needs a source: the name comes from the project's
+    // own document or from a budget line that is not rejected.
+    if (!p.sourceDocumentId && !budgetCount.get(p.id)) {
       add(
         "projects",
         project.rowNumber,
-        "id",
-        `project "${project.data.id}" has no row in ${fileNameOf("budget_lines")}; ` +
-          "every project needs the budget line its name and location come from",
+        "source_document_id",
+        `project "${p.id}" needs a source for its name: fill in source_document_id, ` +
+          `or add a budget line in ${fileNameOf("budget_lines")} that is not REJECTED`,
       );
+    }
+    // A search status must not contradict the rows that were entered.
+    const searches = [
+      { column: "tender_search_status", status: p.tenderSearchStatus, count: tenderCount, table: "tenders" as const },
+      { column: "contract_search_status", status: p.contractSearchStatus, count: contractCount, table: "contracts" as const },
+      { column: "progress_search_status", status: p.progressSearchStatus, count: progressCount, table: "progress_reports" as const },
+    ];
+    for (const s of searches) {
+      const n = s.count.get(p.id) ?? 0;
+      if (s.status === "SEARCHED_NOT_FOUND" && n > 0) {
+        add(
+          "projects",
+          project.rowNumber,
+          s.column,
+          `is SEARCHED_NOT_FOUND, but ${fileNameOf(s.table)} has ${n} row(s) for this project that are not REJECTED; set FOUND`,
+        );
+      }
+      if (s.status === "FOUND" && n === 0) {
+        add(
+          "projects",
+          project.rowNumber,
+          s.column,
+          `is FOUND, but ${fileNameOf(s.table)} has no row for this project that is not REJECTED`,
+        );
+      }
     }
   }
 
@@ -238,7 +303,7 @@ export function validateDataset(raw: RawDataset): ValidationResult {
   const tenderById = new Map(tenders.map((t) => [t.data.id, t.data]));
   for (const contract of contracts) {
     const c = contract.data;
-    if (!c.tenderId) continue;
+    if (!c.tenderId || c.verificationStatus === "REJECTED") continue;
     const tender = tenderById.get(c.tenderId);
     if (!tender) continue;
     if (tender.projectId !== c.projectId) {
@@ -262,6 +327,7 @@ export function validateDataset(raw: RawDataset): ValidationResult {
   // ---- one progress report per project per date ("latest" must be unambiguous)
   const reportRow = new Map<string, number>();
   for (const report of progressReports) {
+    if (report.data.verificationStatus === "REJECTED") continue;
     const date = formatIsoDate(report.data.reportDate as Date);
     const key = `${report.data.projectId}\u0000${date}`;
     const first = reportRow.get(key);
@@ -282,6 +348,7 @@ export function validateDataset(raw: RawDataset): ValidationResult {
   const rows = <T>(parsed: Parsed<T>[]) => parsed.map((p) => p.data);
   return {
     ok: true,
+    skippedExampleRows: TABLE_NAMES.reduce((n, t) => n + raw[t].exampleRows.length, 0),
     dataset: {
       adminUnits: rows(adminUnits),
       sourceDocuments: rows(sourceDocuments),
