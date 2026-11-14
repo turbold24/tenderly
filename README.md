@@ -9,11 +9,6 @@ check, never proof of wrongdoing.
 Status: **Step 1 of 4** (data model, import, sample data). The signal engine
 and the web pages are not built yet.
 
-> **Known gap:** the sheet contract ([docs/sheets.md](docs/sheets.md)) and its
-> column template ([data/template/](data/template/)) were updated after Step 1.
-> The importer, schema and `data/sample` still use the Step 1 column names and
-> do not yet accept CSVs exported under the contract.
-
 ## Requirements
 
 - Node.js ≥ 22.12, pnpm 11
@@ -38,13 +33,17 @@ pnpm command (it converts lockfiles) and never reaches our script.
 
 What the import does (`scripts/import.ts`, code in `src/lib/import/`):
 
-1. Reads one CSV per table from the directory: `admin_units`,
+1. Reads one CSV per sheet tab from the directory: `admin_units`,
    `source_documents`, `projects`, `budget_lines`, `tenders`, `bids`,
-   `contracts`, `progress_reports`. All eight must exist.
+   `contracts`, `progress_reports`. All eight must exist. Each is the tab as
+   downloaded from Google Sheets: rows 1–4 and 6 are ignored, row 5 is the
+   header, and rows whose own ID starts with "ЖИШЭЭ" (the sheet's examples,
+   row 7 on) are skipped. Real data starts on row 8.
 2. Validates every file with zod, plus cross-row rules (unique IDs,
-   references, winner bids must be `VALID`, bid counts, …). On any error it
-   prints `file row N, column: reason` for every problem, exits non-zero and
-   does not touch the database.
+   references, winner bids must be `VALID`, bid counts, search statuses that
+   contradict the rows, …). On any error it prints `file row N, column:
+   reason` for every problem, where N is the **sheet** row number, exits
+   non-zero and does not touch the database.
 3. Replaces all tables in one transaction. If anything fails, the previous
    dataset stays exactly as it was. Running it twice with the same files
    gives the same result.
@@ -55,26 +54,35 @@ What the import does (`scripts/import.ts`, code in `src/lib/import/`):
 Exit codes: `0` imported, `1` invalid data or database error (nothing
 changed), `2` bad command line, `3` refused for safety.
 
+An import with no projects (for example the untouched template, where every
+row is an example) is refused, because it would empty the site; pass
+`--allow-empty` if that is really intended.
+
 Safety: when `NODE_ENV=production`, the import refuses to run without
 `--allow-production`, always refuses a directory named `sample`, and refuses
 any data whose names carry the sample marker "ЖИШЭЭ".
 
 The PM–developer contract for the Google Sheet export is
 [docs/sheets.md](docs/sheets.md) (in Mongolian). Column names come from the
-sheet itself, exported to [data/template/](data/template/).
+sheet itself, exported to [data/template/](data/template/); its README lists
+the changes the Google Sheet still needs.
 
 ## Data
 
-- `data/sample/` — three **fictional** projects for development. Every name
+- `data/template/` — each sheet tab as downloaded, with only the ЖИШЭЭ
+  example rows; the source of truth for column names.
+- `data/sample/` — three **fictional** projects for development, laid out
+  like a real download (the template's rows 1–7, then sample rows from row 8).
+  IDs start with `SAMPLE-` (so they are not skipped as examples), every name
   starts with "ЖИШЭЭ", every URL is on the reserved `example.org` domain, and
   company register numbers are `000000X`, so none of it can be mistaken for a
   real organisation. Designed to exercise different states:
 
-  | Project | Exercises |
-  | ------- | --------- |
-  | P001 ЖИШЭЭ Цэцэрлэгийн барилгын өргөтгөл | Complete chain: approved + amended budget, verified tender with a complete bid list (one valid bid at 99.3% of the tender budget), contract, progress, handover |
-  | P002 ЖИШЭЭ Гудамжны гэрэлтүүлэг | Missing tender (the only candidate was `REJECTED`); conflicting amendments on the same date (budget unresolved); lines at two budget levels and both scopes |
-  | P003 ЖИШЭЭ Спорт талбайн засвар | Unverified manual tender link; incomplete bid list (2 of 4 bids, one with unknown evaluation); extended contract past its new end date, not handed over |
+  | Project (URL slug) | Exercises |
+  | ------------------ | --------- |
+  | `sample-p001` ЖИШЭЭ Цэцэрлэгийн барилгын өргөтгөл | Complete chain: approved + amended budget, verified tender with a complete bid list (one valid bid at 99.3% of the tender budget), contract, progress, handover with its own act |
+  | `sample-p002` ЖИШЭЭ Гудамжны гэрэлтүүлэг | Missing tender: the only candidate is `REJECTED` and tender/contract searches are `SEARCHED_NOT_FOUND`; conflicting amendments on the same date (budget unresolved); lines at two budget levels and both scopes |
+  | `sample-p003` ЖИШЭЭ Спорт талбайн засвар | Unverified manual tender link; incomplete bid list (2 of 4 bids, one with unknown evaluation); contract extended by an amendment, past its new end date, not handed over; a `REJECTED` budget line and a `REJECTED` progress report kept for internal checking |
 
 - `data/sheets/` — real data exported from the team's Google Sheet. Not added
   yet. Values there are never invented or edited by hand outside the sheet.
@@ -88,26 +96,36 @@ sheet itself, exported to [data/template/](data/template/).
 
 ## Data model notes
 
-See `prisma/schema.prisma`. Choices beyond the original spec:
+See `prisma/schema.prisma`; the sheet side is [docs/sheets.md](docs/sheets.md).
 
-- **Hand-chosen text IDs** (`D001`, `P001`, `T001`) for the tables other tabs
-  refer to; other tables have generated IDs that are not stable across
-  imports. A project's public URL uses its `slug`, never an ID.
-- **Every amount keeps its unit and the text as typed** (`amountMnt`,
-  `amountUnit`, `originalAmountText` and the same for tender budgets and bid
-  prices). Conversion uses exact integer arithmetic; up to 2 decimals of
-  tugrik are rounded half-up to a whole tugrik.
-- **Contract extensions and handovers cite their own documents**
-  (`extensionSourceDocumentId`, `handoverSourceDocumentId`), because those
-  facts come from an amendment or an acceptance act, not from the contract.
-- **Enums** for document type, procurement method, tender status and admin
-  unit level, so the sheet can use dropdowns.
+- **The PM's stable text IDs** (`project_id` like `BZD-2026-001`, `tender_id`,
+  `source_document_id`, `admin_unit_code`) are the keys of the tables other
+  tabs refer to; other tables have generated IDs. A project's URL slug is its
+  `project_id` in lower case (`bzd-2026-001`), so renaming a project never
+  changes its URL.
+- **Amounts**: the sheet has `amount` / `budget_amount` / `price` /
+  `contract_amount` plus a unit column. The database keeps the normalized
+  whole-MNT value (`*Mnt`), the unit and the cell text (`*Text`); budget lines
+  also keep the document's own wording (`originalAmountText`). Conversion uses
+  exact integer arithmetic; up to 2 decimals of tugrik are rounded half-up.
+- **Every contract fact has its own evidence**: the contract
+  (`sourceDocumentId`), the extension (`amendmentSourceDocumentId`) and the
+  handover (`handoverSourceDocumentId`), each with a page.
+- **Verification**: tenders, budget lines, contracts and progress reports have
+  `verificationStatus`. `REJECTED` rows are stored only for internal checking
+  and are excluded from every total, timeline and signal; `UNVERIFIED` rows
+  are shown, clearly marked "Баталгаажаагүй". A blank status in the sheet
+  means `UNVERIFIED` (except tenders, where it is required).
 - **Missing vs. verified negative**: a blank cell always means "not known".
-  Explicit values carry checked findings: `bidListStatus` `COMPLETE` vs
-  `PARTIAL`/`UNKNOWN`, `evaluationStatus` `UNKNOWN`, tender
-  `verificationStatus` `REJECTED` (checked and wrong), and
-  `reportedBidderCount` (blank = unknown, `0` = a document says no bids).
-- Validation rules beyond the spec are listed in `tests/validate.test.ts`.
+  Checked findings have explicit values: per-project
+  `tender/contract/progressSearchStatus` (`NOT_SEARCHED`,
+  `SEARCHED_NOT_FOUND`, `FOUND` — a data-quality note, never evidence of
+  wrongdoing), `bidListStatus` `COMPLETE` vs `PARTIAL`/`UNKNOWN`,
+  `evaluationStatus` `UNKNOWN`, and `reportedBidderCount` (blank = unknown,
+  `0` = a document says no bids).
+- **Every project name has a source**: the project's own `source_document_id`
+  or a budget line that is not `REJECTED`.
+- Validation rules are spelled out in `tests/validate.test.ts`.
 
 ## Tests
 
@@ -136,6 +154,10 @@ Open questions for the team, with the default currently implemented:
    different years are not distinguished.
 3. Amounts with möngö are rounded to whole tugrik (original text kept).
 4. Company register numbers must be exactly 7 digits.
+5. Amount cells in the sheet use the number format `#,##0`, which Google
+   Sheets also applies to the CSV download: `158.5` in a `MILLION_MNT` row
+   would be exported as `159`. The amount columns should use a format that
+   keeps decimals (or plain text) before real data is entered.
 
 ## Provenance of the code
 
