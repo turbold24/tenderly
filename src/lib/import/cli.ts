@@ -2,6 +2,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { createPrismaClient } from "@/lib/db";
 import { formatIsoDate, parseIsoDate, todayInUlaanbaatar } from "@/lib/dates";
+import { computeSignals } from "@/lib/signals/engine";
+import { summarizeSignals, writeSignals } from "@/lib/signals/store";
 import { formatIssue, sortIssues } from "./errors";
 import { loadDataset } from "./load";
 import { validateDatasetDir } from "./read";
@@ -89,12 +91,24 @@ export async function runImportCli(
   const sourceDir = path.relative(process.cwd(), path.resolve(dir)) || ".";
   const prisma = createPrismaClient(env.DATABASE_URL);
   try {
-    const summary = await loadDataset(prisma, result.dataset, { asOfDate, sourceDir });
+    // Signals use the same asOfDate as the import and are written in the
+    // same transaction: a failure leaves the previous data and signals intact.
+    const signals = computeSignals(result.dataset, asOfDate);
+    const summary = await loadDataset(prisma, result.dataset, {
+      asOfDate,
+      sourceDir,
+      afterLoad: (tx, run) => writeSignals(tx, signals, run.ranAt),
+    });
     io.out(`Imported ${sourceDir} (as of ${formatIsoDate(asOfDate)}):`);
     for (const [table, count] of Object.entries(summary.counts)) {
       io.out(`  ${table.padEnd(16)} ${count}`);
     }
     io.out(`  (skipped ${result.skippedExampleRows} ЖИШЭЭ example row(s))`);
+    const s = summarizeSignals(signals);
+    io.out(
+      `  signals          ${signals.length} (FIRED ${s.FIRED}, NOT_FIRED ${s.NOT_FIRED}, ` +
+        `NOT_COMPUTABLE ${s.NOT_COMPUTABLE}; based on UNVERIFIED rows ${s.basedOnUnverified})`,
+    );
     return EXIT.ok;
   } catch (error) {
     io.err(`Import failed; the previous data is unchanged.`);

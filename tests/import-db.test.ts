@@ -161,6 +161,32 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
       expect(await counts()).toEqual(SAMPLE_COUNTS);
     });
 
+    it("writes the signals in the same import, with the UNVERIFIED flag and its sources", async () => {
+      const out: string[] = [];
+      const code = await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), { out: (l) => out.push(l), err: () => {} });
+      expect(code).toBe(EXIT.ok);
+      expect(out.at(-1)).toMatch(/signals +12 \(FIRED 4, NOT_FIRED 4, NOT_COMPUTABLE 4; based on UNVERIFIED rows 1\)/);
+
+      const run = await prisma.importRun.findFirstOrThrow();
+      const signals = await prisma.signal.findMany({ orderBy: [{ projectId: "asc" }, { ruleId: "asc" }] });
+      expect(signals).toHaveLength(12);
+      expect(signals.every((s) => s.computedAt.getTime() === run.ranAt.getTime())).toBe(true);
+
+      const stale = signals.find((s) => s.projectId === "SAMPLE-P003" && s.ruleId === "progress-stale")!;
+      expect(stale).toMatchObject({ status: "NOT_FIRED", basedOnUnverified: true, unverifiedSourceIds: ["SAMPLE-SRC-015"] });
+      expect(stale.inputs).toMatchObject({ latestReportDate: "2026-10-31", reason: null });
+
+      const weak = signals.find((s) => s.projectId === "SAMPLE-P001" && s.ruleId === "weak-competition-near-budget")!;
+      expect(weak).toMatchObject({ status: "FIRED", category: "ATTENTION", basedOnUnverified: false, unverifiedSourceIds: [] });
+      expect(weak.inputs).toMatchObject({
+        tenders: [{ contractAmountMnt: "298000000", tenderBudgetMnt: "300000000", ratioPercent: 99.3 }],
+        evidence: [
+          { table: "tenders", ref: "SAMPLE-T001", sourceDocumentId: "SAMPLE-SRC-004", verificationStatus: "VERIFIED" },
+          { table: "contracts", ref: "SAMPLE-T001", sourceDocumentId: "SAMPLE-SRC-006", verificationStatus: "VERIFIED" },
+        ],
+      });
+    });
+
     it("an invalid file changes nothing", async () => {
       await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), silent);
       const before = await snapshot(prisma);

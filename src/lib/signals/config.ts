@@ -1,0 +1,10 @@
+/**
+ * Every signal threshold, in one place. Changing a threshold changes what a
+ * rule means: bump that rule's version in rules.ts too.
+ */
+export const SIGNAL_CONFIG = {
+  /** progress-stale: the latest report is stale when older than this many days before asOfDate. */
+  progressStaleDays: 90,
+  /** weak-competition-near-budget: contract / tender budget at or above this percentage. */
+  nearBudgetPercent: 98,
+} as const;
