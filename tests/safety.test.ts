@@ -3,7 +3,7 @@ import { EXIT, runImportCli } from "@/lib/import/cli";
 import { checkDatasetSafety, checkRunSafety } from "@/lib/import/safety";
 import { validateDataset } from "@/lib/import/validate";
 import { assertSafeTestDatabase } from "./global-setup";
-import { sampleRaw } from "./helpers";
+import { TEMPLATE_DIR, sampleRaw } from "./helpers";
 
 describe("checkRunSafety", () => {
   it("allows anything outside production", () => {
@@ -64,6 +64,12 @@ describe("runImportCli without a database", () => {
     const t = io();
     const code = await runImportCli(["data/sample", "--allow-production"], { ...env, NODE_ENV: "production" }, t.io);
     expect(code).toBe(EXIT.refused);
+  });
+
+  it("refuses an import with no projects (e.g. the untouched template) unless --allow-empty", async () => {
+    const t = io();
+    expect(await runImportCli([TEMPLATE_DIR], env, t.io)).toBe(EXIT.refused);
+    expect(t.err[0]).toMatch(/No projects to import \(12 ЖИШЭЭ example row\(s\) were skipped\).*--allow-empty/);
   });
 
   it("reports a missing directory as invalid data", async () => {

@@ -1,2 +1,7 @@
-tender_id,supplier_register,supplier_name,price_mnt,price_unit,evaluation_status,is_winner,comment,source_document_id,notes
+,,,,,,,,,
+Тендерийн саналууд,,,,,,,,,
+Нэг компаниас ирсэн нэг санал = нэг мөр. Хувь хүний ямар ч мэдээлэл бүү оруул.,,,,,,,,,
+,,,,,,,,,
+tender_id,supplier_register,supplier_name,price,price_unit,evaluation_status,is_winner,comment,source_document_id,notes
+Tenders дахь tender_id,"Компанийн улсын бүртгэлийн дугаар, текст хэлбэрээр","Шаардлагатай, компанийн нэр","Саналын үнэ байвал, зөвхөн тоо",Dropdown,Dropdown,TRUE эсвэл FALSE,Үнэлгээний товч тайлбар,"Шаардлагатай, Sources дахь ID",Тайлбар
 ЖИШЭЭ-T-001,ЖИШЭЭ-1234567,ЖИШЭЭ Барилга ХХК,"297,000,000",MNT,VALID,TRUE,Зохиомол жишээ,ЖИШЭЭ-SRC-003,Зохиомол жишээ

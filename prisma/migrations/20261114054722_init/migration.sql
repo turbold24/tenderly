@@ -1,8 +1,8 @@
 -- CreateEnum
-CREATE TYPE "AdminUnitLevel" AS ENUM ('CITY', 'DISTRICT', 'KHOROO');
+CREATE TYPE "AdminUnitLevel" AS ENUM ('DISTRICT', 'KHOROO');
 
 -- CreateEnum
-CREATE TYPE "DocType" AS ENUM ('BUDGET_RESOLUTION', 'BUDGET_DOCUMENT', 'TENDER_NOTICE', 'TENDER_EVALUATION', 'TENDER_AWARD', 'CONTRACT', 'CONTRACT_AMENDMENT', 'PROGRESS_REPORT', 'ACCEPTANCE_ACT', 'OTHER');
+CREATE TYPE "DocType" AS ENUM ('BUDGET_RESOLUTION', 'TENDER_NOTICE', 'TENDER_RESULT', 'CONTRACT', 'PROGRESS_REPORT', 'OTHER');
 
 -- CreateEnum
 CREATE TYPE "AmountUnit" AS ENUM ('MNT', 'THOUSAND_MNT', 'MILLION_MNT');
@@ -17,10 +17,7 @@ CREATE TYPE "AmountScope" AS ENUM ('TOTAL_COST', 'YEAR_ALLOCATION');
 CREATE TYPE "BudgetLevel" AS ENUM ('DISTRICT', 'CAPITAL', 'STATE');
 
 -- CreateEnum
-CREATE TYPE "ProcurementMethod" AS ENUM ('OPEN', 'LIMITED', 'QUOTATION', 'DIRECT', 'CONSULTING', 'COMMUNITY', 'OTHER', 'UNKNOWN');
-
--- CreateEnum
-CREATE TYPE "TenderStatus" AS ENUM ('ANNOUNCED', 'EVALUATING', 'AWARDED', 'CONTRACTED', 'CANCELLED', 'UNSUCCESSFUL', 'OTHER', 'UNKNOWN');
+CREATE TYPE "TenderStatus" AS ENUM ('OPEN', 'AWARDED', 'CANCELLED', 'UNKNOWN');
 
 -- CreateEnum
 CREATE TYPE "MatchMethod" AS ENUM ('CODE', 'NAME', 'MANUAL');
@@ -35,6 +32,9 @@ CREATE TYPE "BidListStatus" AS ENUM ('COMPLETE', 'PARTIAL', 'UNKNOWN');
 CREATE TYPE "EvaluationStatus" AS ENUM ('VALID', 'ELIMINATED', 'UNKNOWN');
 
 -- CreateEnum
+CREATE TYPE "SearchStatus" AS ENUM ('NOT_SEARCHED', 'SEARCHED_NOT_FOUND', 'FOUND');
+
+-- CreateEnum
 CREATE TYPE "SignalCategory" AS ENUM ('DATA_GAP', 'ATTENTION');
 
 -- CreateEnum
@@ -46,6 +46,7 @@ CREATE TABLE "AdminUnit" (
     "name" TEXT NOT NULL,
     "level" "AdminUnitLevel" NOT NULL,
     "parentCode" TEXT,
+    "notes" TEXT,
 
     CONSTRAINT "AdminUnit_pkey" PRIMARY KEY ("code")
 );
@@ -55,12 +56,13 @@ CREATE TABLE "SourceDocument" (
     "id" TEXT NOT NULL,
     "url" TEXT NOT NULL,
     "archiveUrl" TEXT,
-    "filePath" TEXT,
     "publisher" TEXT NOT NULL,
     "title" TEXT NOT NULL,
     "docType" "DocType" NOT NULL,
     "publishedAt" DATE,
     "retrievedAt" DATE NOT NULL,
+    "note" TEXT,
+    "filePath" TEXT,
     "sha256" TEXT,
 
     CONSTRAINT "SourceDocument_pkey" PRIMARY KEY ("id")
@@ -76,6 +78,11 @@ CREATE TABLE "Project" (
     "lat" DOUBLE PRECISION,
     "lng" DOUBLE PRECISION,
     "locationNote" TEXT,
+    "tenderSearchStatus" "SearchStatus" NOT NULL,
+    "contractSearchStatus" "SearchStatus" NOT NULL,
+    "progressSearchStatus" "SearchStatus" NOT NULL,
+    "sourceDocumentId" TEXT,
+    "notes" TEXT,
 
     CONSTRAINT "Project_pkey" PRIMARY KEY ("id")
 );
@@ -89,11 +96,14 @@ CREATE TABLE "BudgetLine" (
     "budgetLevel" "BudgetLevel" NOT NULL,
     "amountMnt" BIGINT NOT NULL,
     "amountUnit" "AmountUnit" NOT NULL,
-    "originalAmountText" TEXT NOT NULL,
+    "amountText" TEXT NOT NULL,
+    "originalAmountText" TEXT,
     "resolutionNo" TEXT NOT NULL,
     "decidedAt" DATE NOT NULL,
     "sourceDocumentId" TEXT NOT NULL,
-    "sourcePage" INTEGER,
+    "sourcePage" TEXT,
+    "verificationStatus" "VerificationStatus" NOT NULL,
+    "notes" TEXT,
 
     CONSTRAINT "BudgetLine_pkey" PRIMARY KEY ("id")
 );
@@ -102,13 +112,13 @@ CREATE TABLE "BudgetLine" (
 CREATE TABLE "Tender" (
     "id" TEXT NOT NULL,
     "projectId" TEXT NOT NULL,
-    "tenderCode" TEXT NOT NULL,
+    "tenderCode" TEXT,
     "invitationId" TEXT,
     "procuringEntity" TEXT NOT NULL,
-    "method" "ProcurementMethod" NOT NULL,
+    "method" TEXT,
     "budgetAmountMnt" BIGINT,
     "budgetAmountUnit" "AmountUnit",
-    "originalBudgetAmountText" TEXT,
+    "budgetAmountText" TEXT,
     "publishedAt" DATE,
     "openedAt" DATE,
     "status" "TenderStatus" NOT NULL,
@@ -119,6 +129,7 @@ CREATE TABLE "Tender" (
     "bidListStatus" "BidListStatus" NOT NULL,
     "reportedBidderCount" INTEGER,
     "sourceDocumentId" TEXT NOT NULL,
+    "notes" TEXT,
 
     CONSTRAINT "Tender_pkey" PRIMARY KEY ("id")
 );
@@ -131,11 +142,12 @@ CREATE TABLE "Bid" (
     "supplierName" TEXT NOT NULL,
     "priceMnt" BIGINT,
     "priceUnit" "AmountUnit",
-    "originalPriceText" TEXT,
+    "priceText" TEXT,
     "evaluationStatus" "EvaluationStatus" NOT NULL,
     "isWinner" BOOLEAN NOT NULL,
     "comment" TEXT,
     "sourceDocumentId" TEXT NOT NULL,
+    "notes" TEXT,
 
     CONSTRAINT "Bid_pkey" PRIMARY KEY ("id")
 );
@@ -149,16 +161,20 @@ CREATE TABLE "Contract" (
     "supplierName" TEXT NOT NULL,
     "amountMnt" BIGINT NOT NULL,
     "amountUnit" "AmountUnit" NOT NULL,
-    "originalAmountText" TEXT NOT NULL,
+    "amountText" TEXT NOT NULL,
     "signedAt" DATE,
     "startDate" DATE,
     "endDate" DATE,
     "extendedEndDate" DATE,
-    "extensionSourceDocumentId" TEXT,
+    "amendmentSourceDocumentId" TEXT,
+    "amendmentSourcePage" TEXT,
     "handedOverAt" DATE,
     "handoverSourceDocumentId" TEXT,
+    "handoverSourcePage" TEXT,
     "sourceDocumentId" TEXT NOT NULL,
-    "sourcePage" INTEGER,
+    "sourcePage" TEXT,
+    "verificationStatus" "VerificationStatus" NOT NULL,
+    "notes" TEXT,
 
     CONSTRAINT "Contract_pkey" PRIMARY KEY ("id")
 );
@@ -171,7 +187,9 @@ CREATE TABLE "ProgressReport" (
     "percent" DOUBLE PRECISION NOT NULL,
     "note" TEXT,
     "sourceDocumentId" TEXT NOT NULL,
-    "sourcePage" INTEGER,
+    "sourcePage" TEXT,
+    "verificationStatus" "VerificationStatus" NOT NULL,
+    "notes" TEXT,
 
     CONSTRAINT "ProgressReport_pkey" PRIMARY KEY ("id")
 );
@@ -222,7 +240,7 @@ CREATE INDEX "Contract_projectId_idx" ON "Contract"("projectId");
 CREATE INDEX "Contract_tenderId_idx" ON "Contract"("tenderId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ProgressReport_projectId_reportDate_key" ON "ProgressReport"("projectId", "reportDate");
+CREATE INDEX "ProgressReport_projectId_reportDate_idx" ON "ProgressReport"("projectId", "reportDate");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Signal_projectId_ruleId_key" ON "Signal"("projectId", "ruleId");
@@ -232,6 +250,9 @@ ALTER TABLE "AdminUnit" ADD CONSTRAINT "AdminUnit_parentCode_fkey" FOREIGN KEY (
 
 -- AddForeignKey
 ALTER TABLE "Project" ADD CONSTRAINT "Project_adminUnitCode_fkey" FOREIGN KEY ("adminUnitCode") REFERENCES "AdminUnit"("code") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Project" ADD CONSTRAINT "Project_sourceDocumentId_fkey" FOREIGN KEY ("sourceDocumentId") REFERENCES "SourceDocument"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "BudgetLine" ADD CONSTRAINT "BudgetLine_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -261,7 +282,7 @@ ALTER TABLE "Contract" ADD CONSTRAINT "Contract_tenderId_fkey" FOREIGN KEY ("ten
 ALTER TABLE "Contract" ADD CONSTRAINT "Contract_sourceDocumentId_fkey" FOREIGN KEY ("sourceDocumentId") REFERENCES "SourceDocument"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Contract" ADD CONSTRAINT "Contract_extensionSourceDocumentId_fkey" FOREIGN KEY ("extensionSourceDocumentId") REFERENCES "SourceDocument"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Contract" ADD CONSTRAINT "Contract_amendmentSourceDocumentId_fkey" FOREIGN KEY ("amendmentSourceDocumentId") REFERENCES "SourceDocument"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Contract" ADD CONSTRAINT "Contract_handoverSourceDocumentId_fkey" FOREIGN KEY ("handoverSourceDocumentId") REFERENCES "SourceDocument"("id") ON DELETE SET NULL ON UPDATE CASCADE;

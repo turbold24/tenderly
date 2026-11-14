@@ -1,8 +1,6 @@
 import path from "node:path";
+import { EXAMPLE_PREFIX } from "./tables";
 import type { Dataset } from "./validate";
-
-/** Prefix that marks every name in the fictional development dataset. */
-export const SAMPLE_MARKER = "ЖИШЭЭ";
 
 type RunCheck = { nodeEnv: string | undefined; dir: string; allowProduction: boolean };
 
@@ -22,7 +20,11 @@ export function checkRunSafety({ nodeEnv, dir, allowProduction }: RunCheck): str
   return null;
 }
 
-/** In production, also refuse data that carries the sample marker, wherever it came from. */
+/**
+ * In production, also refuse data whose names carry the ЖИШЭЭ marker, wherever
+ * it came from. (The sheet's own ЖИШЭЭ example rows were already skipped by
+ * their IDs, so any marked name left here is sample or test data.)
+ */
 export function checkDatasetSafety(nodeEnv: string | undefined, dataset: Dataset): string | null {
   if (nodeEnv !== "production") return null;
   const marked = [
@@ -30,7 +32,7 @@ export function checkDatasetSafety(nodeEnv: string | undefined, dataset: Dataset
     ...dataset.adminUnits.map((u) => u.name),
     ...dataset.bids.map((b) => b.supplierName),
     ...dataset.contracts.map((c) => c.supplierName),
-  ].find((name) => name.startsWith(SAMPLE_MARKER));
+  ].find((name) => name.startsWith(EXAMPLE_PREFIX));
   return marked
     ? `Refusing to import sample data when NODE_ENV=production (found "${marked}").`
     : null;

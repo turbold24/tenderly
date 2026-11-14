@@ -1,2 +1,7 @@
+,,,,,,,,,,,
+Төслүүд,,,,,,,,,,,
+Нэг төсөл = нэг мөр. Project ID-г бүх дараагийн tab-д яг ижил ашиглана.,,,,,,,,,,,
+,,,,,,,,,,,
 project_id,project_name,admin_unit_code,fiscal_year,latitude,longitude,location_note,tender_search_status,contract_search_status,progress_search_status,source_document_id,notes
+"Шаардлагатай, дахин давтагдахгүй ID","Шаардлагатай, албан ёсны нэр",AdminUnits дахь dropdown код,"Шаардлагатай, 4 оронтой он",Байвал аравтын тоо,Байвал аравтын тоо,Байршлын эх сурвалж/тайлбар,Dropdown,Dropdown,Dropdown,Төслийн нэрийг нотолсон баримт байвал,Тайлбар
 ЖИШЭЭ-P001,ЖИШЭЭ Сургуулийн зам тохижилт,ЖИШЭЭ-AU-001,2026,,,ЖИШЭЭ байршлын тэмдэглэл,FOUND,FOUND,FOUND,ЖИШЭЭ-SRC-001,Зохиомол жишээ — бодит өгөгдөл биш

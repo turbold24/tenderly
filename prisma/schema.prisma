@@ -1,13 +1,21 @@
 // Төсвийн мөр — data model.
 //
-// All tables except ImportRun are fully replaced by `pnpm run import <dir>`.
+// Shaped by the PM–developer sheet contract (docs/sheets.md) and the column
+// template in data/template/. All tables except ImportRun are fully replaced
+// by `pnpm run import <dir>`.
+//
 // Keys that appear in the Google Sheet (AdminUnit.code, SourceDocument.id,
-// Project.id, Tender.id) are hand-chosen text IDs; all other tables use
+// Project.id, Tender.id) are the PM's stable text IDs; all other tables use
 // generated integer IDs that are not stable across imports.
 //
-// Money is stored as BigInt MNT (whole tugrik) next to the unit and the raw
-// text exactly as typed in the sheet. Date-only fields use @db.Date and are
-// represented in JS as midnight UTC.
+// Money: the sheet has `amount` + `amount_unit` (MNT | THOUSAND_MNT |
+// MILLION_MNT). The importer stores the normalized whole-MNT value in
+// `*Mnt`, plus the unit and the cell text exactly as typed (`*Text`).
+// Date-only fields use @db.Date and are midnight UTC in JS.
+//
+// verificationStatus = REJECTED rows are kept for internal checking only:
+// they are excluded from every total, timeline and signal, and never shown
+// as evidence.
 
 generator client {
   provider = "prisma-client"
@@ -19,21 +27,16 @@ datasource db {
 }
 
 enum AdminUnitLevel {
-  CITY
   DISTRICT
   KHOROO
 }
 
 enum DocType {
   BUDGET_RESOLUTION
-  BUDGET_DOCUMENT
   TENDER_NOTICE
-  TENDER_EVALUATION
-  TENDER_AWARD
+  TENDER_RESULT
   CONTRACT
-  CONTRACT_AMENDMENT
   PROGRESS_REPORT
-  ACCEPTANCE_ACT
   OTHER
 }
 
@@ -59,25 +62,10 @@ enum BudgetLevel {
   STATE
 }
 
-enum ProcurementMethod {
-  OPEN
-  LIMITED
-  QUOTATION
-  DIRECT
-  CONSULTING
-  COMMUNITY
-  OTHER
-  UNKNOWN
-}
-
 enum TenderStatus {
-  ANNOUNCED
-  EVALUATING
+  OPEN
   AWARDED
-  CONTRACTED
   CANCELLED
-  UNSUCCESSFUL
-  OTHER
   UNKNOWN
 }
 
@@ -105,6 +93,14 @@ enum EvaluationStatus {
   UNKNOWN
 }
 
+/// Whether the PM looked for a kind of record. SEARCHED_NOT_FOUND is a
+/// data-quality note ("looked, not found"), never evidence of wrongdoing.
+enum SearchStatus {
+  NOT_SEARCHED
+  SEARCHED_NOT_FOUND
+  FOUND
+}
+
 enum SignalCategory {
   DATA_GAP
   ATTENTION
@@ -122,6 +118,7 @@ model AdminUnit {
   name       String
   level      AdminUnitLevel
   parentCode String?
+  notes      String?
   parent     AdminUnit?     @relation("AdminUnitHierarchy", fields: [parentCode], references: [code])
   children   AdminUnit[]    @relation("AdminUnitHierarchy")
   projects   Project[]
@@ -131,35 +128,47 @@ model SourceDocument {
   id          String    @id
   url         String
   archiveUrl  String?
-  filePath    String?
   publisher   String
   title       String
   docType     DocType
   publishedAt DateTime? @db.Date
   retrievedAt DateTime  @db.Date
+  note        String?
+  /// Not in the sheet; reserved for a future archiving script.
+  filePath    String?
+  /// Not in the sheet; reserved for a future archiving script.
   sha256      String?
 
+  projects            Project[]
   budgetLines         BudgetLine[]
   tenders             Tender[]
   bids                Bid[]
   contracts           Contract[]       @relation("ContractSource")
-  contractExtensions  Contract[]       @relation("ContractExtensionSource")
+  contractAmendments  Contract[]       @relation("ContractAmendmentSource")
   contractHandovers   Contract[]       @relation("ContractHandoverSource")
   progressReports     ProgressReport[]
 }
 
 model Project {
-  id            String  @id
-  slug          String  @unique
-  name          String
-  adminUnitCode String
-  fiscalYear    Int
-  lat           Float?
-  lng           Float?
+  id                   String       @id
+  /// Lower-cased id (BZD-2026-001 → bzd-2026-001); never changes with the name.
+  slug                 String       @unique
+  name                 String
+  adminUnitCode        String
+  fiscalYear           Int
+  lat                  Float?
+  lng                  Float?
   /// How the coordinates were determined. Required when lat/lng are set.
-  locationNote  String?
+  locationNote         String?
+  tenderSearchStatus   SearchStatus
+  contractSearchStatus SearchStatus
+  progressSearchStatus SearchStatus
+  /// Document that proves the project's name, if the PM gave one.
+  sourceDocumentId     String?
+  notes                String?
 
   adminUnit       AdminUnit        @relation(fields: [adminUnitCode], references: [code])
+  sourceDocument  SourceDocument?  @relation(fields: [sourceDocumentId], references: [id])
   budgetLines     BudgetLine[]
   tenders         Tender[]
   contracts       Contract[]
@@ -170,19 +179,23 @@ model Project {
 }
 
 model BudgetLine {
-  id                 Int            @id @default(autoincrement())
+  id                 Int                @id @default(autoincrement())
   projectId          String
   kind               BudgetLineKind
   amountScope        AmountScope
   budgetLevel        BudgetLevel
   amountMnt          BigInt
   amountUnit         AmountUnit
-  /// The amount cell exactly as typed in the sheet (before unit conversion).
-  originalAmountText String
+  /// The amount cell exactly as typed in the sheet.
+  amountText         String
+  /// The amount as written in the source document, copied by the PM.
+  originalAmountText String?
   resolutionNo       String
-  decidedAt          DateTime       @db.Date
+  decidedAt          DateTime           @db.Date
   sourceDocumentId   String
-  sourcePage         Int?
+  sourcePage         String?
+  verificationStatus VerificationStatus
+  notes              String?
 
   project        Project        @relation(fields: [projectId], references: [id])
   sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
@@ -191,27 +204,29 @@ model BudgetLine {
 }
 
 model Tender {
-  id                       String             @id
-  projectId                String
-  /// Not unique: a tender split into lots is entered as one row per lot.
-  tenderCode               String
-  invitationId             String?
-  procuringEntity          String
-  method                   ProcurementMethod
-  budgetAmountMnt          BigInt?
-  budgetAmountUnit         AmountUnit?
-  originalBudgetAmountText String?
-  publishedAt              DateTime?          @db.Date
-  openedAt                 DateTime?          @db.Date
-  status                   TenderStatus
-  matchMethod              MatchMethod
-  verificationStatus       VerificationStatus
-  verifiedAt               DateTime?          @db.Date
-  linkNote                 String?
-  bidListStatus            BidListStatus
+  id                  String             @id
+  projectId           String
+  /// Official code, if any. Not unique: lots and re-announcements repeat it.
+  tenderCode          String?
+  invitationId        String?
+  procuringEntity     String
+  /// Procurement method as written in the source.
+  method              String?
+  budgetAmountMnt     BigInt?
+  budgetAmountUnit    AmountUnit?
+  budgetAmountText    String?
+  publishedAt         DateTime?          @db.Date
+  openedAt            DateTime?          @db.Date
+  status              TenderStatus
+  matchMethod         MatchMethod
+  verificationStatus  VerificationStatus
+  verifiedAt          DateTime?          @db.Date
+  linkNote            String?
+  bidListStatus       BidListStatus
   /// Number of bidders stated in a source document. Null = not known.
-  reportedBidderCount      Int?
-  sourceDocumentId         String
+  reportedBidderCount Int?
+  sourceDocumentId    String
+  notes               String?
 
   project        Project        @relation(fields: [projectId], references: [id])
   sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
@@ -222,18 +237,19 @@ model Tender {
 }
 
 model Bid {
-  id                Int              @id @default(autoincrement())
-  tenderId          String
+  id               Int              @id @default(autoincrement())
+  tenderId         String
   /// 7-digit company register number. Never an individual.
-  supplierRegister  String
-  supplierName      String
-  priceMnt          BigInt?
-  priceUnit         AmountUnit?
-  originalPriceText String?
-  evaluationStatus  EvaluationStatus
-  isWinner          Boolean
-  comment           String?
-  sourceDocumentId  String
+  supplierRegister String
+  supplierName     String
+  priceMnt         BigInt?
+  priceUnit        AmountUnit?
+  priceText        String?
+  evaluationStatus EvaluationStatus
+  isWinner         Boolean
+  comment          String?
+  sourceDocumentId String
+  notes            String?
 
   tender         Tender         @relation(fields: [tenderId], references: [id])
   sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
@@ -242,30 +258,35 @@ model Bid {
 }
 
 model Contract {
-  id                          Int       @id @default(autoincrement())
-  projectId                   String
-  tenderId                    String?
-  supplierRegister            String
-  supplierName                String
-  amountMnt                   BigInt
-  amountUnit                  AmountUnit
-  originalAmountText          String
-  signedAt                    DateTime? @db.Date
-  startDate                   DateTime? @db.Date
-  endDate                     DateTime? @db.Date
-  extendedEndDate             DateTime? @db.Date
-  /// Document that sets extendedEndDate (e.g. a contract amendment).
-  extensionSourceDocumentId   String?
-  handedOverAt                DateTime? @db.Date
-  /// Document that records handedOverAt (e.g. an acceptance act).
-  handoverSourceDocumentId    String?
-  sourceDocumentId            String
-  sourcePage                  Int?
+  id                        Int                @id @default(autoincrement())
+  projectId                 String
+  tenderId                  String?
+  supplierRegister          String
+  supplierName              String
+  amountMnt                 BigInt
+  amountUnit                AmountUnit
+  amountText                String
+  signedAt                  DateTime?          @db.Date
+  startDate                 DateTime?          @db.Date
+  endDate                   DateTime?          @db.Date
+  extendedEndDate           DateTime?          @db.Date
+  /// Amendment that sets extendedEndDate.
+  amendmentSourceDocumentId String?
+  amendmentSourcePage       String?
+  handedOverAt              DateTime?          @db.Date
+  /// Act that records handedOverAt.
+  handoverSourceDocumentId  String?
+  handoverSourcePage        String?
+  /// The contract itself.
+  sourceDocumentId          String
+  sourcePage                String?
+  verificationStatus        VerificationStatus
+  notes                     String?
 
   project                 Project         @relation(fields: [projectId], references: [id])
   tender                  Tender?         @relation(fields: [tenderId], references: [id])
   sourceDocument          SourceDocument  @relation("ContractSource", fields: [sourceDocumentId], references: [id])
-  extensionSourceDocument SourceDocument? @relation("ContractExtensionSource", fields: [extensionSourceDocumentId], references: [id])
+  amendmentSourceDocument SourceDocument? @relation("ContractAmendmentSource", fields: [amendmentSourceDocumentId], references: [id])
   handoverSourceDocument  SourceDocument? @relation("ContractHandoverSource", fields: [handoverSourceDocumentId], references: [id])
 
   @@index([projectId])
@@ -273,19 +294,23 @@ model Contract {
 }
 
 model ProgressReport {
-  id               Int      @id @default(autoincrement())
-  projectId        String
-  reportDate       DateTime @db.Date
+  id                 Int                @id @default(autoincrement())
+  projectId          String
+  reportDate         DateTime           @db.Date
   /// 0–100. Always displayed together with reportDate.
-  percent          Float
-  note             String?
-  sourceDocumentId String
-  sourcePage       Int?
+  percent            Float
+  note               String?
+  sourceDocumentId   String
+  sourcePage         String?
+  verificationStatus VerificationStatus
+  notes              String?
 
   project        Project        @relation(fields: [projectId], references: [id])
   sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
 
-  @@unique([projectId, reportDate])
+  // Not unique on (projectId, reportDate): a REJECTED report may share a date
+  // with a valid one. The importer enforces one non-rejected report per date.
+  @@index([projectId, reportDate])
 }
 
 model Signal {

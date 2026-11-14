@@ -1,3 +1,9 @@
-project_id,tender_id,supplier_register,supplier_name,amount,amount_unit,signed_at,start_date,end_date,extended_end_date,extension_source_document_id,handed_over_at,handover_source_document_id,source_document_id,source_page
-P001,T001,0000001,ЖИШЭЭ Барилга ХХК,"298,000,000",MNT,2026-06-25,2026-07-01,2026-10-31,,,2026-10-28,D008,D006,1
-P003,T003,0000004,ЖИШЭЭ Спорт Констракшн ХХК,405,MILLION_MNT,2026-04-20,2026-05-01,2026-08-31,2026-10-15,D013,,,D012,1
+,,,,,,,,,,,,,,,,,,
+Гэрээнүүд,,,,,,,,,,,,,,,,,,
+Нэг гэрээ = нэг мөр. Тендертэй холбогдохгүй бол tender_id-г хоосон үлдээгээд notes-д учрыг бич.,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,
+project_id,tender_id,supplier_register,supplier_name,contract_amount,contract_amount_unit,signed_at,start_date,end_date,extended_end_date,amendment_source_document_id,amendment_source_page,handed_over_at,handover_source_document_id,handover_source_page,source_document_id,source_page,verification_status,notes
+Projects дахь ID,Tenders дахь tender_id байвал,"Компанийн улсын бүртгэлийн дугаар, текст хэлбэрээр","Шаардлагатай, компанийн нэр","Шаардлагатай, зөвхөн тоо",Dropdown,Гэрээ байгуулсан огноо байвал,Эхлэх огноо байвал,Анхны дуусах огноо байвал,Сунгасан эцсийн огноо байвал,extended_end_date байвал заавал: сунгалтын нэмэлт өөрчлөлтийн Sources дахь ID,Нэмэлт өөрчлөлтийн хуудас/заалт байвал,Хүлээлгэн өгсөн огноо байвал,handed_over_at байвал заавал: хүлээлгэн өгсөн актын Sources дахь ID,Актын хуудас/заалт байвал,"Шаардлагатай, Sources дахь ID",Хуудас/заалт байвал,PM-ийн шалгалтын төлөв,Тайлбар
+ЖИШЭЭ-P001,ЖИШЭЭ-T-001,ЖИШЭЭ-1234567,ЖИШЭЭ Барилга ХХК,"297,000,000",MNT,2026-03-01,2026-03-05,2026-06-30,,,,,,,ЖИШЭЭ-SRC-004,3,VERIFIED,Зохиомол жишээ
+SAMPLE-P001,SAMPLE-T001,0000001,ЖИШЭЭ Барилга ХХК,"298,000,000",MNT,2026-06-25,2026-07-01,2026-10-31,,,,2026-10-28,SAMPLE-SRC-008,1,SAMPLE-SRC-006,1,VERIFIED,
+SAMPLE-P003,SAMPLE-T003,0000004,ЖИШЭЭ Спорт Констракшн ХХК,405,MILLION_MNT,2026-04-20,2026-05-01,2026-08-31,2026-10-15,SAMPLE-SRC-013,2,,,,SAMPLE-SRC-012,1,VERIFIED,

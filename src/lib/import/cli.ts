@@ -10,7 +10,7 @@ import { FILE_ORDER } from "./validate";
 
 export const EXIT = { ok: 0, invalidData: 1, usage: 2, refused: 3 } as const;
 
-export const USAGE = `Usage: pnpm run import <dir> [--as-of=YYYY-MM-DD] [--allow-production]
+export const USAGE = `Usage: pnpm run import <dir> [--as-of=YYYY-MM-DD] [--allow-production] [--allow-empty]
 
 Validates every CSV in <dir>, then replaces all data in the database in a
 single transaction. Nothing is changed if any file has an error.
@@ -18,6 +18,7 @@ single transaction. Nothing is changed if any file has an error.
   --as-of=YYYY-MM-DD   "Today" for this import and its signals
                        (default: today in Ulaanbaatar)
   --allow-production   required when NODE_ENV=production
+  --allow-empty        allow an import with no projects (it empties the site)
 
 Note: run it as "pnpm run import", not "pnpm import" (a built-in pnpm command).`;
 
@@ -77,6 +78,14 @@ export async function runImportCli(
     return EXIT.refused;
   }
 
+  if (result.dataset.projects.length === 0 && args.values["allow-empty"] !== true) {
+    io.err(
+      `No projects to import (${result.skippedExampleRows} ЖИШЭЭ example row(s) were skipped). ` +
+        "Importing would empty the site; pass --allow-empty if that is intended.",
+    );
+    return EXIT.refused;
+  }
+
   const sourceDir = path.relative(process.cwd(), path.resolve(dir)) || ".";
   const prisma = createPrismaClient(env.DATABASE_URL);
   try {
@@ -85,6 +94,7 @@ export async function runImportCli(
     for (const [table, count] of Object.entries(summary.counts)) {
       io.out(`  ${table.padEnd(16)} ${count}`);
     }
+    io.out(`  (skipped ${result.skippedExampleRows} ЖИШЭЭ example row(s))`);
     return EXIT.ok;
   } catch (error) {
     io.err(`Import failed; the previous data is unchanged.`);
@@ -103,6 +113,7 @@ function parse(argv: string[]) {
     options: {
       "as-of": { type: "string" },
       "allow-production": { type: "boolean", default: false },
+      "allow-empty": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
   });

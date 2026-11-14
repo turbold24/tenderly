@@ -3,7 +3,7 @@ import path from "node:path";
 import { parseCsvText, type RawTable } from "./csv";
 import type { ImportIssue } from "./errors";
 import { COLUMNS } from "./schemas";
-import { TABLE_NAMES, type TableName, fileNameOf } from "./tables";
+import { EXAMPLE_KEY_COLUMN, TABLE_NAMES, type TableName, fileNameOf } from "./tables";
 import {
   type RawDataset,
   type ValidationResult,
@@ -43,11 +43,11 @@ export async function readDatasetDir(dir: string): Promise<DirectoryRead> {
         file,
         row: null,
         field: null,
-        message: `is missing from ${dir}; every import needs all ${TABLE_NAMES.length} files (a file may contain just the header row)`,
+        message: `is missing from ${dir}; every import needs all ${TABLE_NAMES.length} files: download every tab, even one with no data yet`,
       });
       continue;
     }
-    const parsed = parseCsvText(file, text, COLUMNS[table]);
+    const parsed = parseCsvText(file, text, COLUMNS[table], EXAMPLE_KEY_COLUMN[table]);
     issues.push(...parsed.issues);
     if (parsed.table) tables[table] = parsed.table;
   }

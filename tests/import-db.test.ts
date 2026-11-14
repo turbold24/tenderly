@@ -13,7 +13,7 @@ import { EXIT, runImportCli } from "@/lib/import/cli";
 import { loadDataset } from "@/lib/import/load";
 import { validateDatasetDir } from "@/lib/import/read";
 import type { Dataset } from "@/lib/import/validate";
-import { SAMPLE_DIR } from "./helpers";
+import { SAMPLE_DIR, TEMPLATE_DIR } from "./helpers";
 
 const testUrl = process.env.TEST_DATABASE_URL;
 
@@ -54,14 +54,14 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
   }
 
   const SAMPLE_COUNTS = {
-    adminUnits: 5,
-    sourceDocuments: 15,
+    adminUnits: 4,
+    sourceDocuments: 16,
     projects: 3,
-    budgetLines: 8,
+    budgetLines: 9,
     tenders: 3,
     bids: 5,
     contracts: 2,
-    progressReports: 4,
+    progressReports: 5,
     importRuns: 1,
   };
 
@@ -70,15 +70,25 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
     expect(await counts()).toEqual(SAMPLE_COUNTS);
     expect(formatIsoDate(summary.importRun.asOfDate)).toBe("2026-11-14");
 
-    const amended = await prisma.budgetLine.findFirstOrThrow({ where: { projectId: "P001", kind: "AMENDED" } });
-    expect(amended).toMatchObject({ amountMnt: 300_000_000n, amountUnit: "THOUSAND_MNT", originalAmountText: "300,000" });
+    const amended = await prisma.budgetLine.findFirstOrThrow({ where: { projectId: "SAMPLE-P001", kind: "AMENDED" } });
+    expect(amended).toMatchObject({
+      amountMnt: 300_000_000n,
+      amountUnit: "THOUSAND_MNT",
+      amountText: "300,000",
+      originalAmountText: "300,000.0 мянган төгрөг",
+      verificationStatus: "VERIFIED",
+    });
+
+    const project = await prisma.project.findUniqueOrThrow({ where: { slug: "sample-p002" } });
+    expect(project).toMatchObject({ id: "SAMPLE-P002", tenderSearchStatus: "SEARCHED_NOT_FOUND", progressSearchStatus: "NOT_SEARCHED" });
 
     const contract = await prisma.contract.findFirstOrThrow({
-      where: { projectId: "P003" },
-      include: { extensionSourceDocument: true },
+      where: { projectId: "SAMPLE-P003" },
+      include: { amendmentSourceDocument: true },
     });
     expect(formatIsoDate(contract.extendedEndDate!)).toBe("2026-10-15");
-    expect(contract.extensionSourceDocument?.docType).toBe("CONTRACT_AMENDMENT");
+    expect(contract.amendmentSourceDocument?.title).toMatch(/нэмэлт өөрчлөлт/);
+    expect(await prisma.progressReport.count({ where: { verificationStatus: "REJECTED" } })).toBe(1);
   });
 
   it("is idempotent: importing the same files twice gives the same data", async () => {
@@ -158,13 +168,25 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
       const dir = await copySample("broken");
       const file = path.join(dir, "bids.csv");
       const text = await readFile(file, "utf8");
-      await writeFile(file, text.replace("VALID,TRUE", "ELIMINATED,TRUE"));
+      // Row 7 is the template's ЖИШЭЭ example (also VALID,TRUE); break sample row 8 instead.
+      const winner = '0000001,ЖИШЭЭ Барилга ХХК,"298,000,000",MNT,VALID,TRUE';
+      expect(text).toContain(winner);
+      await writeFile(file, text.replace(winner, winner.replace("VALID,TRUE", "ELIMINATED,TRUE")));
 
       const err: string[] = [];
       const code = await runImportCli([dir], env(), { out: () => {}, err: (l) => err.push(l) });
       expect(code).toBe(EXIT.invalidData);
-      expect(err[0]).toBe("bids.csv row 2, is_winner: a winning bid must have evaluation_status VALID (got ELIMINATED)");
+      expect(err[0]).toBe("bids.csv row 8, is_winner: a winning bid must have evaluation_status VALID (got ELIMINATED)");
       expect(await snapshot(prisma)).toEqual(before);
+    });
+
+    it("empties the site from the untouched template only with --allow-empty", async () => {
+      await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), silent);
+      expect(await runImportCli([TEMPLATE_DIR], env(), silent)).toBe(EXIT.refused);
+      expect(await counts()).toEqual(SAMPLE_COUNTS);
+
+      expect(await runImportCli([TEMPLATE_DIR, "--allow-empty"], env(), silent)).toBe(EXIT.ok);
+      expect((await counts()).projects).toBe(0);
     });
 
     it("refuses sample-marked data in production even under another directory name", async () => {

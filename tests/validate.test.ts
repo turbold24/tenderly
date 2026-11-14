@@ -4,10 +4,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatIssue } from "@/lib/import/errors";
 import { validateDatasetDir } from "@/lib/import/read";
-import { SAMPLE_MARKER } from "@/lib/import/safety";
-import { validateDataset } from "@/lib/import/validate";
+import { EXAMPLE_PREFIX } from "@/lib/import/tables";
+import { type Dataset, validateDataset } from "@/lib/import/validate";
 import {
   SAMPLE_DIR,
+  TEMPLATE_DIR,
   appendRow,
   expectOnlyIssue,
   issuesOf,
@@ -16,23 +17,32 @@ import {
   setCell,
 } from "./helpers";
 
-// Sample row numbers referenced below (header = row 1):
-//   projects:      P001 row 2, P002 row 3, P003 row 4
-//   tenders:       T001 row 2 (COMPLETE, 3 bids), T002 row 3 (REJECTED), T003 row 4 (PARTIAL, 4 reported)
-//   bids:          T001 rows 2–4 (row 2 winner), T003 rows 5–6 (row 5 winner)
-//   contracts:     P001/T001 row 2 (handed over), P003/T003 row 3 (extended)
+// Sample sheet rows referenced below (rows 1–7 are the template's title,
+// header, description and ЖИШЭЭ example rows; sample data starts on row 8):
+//   admin_units:      SAMPLE-BZD 8, -01 9, -02 10, -03 11
+//   source_documents: SAMPLE-SRC-0nn on row 11 + nn (SRC-001 = row 12)
+//   projects:         P001 8, P002 9 (tender/contract SEARCHED_NOT_FOUND), P003 10
+//   budget_lines:     P001 8–9, P002 10–13 (12 conflicts with 11), P003 14–16 (16 REJECTED)
+//   tenders:          T001 8 (COMPLETE, 3 bids), T002 9 (REJECTED), T003 10 (PARTIAL, 4 reported)
+//   bids:             T001 8–10 (8 wins), T003 11–12 (11 wins, 12 evaluation blank)
+//   contracts:        P001 8 (handed over), P003 9 (extended)
+//   progress_reports: P001 8–9, P003 10–12 (11 and 12 share a date; 12 REJECTED)
+
+async function sampleDataset(): Promise<Dataset> {
+  const result = validateDataset(await sampleRaw());
+  if (!result.ok) throw new Error(`sample invalid: ${JSON.stringify(result.issues)}`);
+  return result.dataset;
+}
 
 describe("sample data", () => {
-  it("validates with no issues", async () => {
+  it("validates with no issues and skips the template's ЖИШЭЭ rows", async () => {
     const result = await validateDatasetDir(SAMPLE_DIR);
     expect(issuesOf(result)).toEqual([]);
-    expect(result.ok).toBe(true);
+    expect(result.ok && result.skippedExampleRows).toBe(12);
   });
 
-  it("marks every name as fictional", async () => {
-    const result = await validateDatasetDir(SAMPLE_DIR);
-    if (!result.ok) throw new Error("sample invalid");
-    const d = result.dataset;
+  it("marks every name as fictional and uses only example.org", async () => {
+    const d = await sampleDataset();
     const names = [
       ...d.adminUnits.map((x) => x.name),
       ...d.projects.map((x) => x.name),
@@ -41,27 +51,97 @@ describe("sample data", () => {
       ...d.contracts.map((x) => x.supplierName),
       ...d.tenders.map((x) => x.procuringEntity),
     ];
-    for (const name of names) expect(name.startsWith(SAMPLE_MARKER), name).toBe(true);
+    for (const name of names) expect(name.startsWith(EXAMPLE_PREFIX), name).toBe(true);
     for (const doc of d.sourceDocuments) expect(new URL(doc.url).hostname).toBe("example.org");
   });
 
   it("covers the states the spec asks for", async () => {
-    const result = await validateDatasetDir(SAMPLE_DIR);
-    if (!result.ok) throw new Error("sample invalid");
-    const d = result.dataset;
+    const d = await sampleDataset();
+    const tender = (id: string) => d.tenders.find((t) => t.id === id);
+    const contract = (projectId: string) => d.contracts.find((c) => c.projectId === projectId);
     // complete chain
-    expect(d.tenders.find((t) => t.id === "T001")).toMatchObject({ verificationStatus: "VERIFIED", bidListStatus: "COMPLETE" });
-    expect(d.contracts.find((c) => c.projectId === "P001")?.handedOverAt).toBeInstanceOf(Date);
-    // missing tender: P002's only candidate is rejected
-    expect(d.tenders.filter((t) => t.projectId === "P002").map((t) => t.verificationStatus)).toEqual(["REJECTED"]);
+    expect(tender("SAMPLE-T001")).toMatchObject({ verificationStatus: "VERIFIED", bidListStatus: "COMPLETE" });
+    expect(contract("SAMPLE-P001")).toMatchObject({ handoverSourceDocumentId: "SAMPLE-SRC-008" });
+    // missing tender: the only candidate is rejected, and the search found nothing
+    expect(d.tenders.filter((t) => t.projectId === "SAMPLE-P002").map((t) => t.verificationStatus)).toEqual(["REJECTED"]);
+    expect(d.projects.find((p) => p.id === "SAMPLE-P002")?.tenderSearchStatus).toBe("SEARCHED_NOT_FOUND");
     // incomplete bid list
-    expect(d.tenders.find((t) => t.id === "T003")).toMatchObject({ bidListStatus: "PARTIAL", reportedBidderCount: 4 });
-    // extended contract
-    expect(d.contracts.find((c) => c.projectId === "P003")?.extendedEndDate).toBeInstanceOf(Date);
+    expect(tender("SAMPLE-T003")).toMatchObject({ bidListStatus: "PARTIAL", reportedBidderCount: 4 });
+    // extended contract with its own evidence
+    expect(contract("SAMPLE-P003")).toMatchObject({ amendmentSourceDocumentId: "SAMPLE-SRC-013", amendmentSourcePage: "2" });
+    // rejected rows are kept for internal checking
+    expect(d.budgetLines.filter((b) => b.verificationStatus === "REJECTED")).toHaveLength(1);
+    expect(d.progressReports.filter((p) => p.verificationStatus === "REJECTED")).toHaveLength(1);
+  });
+
+  it("uses exactly the template's columns", async () => {
+    const header = async (dir: string, file: string) => (await readFile(`${dir}/${file}`, "utf8")).split("\n")[4];
+    for (const file of ["projects.csv", "contracts.csv", "budget_lines.csv"]) {
+      expect(await header(SAMPLE_DIR, file)).toBe(await header(TEMPLATE_DIR, file));
+    }
+  });
+});
+
+describe("derived values", () => {
+  it("makes the URL slug from project_id only", async () => {
+    const d = await sampleDataset();
+    expect(d.projects.map((p) => p.slug)).toEqual(["sample-p001", "sample-p002", "sample-p003"]);
+  });
+
+  it("turns blank dropdowns into their 'not known' value, never a stronger one", async () => {
+    const d = await sampleDataset();
+    expect(d.projects.find((p) => p.id === "SAMPLE-P002")?.progressSearchStatus).toBe("NOT_SEARCHED");
+    expect(d.budgetLines[5]?.verificationStatus).toBe("UNVERIFIED"); // row 13, blank
+    expect(d.bids[4]?.evaluationStatus).toBe("UNKNOWN"); // row 12, blank
+    expect(d.tenders.find((t) => t.id === "SAMPLE-T002")?.bidListStatus).toBe("UNKNOWN");
+  });
+
+  it("stores the normalized amount, its unit, the cell text and the document's own wording", async () => {
+    const d = await sampleDataset();
+    expect(d.budgetLines[1]).toMatchObject({
+      amountMnt: 300_000_000n,
+      amountUnit: "THOUSAND_MNT",
+      amountText: "300,000",
+      originalAmountText: "300,000.0 мянган төгрөг",
+    });
+    expect(d.contracts[1]).toMatchObject({ amountMnt: 405_000_000n, amountUnit: "MILLION_MNT", amountText: "405" });
+  });
+
+  it("keeps conflicting same-date amendments (resolution happens later, not at import)", async () => {
+    const d = await sampleDataset();
+    const amended = d.budgetLines.filter((b) => b.projectId === "SAMPLE-P002" && b.kind === "AMENDED");
+    expect(amended.map((b) => b.amountMnt)).toEqual([165_000_000n, 158_500_000n]);
   });
 });
 
 describe("CSV validation errors", () => {
+  it("reports file, sheet row, column and reason", async () => {
+    const raw = setCell(await sampleRaw(), "budget_lines", 12, "decided_at", "20/04/2026");
+    expectOnlyIssue(raw, { file: "budget_lines.csv", row: 12, field: "decided_at", message: /YYYY-MM-DD.*got "20\/04\/2026"/ });
+  });
+
+  it("formats issues for the terminal", () => {
+    expect(formatIssue({ file: "bids.csv", row: 9, field: "price", message: "is required" })).toBe(
+      "bids.csv row 9, price: is required",
+    );
+    expect(formatIssue({ file: "bids.csv", row: null, field: null, message: "is missing" })).toBe("bids.csv: is missing");
+  });
+
+  it("reports every problem across files in one run", async () => {
+    const raw = await sampleRaw();
+    setCell(raw, "projects", 8, "fiscal_year", "26");
+    setCell(raw, "tenders", 8, "status", "CONTRACTED");
+    setCell(raw, "progress_reports", 10, "percent", "120");
+    setCell(raw, "source_documents", 12, "url", "budget-2026.pdf");
+    const issues = issuesOf(validateDataset(raw));
+    expect(issues.map((i) => `${i.file}:${i.row}:${i.field}`).sort()).toEqual([
+      "progress_reports.csv:10:percent",
+      "projects.csv:8:fiscal_year",
+      "source_documents.csv:12:url",
+      "tenders.csv:8:status",
+    ]);
+  });
+
   it("still reports row problems in other files when one file is missing", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "tusviin-mur-"));
     try {
@@ -73,215 +153,221 @@ describe("CSV validation errors", () => {
       const issues = issuesOf(await validateDatasetDir(dir));
       expect(issues.map((i) => `${i.file}:${i.row}:${i.field}`)).toEqual([
         "progress_reports.csv:null:null",
-        "bids.csv:3:supplier_register",
+        "bids.csv:9:supplier_register",
       ]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
   });
 
-  it("reports file, spreadsheet row, column and reason", async () => {
-    const raw = setCell(await sampleRaw(), "budget_lines", 5, "decided_at", "20/04/2026");
-    expectOnlyIssue(raw, {
-      file: "budget_lines.csv",
-      row: 5,
-      field: "decided_at",
-      message: /YYYY-MM-DD.*got "20\/04\/2026"/,
-    });
-  });
-
-  it("formats issues for the terminal", () => {
-    expect(formatIssue({ file: "bids.csv", row: 4, field: "price", message: "is required" })).toBe(
-      "bids.csv row 4, price: is required",
-    );
-    expect(formatIssue({ file: "bids.csv", row: null, field: null, message: "is missing" })).toBe(
-      "bids.csv: is missing",
-    );
-  });
-
-  it("reports every problem across files in one run", async () => {
-    const raw = await sampleRaw();
-    setCell(raw, "projects", 2, "fiscal_year", "26");
-    setCell(raw, "tenders", 2, "method", "open tender");
-    setCell(raw, "progress_reports", 3, "percent", "120");
-    setCell(raw, "source_documents", 2, "url", "budget-2026.pdf");
-    const issues = issuesOf(validateDataset(raw));
-    expect(issues.map((i) => `${i.file}:${i.row}:${i.field}`).sort()).toEqual([
-      "progress_reports.csv:3:percent",
-      "projects.csv:2:fiscal_year",
-      "source_documents.csv:2:url",
-      "tenders.csv:2:method",
-    ]);
-  });
-
   it("rejects impossible dates", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 2, "signed_at", "2026-02-30");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 2, field: "signed_at", message: /YYYY-MM-DD/ });
+    const raw = setCell(await sampleRaw(), "contracts", 8, "signed_at", "2026-02-30");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 8, field: "signed_at", message: /YYYY-MM-DD/ });
   });
 
   it("requires required cells", async () => {
-    const raw = setCell(await sampleRaw(), "bids", 3, "supplier_name", "");
-    expectOnlyIssue(raw, { file: "bids.csv", row: 3, field: "supplier_name", message: /required/ });
+    const raw = setCell(await sampleRaw(), "bids", 9, "supplier_name", "");
+    expectOnlyIssue(raw, { file: "bids.csv", row: 9, field: "supplier_name", message: /required/ });
   });
 
-  it("accepts enum values in any case and rejects unknown ones", async () => {
-    const ok = setCell(await sampleRaw(), "budget_lines", 2, "kind", "approved");
-    expect(issuesOf(validateDataset(ok))).toEqual([]);
-
-    const bad = setCell(await sampleRaw(), "budget_lines", 2, "kind", "BATALSAN");
-    expectOnlyIssue(bad, {
+  it("accepts dropdown values in any case and rejects values not in the list", async () => {
+    expect(issuesOf(validateDataset(setCell(await sampleRaw(), "budget_lines", 8, "kind", "approved")))).toEqual([]);
+    expectOnlyIssue(setCell(await sampleRaw(), "budget_lines", 8, "kind", "BATALSAN"), {
       file: "budget_lines.csv",
-      row: 2,
+      row: 8,
       field: "kind",
       message: /must be one of: APPROVED, AMENDED \(got "BATALSAN"\)/,
     });
   });
 
+  it("only accepts the sheet's dropdown values for doc_type and level", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "source_documents", 19, "doc_type", "ACCEPTANCE_ACT"), {
+      file: "source_documents.csv", row: 19, field: "doc_type", message: /BUDGET_RESOLUTION, TENDER_NOTICE, TENDER_RESULT, CONTRACT, PROGRESS_REPORT, OTHER/,
+    });
+    expectOnlyIssue(setCell(await sampleRaw(), "admin_units", 8, "level", "CITY"), {
+      file: "admin_units.csv", row: 8, field: "level", message: /DISTRICT, KHOROO/,
+    });
+  });
+
   it("reports amount format errors on the amount column", async () => {
-    const raw = setCell(await sampleRaw(), "budget_lines", 6, "amount", "158,5");
-    expectOnlyIssue(raw, { file: "budget_lines.csv", row: 6, field: "amount", message: /use a dot for decimals/ });
+    const raw = setCell(await sampleRaw(), "budget_lines", 12, "amount", "158,5");
+    expectOnlyIssue(raw, { file: "budget_lines.csv", row: 12, field: "amount", message: /use a dot for decimals/ });
   });
 
   it("requires an amount and its unit together", async () => {
-    const raw = setCell(await sampleRaw(), "bids", 2, "price_unit", "");
-    expectOnlyIssue(raw, { file: "bids.csv", row: 2, field: "price_unit", message: /required when price is filled in/ });
-
-    const raw2 = setCell(await sampleRaw(), "tenders", 2, "budget_amount", "");
-    expectOnlyIssue(raw2, { file: "tenders.csv", row: 2, field: "budget_amount", message: /fill in both or neither/ });
+    expectOnlyIssue(setCell(await sampleRaw(), "bids", 8, "price_unit", ""), {
+      file: "bids.csv", row: 8, field: "price_unit", message: /required when price is filled in/,
+    });
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "budget_amount", ""), {
+      file: "tenders.csv", row: 8, field: "budget_amount", message: /fill in both or neither/,
+    });
   });
 
   it("rejects IDs with spaces", async () => {
-    const raw = setCell(await sampleRaw(), "progress_reports", 2, "source_document_id", "D 007");
-    expectOnlyIssue(raw, { file: "progress_reports.csv", row: 2, field: "source_document_id", message: /no spaces/ });
+    const raw = setCell(await sampleRaw(), "progress_reports", 8, "source_document_id", "SAMPLE SRC 007");
+    expectOnlyIssue(raw, { file: "progress_reports.csv", row: 8, field: "source_document_id", message: /no spaces/ });
   });
 
-  it("rejects slugs that are not URL-safe", async () => {
-    const raw = setCell(await sampleRaw(), "projects", 3, "slug", "Гудамжны гэрэлтүүлэг");
-    expectOnlyIssue(raw, { file: "projects.csv", row: 3, field: "slug", message: /lowercase Latin/ });
-  });
-
-  it("requires lat and lng together, inside Ulaanbaatar, with a location note", async () => {
-    expectOnlyIssue(setCell(await sampleRaw(), "projects", 2, "lng", ""), {
-      file: "projects.csv", row: 2, field: "lng", message: /together/,
+  it("requires latitude and longitude together, inside Ulaanbaatar, with a location note", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "projects", 8, "longitude", ""), {
+      file: "projects.csv", row: 8, field: "longitude", message: /together/,
     });
 
     const swapped = await sampleRaw();
-    setCell(swapped, "projects", 2, "lat", "106.9581");
-    setCell(swapped, "projects", 2, "lng", "47.9172");
-    expectOnlyIssue(swapped, { file: "projects.csv", row: 2, field: "lat", message: /swapped/ });
+    setCell(swapped, "projects", 8, "latitude", "106.9581");
+    setCell(swapped, "projects", 8, "longitude", "47.9172");
+    expectOnlyIssue(swapped, { file: "projects.csv", row: 8, field: "latitude", message: /swapped/ });
 
-    expectOnlyIssue(setCell(await sampleRaw(), "projects", 2, "location_note", ""), {
-      file: "projects.csv", row: 2, field: "location_note", message: /required when lat\/lng/,
+    expectOnlyIssue(setCell(await sampleRaw(), "projects", 8, "location_note", ""), {
+      file: "projects.csv", row: 8, field: "location_note", message: /required when latitude\/longitude/,
     });
   });
 
   it("rejects a document retrieved before it was published", async () => {
-    const raw = setCell(await sampleRaw(), "source_documents", 2, "retrieved_at", "2025-12-01");
-    expectOnlyIssue(raw, { file: "source_documents.csv", row: 2, field: "retrieved_at", message: /earlier than published_at/ });
+    const raw = setCell(await sampleRaw(), "source_documents", 12, "retrieved_at", "2025-12-01");
+    expectOnlyIssue(raw, { file: "source_documents.csv", row: 12, field: "retrieved_at", message: /earlier than published_at/ });
+  });
+
+  it("rejects the same document entered twice", async () => {
+    const raw = setCell(await sampleRaw(), "source_documents", 13, "url", "https://example.org/sample/budget-2026.pdf");
+    expectOnlyIssue(raw, { file: "source_documents.csv", row: 13, field: "url", message: /already entered as "SAMPLE-SRC-001" in row 12/ });
   });
 });
 
 describe("companies only", () => {
   it("rejects an individual's register number", async () => {
-    const raw = setCell(await sampleRaw(), "bids", 3, "supplier_register", "УБ12345678");
-    expectOnlyIssue(raw, { file: "bids.csv", row: 3, field: "supplier_register", message: /individual/ });
+    const raw = setCell(await sampleRaw(), "bids", 9, "supplier_register", "УБ12345678");
+    expectOnlyIssue(raw, { file: "bids.csv", row: 9, field: "supplier_register", message: /individual/ });
   });
 
   it("requires a 7-digit company register number", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 2, "supplier_register", "123456");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 2, field: "supplier_register", message: /7-digit/ });
+    const raw = setCell(await sampleRaw(), "contracts", 8, "supplier_register", "123456");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 8, field: "supplier_register", message: /7-digit/ });
   });
 });
 
 describe("winner / evaluation consistency", () => {
   it("rejects a winner that is not VALID", async () => {
-    const raw = setCell(await sampleRaw(), "bids", 2, "evaluation_status", "ELIMINATED");
-    expectOnlyIssue(raw, { file: "bids.csv", row: 2, field: "is_winner", message: /must have evaluation_status VALID \(got ELIMINATED\)/ });
+    const raw = setCell(await sampleRaw(), "bids", 8, "evaluation_status", "ELIMINATED");
+    expectOnlyIssue(raw, { file: "bids.csv", row: 8, field: "is_winner", message: /must have evaluation_status VALID \(got ELIMINATED\)/ });
   });
 
-  it("rejects a winner whose evaluation is UNKNOWN", async () => {
-    const raw = setCell(await sampleRaw(), "bids", 5, "evaluation_status", "UNKNOWN");
-    expectOnlyIssue(raw, { file: "bids.csv", row: 5, field: "is_winner", message: /VALID/ });
+  it("rejects a winner whose evaluation is blank (UNKNOWN)", async () => {
+    const raw = setCell(await sampleRaw(), "bids", 11, "evaluation_status", "");
+    expectOnlyIssue(raw, { file: "bids.csv", row: 11, field: "is_winner", message: /VALID \(got UNKNOWN\)/ });
   });
 
   it("rejects two winners on one tender", async () => {
     const raw = await sampleRaw();
-    setCell(raw, "bids", 3, "evaluation_status", "VALID");
-    setCell(raw, "bids", 3, "is_winner", "TRUE");
-    expectOnlyIssue(raw, { file: "bids.csv", row: 3, field: "is_winner", message: /already has a winning bid in row 2/ });
+    setCell(raw, "bids", 9, "evaluation_status", "VALID");
+    setCell(raw, "bids", 9, "is_winner", "TRUE");
+    expectOnlyIssue(raw, { file: "bids.csv", row: 9, field: "is_winner", message: /already has a winning bid in row 8/ });
   });
 
   it("treats a blank is_winner as FALSE and rejects other values", async () => {
-    expect(issuesOf(validateDataset(setCell(await sampleRaw(), "bids", 3, "is_winner", "")))).toEqual([]);
-    expectOnlyIssue(setCell(await sampleRaw(), "bids", 3, "is_winner", "yes"), {
-      file: "bids.csv", row: 3, field: "is_winner", message: /TRUE or FALSE/,
+    expect(issuesOf(validateDataset(setCell(await sampleRaw(), "bids", 9, "is_winner", "")))).toEqual([]);
+    expectOnlyIssue(setCell(await sampleRaw(), "bids", 9, "is_winner", "yes"), {
+      file: "bids.csv", row: 9, field: "is_winner", message: /TRUE or FALSE/,
     });
   });
 
   it("rejects the same company bidding twice on one tender", async () => {
-    const raw = setCell(await sampleRaw(), "bids", 3, "supplier_register", "0000001");
-    expectOnlyIssue(raw, { file: "bids.csv", row: 3, field: "supplier_register", message: /already has a bid .* in row 2/ });
+    const raw = setCell(await sampleRaw(), "bids", 9, "supplier_register", "0000001");
+    expectOnlyIssue(raw, { file: "bids.csv", row: 9, field: "supplier_register", message: /already has a bid .* in row 8/ });
   });
 });
 
 describe("incomplete bid lists", () => {
   it("requires reported_bidder_count for a COMPLETE list", async () => {
-    const raw = setCell(await sampleRaw(), "tenders", 2, "reported_bidder_count", "");
-    expectOnlyIssue(raw, { file: "tenders.csv", row: 2, field: "reported_bidder_count", message: /required when bid_list_status is COMPLETE/ });
+    const raw = setCell(await sampleRaw(), "tenders", 8, "reported_bidder_count", "");
+    expectOnlyIssue(raw, { file: "tenders.csv", row: 8, field: "reported_bidder_count", message: /required when bid_list_status is COMPLETE/ });
   });
 
   it("rejects COMPLETE when the bid rows don't match the reported count", async () => {
     const raw = removeRows(await sampleRaw(), "bids", (c) => c.supplier_register === "0000003");
-    expectOnlyIssue(raw, { file: "tenders.csv", row: 2, field: "bid_list_status", message: /COMPLETE, but bids.csv has 2 bid\(s\).*reported_bidder_count is 3/ });
+    expectOnlyIssue(raw, { file: "tenders.csv", row: 8, field: "bid_list_status", message: /COMPLETE, but bids.csv has 2 bid\(s\).*reported_bidder_count is 3/ });
   });
 
   it("allows PARTIAL with fewer rows than reported, but not more", async () => {
     expect(issuesOf(validateDataset(await sampleRaw()))).toEqual([]); // T003: 2 of 4
-
-    const raw = setCell(await sampleRaw(), "tenders", 4, "reported_bidder_count", "1");
-    expectOnlyIssue(raw, { file: "tenders.csv", row: 4, field: "reported_bidder_count", message: /is 1, but bids.csv has 2 bids/ });
+    const raw = setCell(await sampleRaw(), "tenders", 10, "reported_bidder_count", "1");
+    expectOnlyIssue(raw, { file: "tenders.csv", row: 10, field: "reported_bidder_count", message: /is 1, but bids.csv has 2 bids/ });
   });
 
   it("accepts a COMPLETE list with zero bids when a document says so", async () => {
     const raw = await sampleRaw();
-    setCell(raw, "tenders", 3, "bid_list_status", "COMPLETE");
-    setCell(raw, "tenders", 3, "reported_bidder_count", "0");
+    setCell(raw, "tenders", 9, "bid_list_status", "COMPLETE");
+    setCell(raw, "tenders", 9, "reported_bidder_count", "0");
     expect(issuesOf(validateDataset(raw))).toEqual([]);
   });
 });
 
 describe("tender rules", () => {
   it("requires verified_at for VERIFIED tenders", async () => {
-    const raw = setCell(await sampleRaw(), "tenders", 2, "verified_at", "");
-    expectOnlyIssue(raw, { file: "tenders.csv", row: 2, field: "verified_at", message: /required when verification_status is VERIFIED/ });
+    const raw = setCell(await sampleRaw(), "tenders", 8, "verified_at", "");
+    expectOnlyIssue(raw, { file: "tenders.csv", row: 8, field: "verified_at", message: /required when verification_status is VERIFIED/ });
   });
 
-  it("requires link_note for MANUAL matches", async () => {
-    const raw = setCell(await sampleRaw(), "tenders", 4, "link_note", "");
-    expectOnlyIssue(raw, { file: "tenders.csv", row: 4, field: "link_note", message: /required when match_method is MANUAL/ });
+  it("requires link_note for NAME and MANUAL matches, not for CODE", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 10, "link_note", ""), {
+      file: "tenders.csv", row: 10, field: "link_note", message: /required when match_method is MANUAL/,
+    });
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 9, "link_note", ""), {
+      file: "tenders.csv", row: 9, field: "link_note", message: /required when match_method is NAME/,
+    });
+    expect(issuesOf(validateDataset(setCell(await sampleRaw(), "tenders", 8, "link_note", "")))).toEqual([]);
+  });
+
+  it("requires a verification_status for tenders (the sheet marks it required)", async () => {
+    const raw = setCell(await sampleRaw(), "tenders", 10, "verification_status", "");
+    expectOnlyIssue(raw, { file: "tenders.csv", row: 10, field: "verification_status", message: /is required/ });
+  });
+});
+
+describe("search statuses", () => {
+  it("rejects SEARCHED_NOT_FOUND when rows were entered", async () => {
+    const raw = setCell(await sampleRaw(), "projects", 8, "contract_search_status", "SEARCHED_NOT_FOUND");
+    expectOnlyIssue(raw, { file: "projects.csv", row: 8, field: "contract_search_status", message: /contracts.csv has 1 row\(s\).*set FOUND/ });
+  });
+
+  it("rejects FOUND when no row that counts as evidence was entered", async () => {
+    // P002's only tender is REJECTED, so it does not count as found.
+    const raw = setCell(await sampleRaw(), "projects", 9, "tender_search_status", "FOUND");
+    expectOnlyIssue(raw, { file: "projects.csv", row: 9, field: "tender_search_status", message: /tenders.csv has no row for this project that is not REJECTED/ });
+  });
+
+  it("allows NOT_SEARCHED (or blank) whether or not rows exist", async () => {
+    const raw = setCell(await sampleRaw(), "projects", 8, "progress_search_status", "");
+    expect(issuesOf(validateDataset(raw))).toEqual([]);
   });
 });
 
 describe("references between files (foreign keys)", () => {
   it("reports a missing source document", async () => {
-    const raw = setCell(await sampleRaw(), "budget_lines", 2, "source_document_id", "D999");
-    expectOnlyIssue(raw, { file: "budget_lines.csv", row: 2, field: "source_document_id", message: /"D999" does not match any id in source_documents.csv/ });
+    const raw = setCell(await sampleRaw(), "budget_lines", 8, "source_document_id", "SAMPLE-SRC-999");
+    expectOnlyIssue(raw, { file: "budget_lines.csv", row: 8, field: "source_document_id", message: /"SAMPLE-SRC-999" does not match any source_document_id in source_documents.csv/ });
   });
 
   it("suggests the right ID when only the case differs", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 2, "tender_id", "t001");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 2, field: "tender_id", message: /did you mean "T001"\?/ });
+    const raw = setCell(await sampleRaw(), "contracts", 8, "tender_id", "sample-t001");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 8, field: "tender_id", message: /did you mean "SAMPLE-T001"\?/ });
+  });
+
+  it("explains when a real row points to a ЖИШЭЭ example", async () => {
+    const raw = setCell(await sampleRaw(), "progress_reports", 8, "source_document_id", "ЖИШЭЭ-SRC-005");
+    expectOnlyIssue(raw, { file: "progress_reports.csv", row: 8, field: "source_document_id", message: /"ЖИШЭЭ-SRC-005" is a ЖИШЭЭ example ID; example rows are never imported/ });
   });
 
   it("checks every reference column", async () => {
     const raw = await sampleRaw();
-    setCell(raw, "admin_units", 3, "parent_code", "NOPE");
-    setCell(raw, "projects", 2, "admin_unit_code", "NOPE");
-    setCell(raw, "tenders", 2, "source_document_id", "NOPE");
-    setCell(raw, "bids", 2, "tender_id", "NOPE");
-    setCell(raw, "contracts", 3, "extension_source_document_id", "NOPE");
-    setCell(raw, "contracts", 2, "handover_source_document_id", "NOPE");
-    setCell(raw, "progress_reports", 2, "project_id", "NOPE");
+    setCell(raw, "admin_units", 9, "parent_code", "NOPE");
+    setCell(raw, "projects", 8, "admin_unit_code", "NOPE");
+    setCell(raw, "projects", 9, "source_document_id", "NOPE");
+    setCell(raw, "tenders", 8, "source_document_id", "NOPE");
+    setCell(raw, "bids", 8, "tender_id", "NOPE");
+    setCell(raw, "contracts", 9, "amendment_source_document_id", "NOPE");
+    setCell(raw, "contracts", 8, "handover_source_document_id", "NOPE");
+    setCell(raw, "progress_reports", 8, "project_id", "NOPE");
     const fields = issuesOf(validateDataset(raw))
       .filter((i) => i.message.includes('"NOPE" does not match'))
       .map((i) => `${i.file}:${i.field}`)
@@ -289,137 +375,142 @@ describe("references between files (foreign keys)", () => {
     expect(fields).toEqual([
       "admin_units.csv:parent_code",
       "bids.csv:tender_id",
-      "contracts.csv:extension_source_document_id",
+      "contracts.csv:amendment_source_document_id",
       "contracts.csv:handover_source_document_id",
       "progress_reports.csv:project_id",
       "projects.csv:admin_unit_code",
+      "projects.csv:source_document_id",
       "tenders.csv:source_document_id",
     ]);
   });
 
   it("does not report a reference twice when the cell already has a format error", async () => {
-    const raw = setCell(await sampleRaw(), "bids", 2, "source_document_id", "D 005");
+    const raw = setCell(await sampleRaw(), "bids", 8, "source_document_id", "SAMPLE SRC 005");
     expect(issuesOf(validateDataset(raw))).toHaveLength(1);
   });
 
   it("rejects duplicate IDs regardless of case", async () => {
     const raw = await sampleRaw();
-    appendRow(raw, "source_documents", {
-      id: "d001",
+    const row = appendRow(raw, "source_documents", {
+      source_document_id: "sample-src-001",
       url: "https://example.org/sample/dup.pdf",
       publisher: "ЖИШЭЭ",
       title: "ЖИШЭЭ",
       doc_type: "OTHER",
       retrieved_at: "2026-01-01",
     });
-    expectOnlyIssue(raw, { file: "source_documents.csv", row: 17, field: "id", message: /duplicate id "d001" \(already used in row 2\)/ });
-  });
-
-  it("rejects duplicate slugs", async () => {
-    const raw = setCell(await sampleRaw(), "projects", 3, "slug", "zhishee-sport-talbai");
-    expectOnlyIssue(raw, { file: "projects.csv", row: 4, field: "slug", message: /duplicate slug/ });
+    expectOnlyIssue(raw, { file: "source_documents.csv", row, field: "source_document_id", message: /duplicate ID "sample-src-001" \(already used in row 12\)/ });
   });
 
   it("rejects a loop in the admin unit hierarchy", async () => {
-    const raw = setCell(await sampleRaw(), "admin_units", 2, "parent_code", "SAMPLE-BZD-01");
+    const raw = setCell(await sampleRaw(), "admin_units", 8, "parent_code", "SAMPLE-BZD-01");
     const issues = issuesOf(validateDataset(raw));
     expect(issues.length).toBeGreaterThan(0);
     expect(issues.every((i) => i.field === "parent_code" && /loops back/.test(i.message))).toBe(true);
   });
 
-  it("requires every project to have a budget line", async () => {
-    const raw = removeRows(await sampleRaw(), "budget_lines", (c) => c.project_id === "P003");
-    expectOnlyIssue(raw, { file: "projects.csv", row: 4, field: "id", message: /has no row in budget_lines.csv/ });
-  });
-
   it("rejects a contract linked to another project's tender", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 3, "tender_id", "T001");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 3, field: "tender_id", message: /belongs to project "P001", but this contract is for project "P003"/ });
+    const raw = setCell(await sampleRaw(), "contracts", 9, "tender_id", "SAMPLE-T001");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 9, field: "tender_id", message: /belongs to project "SAMPLE-P001", but this contract is for project "SAMPLE-P003"/ });
   });
 
-  it("rejects a contract linked to a REJECTED tender", async () => {
-    const raw = await sampleRaw();
-    appendRow(raw, "contracts", {
-      project_id: "P002",
-      tender_id: "T002",
+  it("rejects a contract linked to a REJECTED tender, unless the contract is rejected too", async () => {
+    const contract = {
+      project_id: "SAMPLE-P002",
+      tender_id: "SAMPLE-T002",
       supplier_register: "0000006",
       supplier_name: "ЖИШЭЭ Гэрэл ХХК",
-      amount: "90",
-      amount_unit: "MILLION_MNT",
-      source_document_id: "D009",
-    });
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 4, field: "tender_id", message: /REJECTED/ });
+      contract_amount: "90",
+      contract_amount_unit: "MILLION_MNT",
+      source_document_id: "SAMPLE-SRC-009",
+    };
+    const raw = await sampleRaw();
+    const row = appendRow(raw, "contracts", contract);
+    setCell(raw, "projects", 9, "contract_search_status", "FOUND");
+    expectOnlyIssue(raw, { file: "contracts.csv", row, field: "tender_id", message: /REJECTED/ });
+
+    const both = await sampleRaw();
+    appendRow(both, "contracts", { ...contract, verification_status: "REJECTED" });
+    expect(issuesOf(validateDataset(both))).toEqual([]);
   });
 });
 
-describe("contract extensions", () => {
-  it("requires the document that extended the contract", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 3, "extension_source_document_id", "");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 3, field: "extension_source_document_id", message: /required when extended_end_date/ });
+describe("a source for every project name", () => {
+  it("accepts a project whose only source is its own source_document_id", async () => {
+    const raw = removeRows(await sampleRaw(), "budget_lines", (c) => c.project_id === "SAMPLE-P002");
+    expect(issuesOf(validateDataset(raw))).toEqual([]);
+  });
+
+  it("rejects a project with neither a source_document_id nor a budget line", async () => {
+    const raw = removeRows(await sampleRaw(), "budget_lines", (c) => c.project_id === "SAMPLE-P001");
+    expectOnlyIssue(raw, { file: "projects.csv", row: 8, field: "source_document_id", message: /needs a source for its name/ });
+  });
+
+  it("does not count REJECTED budget lines as a source", async () => {
+    const raw = removeRows(await sampleRaw(), "budget_lines", (c) => c.project_id === "SAMPLE-P003" && c.verification_status !== "REJECTED");
+    expectOnlyIssue(raw, { file: "projects.csv", row: 10, field: "source_document_id", message: /not REJECTED/ });
+  });
+});
+
+describe("contract extensions and handovers carry their own evidence", () => {
+  it("requires the amendment document when extended", async () => {
+    const raw = await sampleRaw();
+    setCell(raw, "contracts", 9, "amendment_source_document_id", "");
+    setCell(raw, "contracts", 9, "amendment_source_page", "");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 9, field: "amendment_source_document_id", message: /required when extended_end_date.*extension/ });
   });
 
   it("requires the extended date to be after the original end date", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 3, "extended_end_date", "2026-08-31");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 3, field: "extended_end_date", message: /later than end_date/ });
+    const raw = setCell(await sampleRaw(), "contracts", 9, "extended_end_date", "2026-08-31");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 9, field: "extended_end_date", message: /later than end_date/ });
   });
 
   it("requires the original end date when extended", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 3, "end_date", "");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 3, field: "end_date", message: /required when extended_end_date/ });
+    const raw = setCell(await sampleRaw(), "contracts", 9, "end_date", "");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 9, field: "end_date", message: /required when extended_end_date/ });
   });
 
-  it("rejects an extension document without an extended date", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 3, "extended_end_date", "");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 3, field: "extension_source_document_id", message: /must be blank/ });
+  it("rejects an amendment document without an extended date", async () => {
+    const raw = setCell(await sampleRaw(), "contracts", 9, "extended_end_date", "");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 9, field: "amendment_source_document_id", message: /must be blank when extended_end_date is blank/ });
   });
 
-  it("rejects an end date before the start date", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 2, "end_date", "2026-06-30");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 2, field: "end_date", message: /earlier than start_date/ });
+  it("rejects a page without its document", async () => {
+    const raw = setCell(await sampleRaw(), "contracts", 8, "amendment_source_page", "3");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 8, field: "amendment_source_page", message: /must be blank when amendment_source_document_id is blank/ });
   });
-});
 
-describe("handed-over projects", () => {
-  it("requires the document that records the handover", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 2, "handover_source_document_id", "");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 2, field: "handover_source_document_id", message: /required when handed_over_at/ });
+  it("requires the handover document when handed over", async () => {
+    const raw = await sampleRaw();
+    setCell(raw, "contracts", 8, "handover_source_document_id", "");
+    setCell(raw, "contracts", 8, "handover_source_page", "");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 8, field: "handover_source_document_id", message: /required when handed_over_at.*handover/ });
   });
 
   it("rejects a handover document without a handover date", async () => {
-    const raw = setCell(await sampleRaw(), "contracts", 2, "handed_over_at", "");
-    expectOnlyIssue(raw, { file: "contracts.csv", row: 2, field: "handover_source_document_id", message: /must be blank/ });
+    const raw = setCell(await sampleRaw(), "contracts", 8, "handed_over_at", "");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 8, field: "handover_source_document_id", message: /must be blank when handed_over_at is blank/ });
+  });
+
+  it("rejects an end date before the start date", async () => {
+    const raw = setCell(await sampleRaw(), "contracts", 8, "end_date", "2026-06-30");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 8, field: "end_date", message: /earlier than start_date/ });
   });
 });
 
 describe("progress reports", () => {
   it("accepts a trailing % and decimals", async () => {
-    const raw = setCell(await sampleRaw(), "progress_reports", 2, "percent", "87.5 %");
-    const result = validateDataset(raw);
+    const result = validateDataset(setCell(await sampleRaw(), "progress_reports", 8, "percent", "87.5 %"));
     expect(issuesOf(result)).toEqual([]);
     if (result.ok) expect(result.dataset.progressReports[0]!.percent).toBe(87.5);
   });
 
-  it("rejects two reports for one project on the same date", async () => {
-    const raw = setCell(await sampleRaw(), "progress_reports", 3, "report_date", "2026-08-20");
-    expectOnlyIssue(raw, { file: "progress_reports.csv", row: 3, field: "report_date", message: /already has a progress report dated 2026-08-20 in row 2/ });
-  });
-});
-
-describe("budget lines", () => {
-  it("keeps conflicting same-date amendments (resolution happens later, not at import)", async () => {
-    const result = validateDataset(await sampleRaw());
-    if (!result.ok) throw new Error("sample invalid");
-    const p2 = result.dataset.budgetLines.filter((b) => b.projectId === "P002" && b.kind === "AMENDED");
-    expect(p2.map((b) => b.amountMnt)).toEqual([165_000_000n, 158_500_000n]);
+  it("rejects two reports that count as evidence for one project on the same date", async () => {
+    const raw = setCell(await sampleRaw(), "progress_reports", 12, "verification_status", "VERIFIED");
+    expectOnlyIssue(raw, { file: "progress_reports.csv", row: 12, field: "report_date", message: /already has a progress report dated 2026-10-31 in row 11/ });
   });
 
-  it("stores the normalized amount, unit and original text", async () => {
-    const result = validateDataset(await sampleRaw());
-    if (!result.ok) throw new Error("sample invalid");
-    expect(result.dataset.budgetLines[1]).toMatchObject({
-      amountMnt: 300_000_000n,
-      amountUnit: "THOUSAND_MNT",
-      originalAmountText: "300,000",
-    });
+  it("allows a REJECTED report on the same date as a valid one", async () => {
+    expect(issuesOf(validateDataset(await sampleRaw()))).toEqual([]); // rows 11 and 12
   });
 });
