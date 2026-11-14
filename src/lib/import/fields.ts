@@ -1,0 +1,205 @@
+/**
+ * zod schemas for single CSV cells. Every cell arrives as a string that has
+ * already been normalized by `normalizeCell` (trimmed, NFC, no invisible
+ * characters). An empty string means the cell was left blank.
+ *
+ * Messages are written to be read by the person filling in the sheet; they
+ * are printed after "<file> row <n>, <column>:".
+ */
+import { z } from "zod";
+import { parseIsoDate } from "@/lib/dates";
+import { type AmountText, parseAmountText } from "./amount";
+
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const COMPANY_REGISTER = /^\d{7}$/;
+// Mongolian personal register numbers: two Cyrillic letters + 8 digits.
+const PERSONAL_REGISTER = /^[А-ЯЁӨҮа-яёөү]{2}\s*\d{8}$/;
+
+const MIN_YEAR = 1990;
+const MAX_YEAR = 2100;
+
+function fail(ctx: z.RefinementCtx, message: string): never {
+  ctx.addIssue({ code: "custom", message });
+  return z.NEVER as never;
+}
+
+const REQUIRED = "is required";
+
+export const requiredText = () => z.string().min(1, REQUIRED);
+
+export const optionalText = () => z.string().transform((s) => (s === "" ? null : s));
+
+export const idField = () =>
+  requiredText().regex(
+    ID_PATTERN,
+    "may only contain Latin letters, digits, '-' and '_', with no spaces (e.g. P001)",
+  );
+
+export const optionalIdField = () =>
+  z.string().transform((s, ctx) => {
+    if (s === "") return null;
+    if (!ID_PATTERN.test(s)) {
+      return fail(ctx, `must be an ID like P001 with no spaces (got "${s}")`);
+    }
+    return s;
+  });
+
+export const slugField = () =>
+  requiredText().regex(
+    SLUG_PATTERN,
+    "must be lowercase Latin letters and digits separated by single hyphens (e.g. khoroo-12-school-gym)",
+  );
+
+/** Enum values are matched case-insensitively and stored in upper case. */
+export function enumField<V extends string>(enumObject: Record<string, V>) {
+  const values: readonly string[] = Object.values(enumObject);
+  return z.string().transform((s, ctx): V => {
+    if (s === "") return fail(ctx, `is required; use one of: ${values.join(", ")}`);
+    const upper = s.toUpperCase();
+    if (!values.includes(upper)) {
+      return fail(ctx, `must be one of: ${values.join(", ")} (got "${s}")`);
+    }
+    return upper as V;
+  });
+}
+
+export function optionalEnumField<V extends string>(enumObject: Record<string, V>) {
+  const values: readonly string[] = Object.values(enumObject);
+  return z.string().transform((s, ctx): V | null => {
+    if (s === "") return null;
+    const upper = s.toUpperCase();
+    if (!values.includes(upper)) {
+      return fail(ctx, `must be empty or one of: ${values.join(", ")} (got "${s}")`);
+    }
+    return upper as V;
+  });
+}
+
+function parseDateCell(s: string, ctx: z.RefinementCtx): Date {
+  const date = parseIsoDate(s);
+  if (!date) {
+    return fail(ctx, `must be a date written as YYYY-MM-DD, e.g. 2026-03-15 (got "${s}")`);
+  }
+  const year = date.getUTCFullYear();
+  if (year < MIN_YEAR || year > MAX_YEAR) {
+    return fail(ctx, `year must be between ${MIN_YEAR} and ${MAX_YEAR} (got "${s}")`);
+  }
+  return date;
+}
+
+export const dateField = () =>
+  z.string().transform((s, ctx) => (s === "" ? fail(ctx, REQUIRED) : parseDateCell(s, ctx)));
+
+export const optionalDateField = () =>
+  z.string().transform((s, ctx) => (s === "" ? null : parseDateCell(s, ctx)));
+
+function parseIntCell(s: string, ctx: z.RefinementCtx, min: number, max: number): number {
+  if (!/^\d+$/.test(s)) return fail(ctx, `must be a whole number (got "${s}")`);
+  const n = Number(s);
+  if (n < min || n > max) return fail(ctx, `must be between ${min} and ${max} (got "${s}")`);
+  return n;
+}
+
+export const intField = (min: number, max: number) =>
+  z.string().transform((s, ctx) => (s === "" ? fail(ctx, REQUIRED) : parseIntCell(s, ctx, min, max)));
+
+export const optionalIntField = (min: number, max: number) =>
+  z.string().transform((s, ctx) => (s === "" ? null : parseIntCell(s, ctx, min, max)));
+
+export const yearField = () => intField(MIN_YEAR, MAX_YEAR);
+
+/** 0–100, decimals allowed, a trailing "%" is accepted. */
+export const percentField = () =>
+  z.string().transform((s, ctx) => {
+    if (s === "") return fail(ctx, REQUIRED);
+    const text = s.replace(/\s*%$/, "");
+    if (!/^\d+(?:\.\d+)?$/.test(text)) {
+      return fail(ctx, `must be a number from 0 to 100, e.g. 85 or 87.5 (got "${s}")`);
+    }
+    const n = Number(text);
+    if (n > 100) return fail(ctx, `must not be more than 100 (got "${s}")`);
+    return n;
+  });
+
+/** Amount cell: format is checked here, unit conversion happens per row. */
+export const amountField = () =>
+  z.string().transform((s, ctx): AmountText => {
+    const parsed = parseAmountText(s);
+    return parsed.ok ? parsed.value : fail(ctx, parsed.reason);
+  });
+
+export const optionalAmountField = () =>
+  z.string().transform((s, ctx): AmountText | null => {
+    if (s === "") return null;
+    const parsed = parseAmountText(s);
+    return parsed.ok ? parsed.value : fail(ctx, parsed.reason);
+  });
+
+/** Optional decimal number (used for coordinates). */
+export const optionalDecimalField = () =>
+  z.string().transform((s, ctx) => {
+    if (s === "") return null;
+    if (!/^-?\d+(?:\.\d+)?$/.test(s)) {
+      return fail(ctx, `must be a decimal number with a dot, e.g. 47.9185 (got "${s}")`);
+    }
+    return Number(s);
+  });
+
+/** TRUE / FALSE (what a Google Sheets checkbox exports). Blank means FALSE. */
+export const booleanField = () =>
+  z.string().transform((s, ctx) => {
+    if (s === "") return false;
+    const upper = s.toUpperCase();
+    if (upper === "TRUE") return true;
+    if (upper === "FALSE") return false;
+    return fail(ctx, `must be TRUE or FALSE (got "${s}")`);
+  });
+
+function parseUrlCell(s: string, ctx: z.RefinementCtx): string {
+  let url: URL;
+  try {
+    url = new URL(s);
+  } catch {
+    return fail(ctx, `must be a full web address starting with https:// (got "${s}")`);
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return fail(ctx, `must start with https:// or http:// (got "${s}")`);
+  }
+  return s;
+}
+
+export const urlField = () =>
+  z.string().transform((s, ctx) => (s === "" ? fail(ctx, REQUIRED) : parseUrlCell(s, ctx)));
+
+export const optionalUrlField = () =>
+  z.string().transform((s, ctx) => (s === "" ? null : parseUrlCell(s, ctx)));
+
+export const optionalSha256Field = () =>
+  z.string().transform((s, ctx) => {
+    if (s === "") return null;
+    if (!/^[0-9a-fA-F]{64}$/.test(s)) {
+      return fail(ctx, `must be 64 hexadecimal characters (got "${s}")`);
+    }
+    return s.toLowerCase();
+  });
+
+/**
+ * A company's 7-digit state register number. We store data about companies
+ * only, so anything that looks like an individual's register number is
+ * rejected outright.
+ */
+export const companyRegisterField = () =>
+  z.string().transform((s, ctx) => {
+    if (s === "") return fail(ctx, REQUIRED);
+    if (PERSONAL_REGISTER.test(s)) {
+      return fail(
+        ctx,
+        "looks like a personal register number of an individual; only companies may be recorded",
+      );
+    }
+    if (!COMPANY_REGISTER.test(s)) {
+      return fail(ctx, `must be a company's 7-digit register number (got "${s}")`);
+    }
+    return s;
+  });
