@@ -233,6 +233,13 @@ Open questions for the team, with the default currently implemented:
    a CSV download uses the displayed value (with `#,##0`, `158.5` would have
    been exported as `159`). If someone reformats them, decimals can be lost
    again without any import error.
+8. A financing report's paid amount and the year's budget have no columns
+   of their own. The project page reads them from the row's `note`, only in
+   the exact Shilen Dans sentence ("…тухайн жилийн төсөв X₮-өөс Y₮
+   олгогдсон.") and only when Y / X matches the stored percent
+   (`src/lib/funding.ts`). Any other wording shows "мэдээлэл алга" for both
+   and the note as written. Two typed columns on the Progress tab would
+   remove this dependency on wording.
 
 ## Provenance of the code
 

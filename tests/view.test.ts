@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseIsoDate } from "@/lib/dates";
 import { formatMnt, formatMntText, formatPercent } from "@/lib/format";
+import { parseFundingNote } from "@/lib/funding";
 import { STEP_LABELS } from "@/lib/labels";
 import { computeSignals } from "@/lib/signals/engine";
 import { describeSignal, signalSourceIds } from "@/lib/signals/messages";
@@ -37,8 +38,37 @@ describe("timeline steps", () => {
   });
 
   it("explains a step without data by its search status, never as a finding", () => {
+    expect(missingNote("NOT_SEARCHED")).toBe("Мэдээлэл алга: хайгаагүй.");
+    expect(missingNote("SEARCHED_NOT_FOUND")).toMatch(/^Мэдээлэл алга: хайсан, олдоогүй\./);
     expect(missingNote("SEARCHED_NOT_FOUND")).toMatch(/зөрчлийн нотолгоо биш/);
-    expect(missingNote("NOT_SEARCHED")).toMatch(/хийгдээгүй/);
+    expect(missingNote(null)).toBe("Мэдээлэл алга.");
+  });
+});
+
+describe("financing report amounts", () => {
+  const note = (budget: string, paid: string) =>
+    `Санхүүжилтийн гүйцэтгэл (биет явц биш): 2026 оны 10-р сарын эцэст тухайн жилийн төсөв ${budget}₮-өөс ${paid}₮ олгогдсон.`;
+
+  it("reads the paid amount and the year's budget from the Shilen Dans note", () => {
+    expect(parseFundingNote(note("51,045,100", "47,860,521"), 93.8)).toEqual({
+      year: 2026,
+      yearBudgetMnt: 51_045_100n,
+      paidMnt: 47_860_521n,
+    });
+    expect(parseFundingNote(note("43,306,672", "43,306,672"), 100)?.paidMnt).toBe(43_306_672n);
+    expect(parseFundingNote(note("1,000", "0"), 0)?.paidMnt).toBe(0n);
+  });
+
+  it("reads nothing from any other wording, so the page shows the note as written", () => {
+    expect(parseFundingNote(null, 80)).toBeNull();
+    expect(parseFundingNote("ЖИШЭЭ: ажлын явц 80 хувь", 80)).toBeNull();
+    expect(parseFundingNote(`${note("51,045,100", "47,860,521")} Нэмэлт тайлбар.`, 93.8)).toBeNull();
+    expect(parseFundingNote(note("51045100", "47860521"), 93.8)).toBeNull();
+  });
+
+  it("reads nothing when the amounts disagree with the stored percent", () => {
+    expect(parseFundingNote(note("51,045,100", "47,860,521"), 39.8)).toBeNull();
+    expect(parseFundingNote(note("0", "0"), 0)).toBeNull();
   });
 });
 

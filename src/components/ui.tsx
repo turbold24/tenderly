@@ -4,7 +4,7 @@ import type { SignalStatus, VerificationStatus } from "@/generated/prisma/enums"
 import type { SourceDocumentData } from "@/lib/data/queries";
 import { formatDate } from "@/lib/format";
 import { SIGNAL_STATUS, VERIFICATION } from "@/lib/labels";
-import { STEP_STATE_LABEL, type StepState } from "@/lib/steps";
+import { MISSING, STEP_STATE_LABEL, type StepState } from "@/lib/steps";
 
 const STATE_STYLE: Record<StepState, string> = {
   verified: "bg-emerald-50 text-emerald-800 ring-emerald-200",
@@ -40,7 +40,17 @@ export function Pill({ className, children }: { className: string; children: Rea
   );
 }
 
-/** Label/value rows; rows whose value is null or empty are left out. */
+/** A fact the data does not have. Shown in place of the value, never as zero. */
+export function Missing() {
+  return <span className="text-stone-500 italic">{MISSING}</span>;
+}
+
+/** For facts a reader expects to see: the value, or "мэдээлэл алга". */
+export function orMissing(value: ReactNode): ReactNode {
+  return value === null || value === undefined || value === "" ? <Missing /> : value;
+}
+
+/** Label/value rows; rows whose value is null or empty are left out (wrap a value in orMissing to keep it). */
 export function Facts({ rows }: { rows: [label: string, value: ReactNode][] }) {
   const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== "");
   if (shown.length === 0) return null;

@@ -19,16 +19,21 @@ export function stepState(rows: { verificationStatus: VerificationStatus }[]): S
   return shown.every((r) => r.verificationStatus === "VERIFIED") ? "verified" : "unverified";
 }
 
+/** Shown for a fact or step the data does not have; never zero, never "none". */
+export const MISSING = "мэдээлэл алга";
+
+const SEARCH_NOTE: Record<SearchStatus, string> = {
+  NOT_SEARCHED: "хайгаагүй",
+  SEARCHED_NOT_FOUND: "хайсан, олдоогүй",
+  // Import rejects FOUND without a row that is not REJECTED, so this should never show.
+  FOUND: "олдсон гэж тэмдэглэсэн боловч харуулах мөр алга",
+};
+
 /** What a step without rows says about the search, so missing data is never read as a finding. */
 export function missingNote(search: SearchStatus | null): string {
-  switch (search) {
-    case "SEARCHED_NOT_FOUND":
-      return "Хайсан боловч олдоогүй. Энэ нь өгөгдлийн дутагдлын тэмдэглэл, зөрчлийн нотолгоо биш.";
-    case "NOT_SEARCHED":
-      return "Хайлт хараахан хийгдээгүй.";
-    case "FOUND":
-      return "Олдсон гэж тэмдэглэсэн боловч харуулах мөр алга.";
-    default:
-      return "Мэдээлэл оруулаагүй.";
-  }
+  if (search === null) return "Мэдээлэл алга.";
+  const note = `Мэдээлэл алга: ${SEARCH_NOTE[search]}.`;
+  return search === "SEARCHED_NOT_FOUND"
+    ? `${note} Энэ нь өгөгдлийн дутагдлын тэмдэглэл, зөрчлийн нотолгоо биш.`
+    : note;
 }
