@@ -1,0 +1,6 @@
+code,name,level,parent_code
+SAMPLE-UB,ЖИШЭЭ Улаанбаатар хот,CITY,
+SAMPLE-BZD,ЖИШЭЭ Баянзүрх дүүрэг,DISTRICT,SAMPLE-UB
+SAMPLE-BZD-01,ЖИШЭЭ 1-р хороо,KHOROO,SAMPLE-BZD
+SAMPLE-BZD-02,ЖИШЭЭ 2-р хороо,KHOROO,SAMPLE-BZD
+SAMPLE-BZD-03,ЖИШЭЭ 3-р хороо,KHOROO,SAMPLE-BZD

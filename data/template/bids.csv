@@ -1,0 +1,2 @@
+tender_id,supplier_register,supplier_name,price_mnt,price_unit,evaluation_status,is_winner,comment,source_document_id,notes
+ЖИШЭЭ-T-001,ЖИШЭЭ-1234567,ЖИШЭЭ Барилга ХХК,"297,000,000",MNT,VALID,TRUE,Зохиомол жишээ,ЖИШЭЭ-SRC-003,Зохиомол жишээ

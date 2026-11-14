@@ -1,0 +1,313 @@
+// Төсвийн мөр — data model.
+//
+// All tables except ImportRun are fully replaced by `pnpm run import <dir>`.
+// Keys that appear in the Google Sheet (AdminUnit.code, SourceDocument.id,
+// Project.id, Tender.id) are hand-chosen text IDs; all other tables use
+// generated integer IDs that are not stable across imports.
+//
+// Money is stored as BigInt MNT (whole tugrik) next to the unit and the raw
+// text exactly as typed in the sheet. Date-only fields use @db.Date and are
+// represented in JS as midnight UTC.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AdminUnitLevel {
+  CITY
+  DISTRICT
+  KHOROO
+}
+
+enum DocType {
+  BUDGET_RESOLUTION
+  BUDGET_DOCUMENT
+  TENDER_NOTICE
+  TENDER_EVALUATION
+  TENDER_AWARD
+  CONTRACT
+  CONTRACT_AMENDMENT
+  PROGRESS_REPORT
+  ACCEPTANCE_ACT
+  OTHER
+}
+
+enum AmountUnit {
+  MNT
+  THOUSAND_MNT
+  MILLION_MNT
+}
+
+enum BudgetLineKind {
+  APPROVED
+  AMENDED
+}
+
+enum AmountScope {
+  TOTAL_COST
+  YEAR_ALLOCATION
+}
+
+enum BudgetLevel {
+  DISTRICT
+  CAPITAL
+  STATE
+}
+
+enum ProcurementMethod {
+  OPEN
+  LIMITED
+  QUOTATION
+  DIRECT
+  CONSULTING
+  COMMUNITY
+  OTHER
+  UNKNOWN
+}
+
+enum TenderStatus {
+  ANNOUNCED
+  EVALUATING
+  AWARDED
+  CONTRACTED
+  CANCELLED
+  UNSUCCESSFUL
+  OTHER
+  UNKNOWN
+}
+
+enum MatchMethod {
+  CODE
+  NAME
+  MANUAL
+}
+
+enum VerificationStatus {
+  VERIFIED
+  UNVERIFIED
+  REJECTED
+}
+
+enum BidListStatus {
+  COMPLETE
+  PARTIAL
+  UNKNOWN
+}
+
+enum EvaluationStatus {
+  VALID
+  ELIMINATED
+  UNKNOWN
+}
+
+enum SignalCategory {
+  DATA_GAP
+  ATTENTION
+}
+
+enum SignalStatus {
+  FIRED
+  NOT_FIRED
+  NOT_COMPUTABLE
+}
+
+/// Official territorial units. The code list's source is documented in README.md.
+model AdminUnit {
+  code       String         @id
+  name       String
+  level      AdminUnitLevel
+  parentCode String?
+  parent     AdminUnit?     @relation("AdminUnitHierarchy", fields: [parentCode], references: [code])
+  children   AdminUnit[]    @relation("AdminUnitHierarchy")
+  projects   Project[]
+}
+
+model SourceDocument {
+  id          String    @id
+  url         String
+  archiveUrl  String?
+  filePath    String?
+  publisher   String
+  title       String
+  docType     DocType
+  publishedAt DateTime? @db.Date
+  retrievedAt DateTime  @db.Date
+  sha256      String?
+
+  budgetLines         BudgetLine[]
+  tenders             Tender[]
+  bids                Bid[]
+  contracts           Contract[]       @relation("ContractSource")
+  contractExtensions  Contract[]       @relation("ContractExtensionSource")
+  contractHandovers   Contract[]       @relation("ContractHandoverSource")
+  progressReports     ProgressReport[]
+}
+
+model Project {
+  id            String  @id
+  slug          String  @unique
+  name          String
+  adminUnitCode String
+  fiscalYear    Int
+  lat           Float?
+  lng           Float?
+  /// How the coordinates were determined. Required when lat/lng are set.
+  locationNote  String?
+
+  adminUnit       AdminUnit        @relation(fields: [adminUnitCode], references: [code])
+  budgetLines     BudgetLine[]
+  tenders         Tender[]
+  contracts       Contract[]
+  progressReports ProgressReport[]
+  signals         Signal[]
+
+  @@index([adminUnitCode])
+}
+
+model BudgetLine {
+  id                 Int            @id @default(autoincrement())
+  projectId          String
+  kind               BudgetLineKind
+  amountScope        AmountScope
+  budgetLevel        BudgetLevel
+  amountMnt          BigInt
+  amountUnit         AmountUnit
+  /// The amount cell exactly as typed in the sheet (before unit conversion).
+  originalAmountText String
+  resolutionNo       String
+  decidedAt          DateTime       @db.Date
+  sourceDocumentId   String
+  sourcePage         Int?
+
+  project        Project        @relation(fields: [projectId], references: [id])
+  sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
+
+  @@index([projectId])
+}
+
+model Tender {
+  id                       String             @id
+  projectId                String
+  /// Not unique: a tender split into lots is entered as one row per lot.
+  tenderCode               String
+  invitationId             String?
+  procuringEntity          String
+  method                   ProcurementMethod
+  budgetAmountMnt          BigInt?
+  budgetAmountUnit         AmountUnit?
+  originalBudgetAmountText String?
+  publishedAt              DateTime?          @db.Date
+  openedAt                 DateTime?          @db.Date
+  status                   TenderStatus
+  matchMethod              MatchMethod
+  verificationStatus       VerificationStatus
+  verifiedAt               DateTime?          @db.Date
+  linkNote                 String?
+  bidListStatus            BidListStatus
+  /// Number of bidders stated in a source document. Null = not known.
+  reportedBidderCount      Int?
+  sourceDocumentId         String
+
+  project        Project        @relation(fields: [projectId], references: [id])
+  sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
+  bids           Bid[]
+  contracts      Contract[]
+
+  @@index([projectId])
+}
+
+model Bid {
+  id                Int              @id @default(autoincrement())
+  tenderId          String
+  /// 7-digit company register number. Never an individual.
+  supplierRegister  String
+  supplierName      String
+  priceMnt          BigInt?
+  priceUnit         AmountUnit?
+  originalPriceText String?
+  evaluationStatus  EvaluationStatus
+  isWinner          Boolean
+  comment           String?
+  sourceDocumentId  String
+
+  tender         Tender         @relation(fields: [tenderId], references: [id])
+  sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
+
+  @@unique([tenderId, supplierRegister])
+}
+
+model Contract {
+  id                          Int       @id @default(autoincrement())
+  projectId                   String
+  tenderId                    String?
+  supplierRegister            String
+  supplierName                String
+  amountMnt                   BigInt
+  amountUnit                  AmountUnit
+  originalAmountText          String
+  signedAt                    DateTime? @db.Date
+  startDate                   DateTime? @db.Date
+  endDate                     DateTime? @db.Date
+  extendedEndDate             DateTime? @db.Date
+  /// Document that sets extendedEndDate (e.g. a contract amendment).
+  extensionSourceDocumentId   String?
+  handedOverAt                DateTime? @db.Date
+  /// Document that records handedOverAt (e.g. an acceptance act).
+  handoverSourceDocumentId    String?
+  sourceDocumentId            String
+  sourcePage                  Int?
+
+  project                 Project         @relation(fields: [projectId], references: [id])
+  tender                  Tender?         @relation(fields: [tenderId], references: [id])
+  sourceDocument          SourceDocument  @relation("ContractSource", fields: [sourceDocumentId], references: [id])
+  extensionSourceDocument SourceDocument? @relation("ContractExtensionSource", fields: [extensionSourceDocumentId], references: [id])
+  handoverSourceDocument  SourceDocument? @relation("ContractHandoverSource", fields: [handoverSourceDocumentId], references: [id])
+
+  @@index([projectId])
+  @@index([tenderId])
+}
+
+model ProgressReport {
+  id               Int      @id @default(autoincrement())
+  projectId        String
+  reportDate       DateTime @db.Date
+  /// 0–100. Always displayed together with reportDate.
+  percent          Float
+  note             String?
+  sourceDocumentId String
+  sourcePage       Int?
+
+  project        Project        @relation(fields: [projectId], references: [id])
+  sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
+
+  @@unique([projectId, reportDate])
+}
+
+model Signal {
+  id          Int            @id @default(autoincrement())
+  projectId   String
+  ruleId      String
+  ruleVersion Int
+  category    SignalCategory
+  status      SignalStatus
+  inputs      Json
+  computedAt  DateTime
+
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@unique([projectId, ruleId])
+}
+
+/// Only the latest successful import is kept.
+model ImportRun {
+  id        Int      @id @default(autoincrement())
+  ranAt     DateTime @default(now())
+  /// "Today" for signal rules. Never the system clock.
+  asOfDate  DateTime @db.Date
+  sourceDir String
+}
