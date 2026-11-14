@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { parseIsoDate } from "@/lib/dates";
+import { formatMnt, formatMntText, formatPercent } from "@/lib/format";
+import { STEP_LABELS } from "@/lib/labels";
+import { computeSignals } from "@/lib/signals/engine";
+import { describeSignal, signalSourceIds } from "@/lib/signals/messages";
+import type { Json } from "@/lib/signals/types";
+import { missingNote, stepState } from "@/lib/steps";
+import { validateDataset } from "@/lib/import/validate";
+import { sampleRaw } from "./helpers";
+
+describe("formatting", () => {
+  it("formats tugrik with thousands separators", () => {
+    expect(formatMnt(298_000_000n)).toBe("298,000,000 ₮");
+    expect(formatMnt(0n)).toBe("0 ₮");
+    expect(formatMnt(4_246_070_930n)).toBe("4,246,070,930 ₮");
+    expect(formatMntText("300000000")).toBe("300,000,000 ₮");
+  });
+
+  it("formats percents without spurious decimals", () => {
+    expect(formatPercent(100)).toBe("100%");
+    expect(formatPercent(93.8)).toBe("93.8%");
+  });
+});
+
+describe("timeline steps", () => {
+  it("names the fourth step after financing, never progress", () => {
+    expect(STEP_LABELS.funding).toBe("Санхүүжилтийн гүйцэтгэл");
+    expect(Object.values(STEP_LABELS)).not.toContain("Явц");
+  });
+
+  it("is verified only when every shown row is VERIFIED", () => {
+    expect(stepState([])).toBe("missing");
+    expect(stepState([{ verificationStatus: "VERIFIED" }])).toBe("verified");
+    expect(stepState([{ verificationStatus: "VERIFIED" }, { verificationStatus: "UNVERIFIED" }])).toBe("unverified");
+    expect(stepState([{ verificationStatus: "REJECTED" }])).toBe("missing");
+  });
+
+  it("explains a step without data by its search status, never as a finding", () => {
+    expect(missingNote("SEARCHED_NOT_FOUND")).toMatch(/зөрчлийн нотолгоо биш/);
+    expect(missingNote("NOT_SEARCHED")).toMatch(/хийгдээгүй/);
+  });
+});
+
+describe("signal wording", () => {
+  async function sampleSignals() {
+    const result = validateDataset(await sampleRaw());
+    if (!result.ok) throw new Error("sample is invalid");
+    const signals = computeSignals(result.dataset, parseIsoDate("2026-11-14")!);
+    return (projectId: string, ruleId: string) => {
+      const s = signals.find((x) => x.projectId === projectId && x.ruleId === ruleId)!;
+      return describeSignal({ ruleId: s.ruleId, status: s.status, inputs: { ...s.inputs, reason: s.reason } as Json });
+    };
+  }
+
+  it("shows the formula with the actual inputs", async () => {
+    const text = await sampleSignals();
+    expect(text("SAMPLE-P001", "weak-competition-near-budget")).toEqual({
+      title: "Ганц хүчинтэй санал, гэрээний дүн тендерийн төсөвт ойр",
+      lines: ["298,000,000 ₮ / 300,000,000 ₮ = 99.3% ≥ 98% (хүчинтэй санал: 1)"],
+      reason: null,
+    });
+    expect(text("SAMPLE-P003", "progress-stale").lines).toEqual([
+      "Сүүлийн тайлангийн огноо: 2026-10-31",
+      "Босго огноо: 2026-08-16 (90 хоногийн өмнө)",
+    ]);
+    expect(text("SAMPLE-P002", "tender-unverified").lines).toEqual(["Төсвийн мөр: 4", "Тендер холбогдоогүй"]);
+    expect(text("SAMPLE-P001", "tender-unverified").lines).toEqual(["Баталгаажсан тендер: SAMPLE-T001"]);
+    expect(text("SAMPLE-P001", "possibly-overdue").lines).toEqual(["Хүлээлгэн өгсөн огноо: 2026-10-28"]);
+  });
+
+  it("cites every source a signal rests on, supporting financing reports included", () => {
+    const inputs: Json = {
+      evidence: [
+        { table: "contracts", ref: "T-007", sourceDocumentId: "SRC-203", sourcePage: null, verificationStatus: "UNVERIFIED" },
+        { table: "contracts", ref: "T-008", sourceDocumentId: "SRC-203", sourcePage: null, verificationStatus: "UNVERIFIED" },
+      ],
+      contracts: [{ fundingReportsAfterEnd: [{ reportDate: "2026-10-31", sourceDocumentId: "SRC-472" }] }],
+    };
+    expect(signalSourceIds(inputs)).toEqual(["SRC-203", "SRC-472"]);
+    expect(signalSourceIds({})).toEqual([]);
+  });
+
+  it("gives a reason for every NOT_COMPUTABLE result", async () => {
+    const text = await sampleSignals();
+    expect(text("SAMPLE-P003", "weak-competition-near-budget")).toMatchObject({
+      lines: [],
+      reason: "Саналын жагсаалт бүрэн биш, эсвэл бүрэн эсэх нь тодорхойгүй.",
+    });
+    expect(text("SAMPLE-P002", "progress-stale").reason).toBe("Гэрээ байхгүй.");
+    expect(text("SAMPLE-P002", "weak-competition-near-budget").reason).toBe("Тендер байхгүй.");
+  });
+
+  it("never words a signal as a finding of wrongdoing, lateness or unfinished work", async () => {
+    const text = await sampleSignals();
+    for (const p of ["SAMPLE-P001", "SAMPLE-P002", "SAMPLE-P003"]) {
+      for (const r of ["tender-unverified", "progress-stale", "weak-competition-near-budget", "possibly-overdue"]) {
+        const t = text(p, r);
+        for (const line of [t.title, ...t.lines, t.reason ?? ""]) {
+          expect(line).not.toMatch(/хоцор|хоцрогд|хэтэр|дуусаагүй|гүйцээгүй|зөрчил гарсан|авлига|луйвар|дууссан%/i);
+        }
+      }
+    }
+  });
+});
