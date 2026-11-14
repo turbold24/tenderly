@@ -137,7 +137,9 @@ See `prisma/schema.prisma`; the sheet side is [docs/sheets.md](docs/sheets.md).
 - **Signals** count VERIFIED and UNVERIFIED rows and ignore REJECTED ones. A
   FIRED or NOT_FIRED result that would change without its UNVERIFIED rows is
   stored with `basedOnUnverified` and those rows' source documents. No rule
-  reads the progress percent.
+  reads the progress percent as completion; rules only see whether any money
+  had been paid. Signals store facts; their page wording is in
+  `src/lib/signals/messages.ts`.
 - Validation rules are spelled out in `tests/validate.test.ts`.
 
 ## Tests
@@ -167,11 +169,12 @@ Open questions for the team, with the default currently implemented:
    different years are not distinguished.
 3. Amounts with möngö are rounded to whole tugrik (original text kept).
 4. Company register numbers must be exactly 7 digits.
-5. `possibly-overdue` no longer reads the progress percent (it is financial
-   execution, so 100 % does not mean finished): it fires when the contract's
-   end date has passed and no handover is recorded. Awaiting the team's
-   decision; the alternative is to keep it NOT_COMPUTABLE until there is a
-   physical progress measure.
+5. `possibly-overdue` (agreed 2026-11-14) is a DATA_GAP: the contract's end
+   date has passed and no handover document was found. Its status never
+   depends on the progress percent, and it never says the work is late. "Financing paid after
+   the end date" is added as a supporting fact only when a report from a
+   later calendar year shows money paid, because a report's percent is that
+   year's cumulative total.
 6. Amount columns in the Google Sheet are formatted as *Plain text*, because
    a CSV download uses the displayed value (with `#,##0`, `158.5` would have
    been exported as `159`). If someone reformats them, decimals can be lost

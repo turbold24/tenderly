@@ -186,8 +186,10 @@ system clock. Never infer the number of bidders from imported Bid rows alone.
   carries `basedOnUnverified: true` and the source documents of those rows;
   the page shows "баталгаажаагүй өгөгдөл дээр суурилсан" next to it, with
   the source link. NOT_COMPUTABLE results are never flagged.
-- **Progress percent is never read by any rule.** Our progress rows are
-  financial execution; no signal may treat percent as physical completion.
+- **No rule reads the progress percent as completion.** Our progress rows
+  are financial execution; no signal may treat percent as physical
+  completion. Rules see only whether any money had been paid (percent > 0),
+  and only possibly-overdue uses that, for a supporting fact.
 - Completeness rules are never relaxed to make a rule computable.
 - A project with several tenders or contracts is evaluated per item and
   combined: any FIRED → FIRED; else any NOT_COMPUTABLE → NOT_COMPUTABLE;
@@ -207,14 +209,20 @@ system clock. Never infer the number of bidders from imported Bid rows alone.
    count as valid; zero valid bids does not fire. NOT_COMPUTABLE if
    bidListStatus is not COMPLETE, the contract or tender budget is missing,
    or the tender has more than one contract or an ambiguous contract link.
-4. **possibly-overdue** (ATTENTION): (extendedEndDate ?? endDate) < asOfDate
-   AND no handedOverAt. NOT_COMPUTABLE if there is no contract or the end
-   date is missing. Wording must say "possibly overdue: the contract end date
-   <date> has passed and no handover act is recorded", never a confirmed
-   contractual delay.
-   *Pending decision:* the original rule also required "latest progress
-   percent < 100" (and a recent report). Since percent is financial
-   execution, that condition was dropped rather than misread.
+4. **possibly-overdue** (DATA_GAP; the ID is internal and never shown):
+   (extendedEndDate ?? endDate) < asOfDate AND no handedOverAt.
+   NOT_COMPUTABLE if there is no contract or the end date is missing (e.g.
+   the contracts taken from the Shilen Dans report). The only evidence is a
+   missing handover document, so it is a data gap, never ATTENTION. Message:
+   "Гэрээний хугацаа дууссан, хүлээлцсэн баримт олдоогүй". It never says or
+   implies the work is late or unfinished. Its status never depends on
+   progress (the original "latest percent < 100" condition was dropped).
+   Supporting fact, shown in the detail and never changing status or
+   category: "гэрээний хугацаа дууссанаас хойш санхүүжилт олгогдсон", with the
+   report date and its source, when a progress report proves money was paid
+   after the (extended) end date: something was paid (percent > 0) and the
+   report's calendar year began after the end date (percent is that year's
+   cumulative total, so a report later in the same year proves nothing).
 
 ## Pages (Step 3)
 
@@ -234,6 +242,7 @@ system clock. Never infer the number of bidders from imported Bid rows alone.
   "298,000,000 / 300,000,000 = 99.3% ≥ 98%") and the text
   "Энэ нь зөрчлийн нотолгоо биш, шалгах шаардлагатай үзүүлэлт."
   NOT_COMPUTABLE signals are shown as "Тооцох боломжгүй" with the reason.
+  Signal wording lives in `src/lib/signals/messages.ts`.
   A signal with basedOnUnverified shows "баталгаажаагүй өгөгдөл дээр
   суурилсан" next to it, linking the source documents in
   unverifiedSourceIds.
