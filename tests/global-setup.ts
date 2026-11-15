@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { assertSafeTestDatabase } from "../scripts/test-database";
 
 /**
  * Migrates TEST_DATABASE_URL before the database tests run. Refuses to run
@@ -13,14 +14,4 @@ export default function setup(): void {
     env: { ...process.env, DATABASE_URL: testUrl },
     stdio: "pipe",
   });
-}
-
-export function assertSafeTestDatabase(testUrl: string, mainUrl: string | undefined): void {
-  const name = new URL(testUrl).pathname.replace(/^\//, "");
-  if (mainUrl && new URL(mainUrl).toString() === new URL(testUrl).toString()) {
-    throw new Error("TEST_DATABASE_URL must not be the same as DATABASE_URL: the tests wipe it.");
-  }
-  if (!/test/i.test(name)) {
-    throw new Error(`TEST_DATABASE_URL database name must contain "test" (got "${name}").`);
-  }
 }

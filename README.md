@@ -1,13 +1,16 @@
-# Төсвийн мөр (tusviin-mur)
+# Tenderly
+
+Төсвөөс санхүүжилт хүртэлх мөнгөний мөр
 
 A public, read-only civic web app that follows the money for projects
 funded by the Bayanzurkh district budget (Ulaanbaatar): budget approved →
-tender → contract → progress. Every fact links to its source document, and
+tender → contract → financing. Every fact links to its source document, and
 rule-based signals point out things worth checking. Signals are prompts to
 check, never proof of wrongdoing.
 
-Status: **Step 1 of 4** (data model, import, sample data). The signal engine
-and the web pages are not built yet.
+Status: **Step 4 of 4** done: data model, import, signals, the two pages,
+an end-to-end check (`pnpm e2e`) and deployment notes (below). Static
+generation is still off, pending approval.
 
 ## Requirements
 
@@ -20,7 +23,21 @@ and the web pages are not built yet.
 pnpm install                 # also runs `prisma generate`
 cp .env.example .env         # then set DATABASE_URL and TEST_DATABASE_URL
 pnpm db:deploy               # apply migrations to DATABASE_URL
+pnpm run import data/sheets  # or data/sample for the fictional projects
+pnpm dev                     # http://localhost:3000
 ```
+
+Production: `pnpm build` (needs no database) then `pnpm start`, with
+`DATABASE_URL` set at run time.
+
+Pages (UI copy in Mongolian):
+
+- `/` — what the site is, totals (projects, effective total-cost budget per
+  budget level, projects with a fired "Анхаарал шаардсан" signal) and the
+  project list with a khoroo filter.
+- `/tusul/<project_id in lower case>` — one project: budget, tender,
+  contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
+  then its signals.
 
 ## Importing data
 
@@ -152,13 +169,141 @@ Unit tests need no database. The database tests (load, reload, rollback)
 run only when `TEST_DATABASE_URL` is set; they migrate and wipe that
 database, and refuse to run if it equals `DATABASE_URL`.
 
+### End-to-end check
+
+```bash
+pnpm e2e              # or: pnpm e2e --skip-build
+```
+
+`scripts/e2e.ts` runs the whole chain on `TEST_DATABASE_URL` (wiped; same
+safety rules as the tests). It builds the app with no reachable database,
+then for `data/sample` and `data/sheets` in turn imports with the real CLI
+(which writes the signals), starts the production server and fetches the
+home page, every project page and an unknown slug. It checks the pages
+against the database:
+
+- status codes (200, and 404 for an unknown project), the as-of date in the
+  footer, the project count, a link to every project, the effective total
+  per budget level and the number of projects with a fired attention signal;
+- on every project page: the name, the "Санхүүжилтийн гүйцэтгэл" step,
+  never "N% дууссан", and for every signal its title, status, formula lines,
+  reason and the "баталгаажаагүй өгөгдөл дээр суурилсан" marker;
+- that no document cited only by `REJECTED` rows and no `REJECTED` budget
+  amount appears;
+- for `data/sample`, hand-written expectations (the 99.3 % formula, the
+  unresolved budget, the extension, the hidden rejected rows).
+
+It exits 1 and lists the failed checks if anything is off. It was confirmed
+to catch a regression by removing the `REJECTED` filter on progress reports
+(2 checks failed).
+
 ## Rendering behaviour
 
-TODO (Step 3).
+Every page is rendered on the server **per request** (`dynamic =
+"force-dynamic"` in `src/app/layout.tsx`); the build output lists `/` and
+`/tusul/[slug]` as `ƒ (Dynamic)`. Nothing is prerendered or cached, so a new
+import shows up on the next page load.
+
+- `pnpm build` never connects to the database: the Prisma client is created
+  on first use in a request (`src/lib/prisma.ts`). Verified with
+  `DATABASE_URL` pointing at a closed port.
+- At run time a page that cannot reach the database shows a Mongolian error
+  page; an unknown project slug gives a 404.
+- Static generation and ISR are **not** enabled. The pages are ready for it:
+  data is read only in server components, nothing reads cookies, headers or
+  search params (the khoroo filter runs in the browser), and the page
+  content depends only on the database. Switching means replacing the
+  `dynamic` line and adding `generateStaticParams` for `/tusul/[slug]`.
 
 ## Budget selection algorithm
 
-TODO (implemented and documented with the pages).
+Implemented in `src/lib/budget/effective.ts` (tests in
+`tests/budget.test.ts`). For each project, separately for every
+(amount scope, budget level) pair — `TOTAL_COST` / `YEAR_ALLOCATION` ×
+district / capital / state:
+
+1. Ignore `REJECTED` lines. `VERIFIED` and `UNVERIFIED` lines both count;
+   an unverified result is marked "баталгаажаагүй".
+2. If there are `AMENDED` lines, take the ones with the latest `decidedAt`.
+   Otherwise take the `APPROVED` lines with the latest `decidedAt`.
+3. If those lines all have the same amount, that is the effective budget
+   (a `VERIFIED` line is preferred as the cited evidence). If they disagree,
+   the budget is unresolved and shown as "Тодорхойгүй".
+
+Assumptions: APPROVED and AMENDED lines are never added together; an
+amendment replaces the whole amount for its scope and level. Different
+scopes and levels are never mixed or added: the project page shows each
+pair separately, and the home page totals only the effective `TOTAL_COST`,
+one total per budget level. Projects whose `TOTAL_COST` is unresolved are
+left out of that total and counted beside it; projects without a
+`TOTAL_COST` line are counted too.
+
+## Deployment
+
+What runs: one Node.js process (`next start`) and one PostgreSQL database.
+No other services, no cron, no queue. Any host that keeps a Node.js ≥ 22.12
+process running next to PostgreSQL works (a VPS behind a TLS proxy, or a
+platform with managed PostgreSQL). On serverless hosts every instance opens
+its own `pg` pool; use the provider's pooled connection string there.
+
+Environment: `DATABASE_URL` (read at run time and by the import), optionally
+`PORT` (default 3000). Never set `TEST_DATABASE_URL` on a production
+machine: `pnpm test` and `pnpm e2e` wipe it.
+
+### First deploy
+
+```bash
+pnpm install --frozen-lockfile        # runs prisma generate
+pnpm build                            # needs no database; can run in CI
+pnpm db:deploy                        # apply migrations to DATABASE_URL
+NODE_ENV=production pnpm run import data/sheets --allow-production
+pnpm start                            # PORT=8080 pnpm start to change the port
+```
+
+Then check that the import printed the expected per-table counts and that
+the footer shows the expected "Өгөгдлийн огноо".
+
+### Updating the data
+
+1. Download the eight tabs as described in [docs/sheets.md](docs/sheets.md),
+   replace the files in `data/sheets/`, and commit them.
+2. Run `NODE_ENV=production pnpm run import data/sheets --allow-production`.
+   Every file is validated first; on any error it lists sheet rows and
+   changes nothing. Otherwise data and signals are replaced in one
+   transaction, and the pages show them on the next load (no rebuild or
+   restart).
+3. Signals are computed at import time with `--as-of` (default: today in
+   Ulaanbaatar). They do not move with the clock, so re-run the import to
+   refresh date-based signals (contract end dates, stale reports), for
+   example the morning of the demo.
+
+Production imports refuse a directory named `sample`, data marked "ЖИШЭЭ",
+and an import with no projects (unless `--allow-empty`).
+
+### Updating the code
+
+`pnpm install --frozen-lockfile && pnpm build`, then `pnpm db:deploy` if
+`prisma/migrations/` changed, then restart `pnpm start`. Apply migrations
+before starting the new code.
+
+### Backups and access
+
+The database holds nothing that is not in git: `prisma/migrations/` plus
+`data/sheets/` rebuild it with `pnpm db:deploy` and one import. The site
+only reads, so the running app can use a database user with `SELECT` only,
+and the import and migrations a separate user with write rights (set a
+different `DATABASE_URL` for each).
+
+### Before the demo: static generation (not enabled)
+
+The spec plans to switch to static generation before the demo, after
+approval. What it takes: remove `dynamic = "force-dynamic"` from
+`src/app/layout.tsx`, add `generateStaticParams` returning every project
+slug to `src/app/tusul/[slug]/page.tsx`, and optionally `revalidate`.
+Consequences to weigh: `pnpm build` would then need the database (pages are
+rendered at build time), and a new import would show only after a rebuild
+(or after the revalidate period). In return, pages are served without
+touching the database.
 
 ## Unresolved assumptions
 
@@ -175,14 +320,27 @@ Open questions for the team, with the default currently implemented:
    the end date" is added as a supporting fact only when a report from a
    later calendar year shows money paid, because a report's percent is that
    year's cumulative total.
-6. Amount columns in the Google Sheet are formatted as *Plain text*, because
+6. Page and signal wording in Mongolian, other than possibly-overdue's
+   agreed message, was written by the developer and needs the team's review:
+   `src/lib/labels.ts`, `src/lib/signals/messages.ts`, `src/lib/steps.ts`.
+   Until AdminUnits is filled in, the khoroo filter offers only
+   "Тодорхойгүй".
+7. Amount columns in the Google Sheet are formatted as *Plain text*, because
    a CSV download uses the displayed value (with `#,##0`, `158.5` would have
    been exported as `159`). If someone reformats them, decimals can be lost
    again without any import error.
+8. A financing report's paid amount and the year's budget have no columns
+   of their own. The project page reads them from the row's `note`, only in
+   the exact Shilen Dans sentence ("…тухайн жилийн төсөв X₮-өөс Y₮
+   олгогдсон.") and only when Y / X matches the stored percent
+   (`src/lib/funding.ts`). Any other wording shows "мэдээлэл алга" for both
+   and the note as written. Two typed columns on the Progress tab would
+   remove this dependency on wording.
 
 ## Provenance of the code
 
 - Written before the hackathon: TODO (team to confirm). The repository was
-  started on 2026-11-14 from `SPEC.md`.
+  started on 2026-11-14 from `SPEC.md`, and every commit so far is dated
+  2026-11-14.
 - AI tools: Claude Code (Anthropic, model Claude Opus 5.5) wrote the code,
   sample data and documentation from `SPEC.md`, one step at a time.

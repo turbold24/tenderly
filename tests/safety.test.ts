@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EXIT, runImportCli } from "@/lib/import/cli";
 import { checkDatasetSafety, checkRunSafety } from "@/lib/import/safety";
 import { validateDataset } from "@/lib/import/validate";
-import { assertSafeTestDatabase } from "./global-setup";
+import { assertSafeTestDatabase } from "../scripts/test-database";
 import { TEMPLATE_DIR, sampleRaw } from "./helpers";
 
 describe("checkRunSafety", () => {

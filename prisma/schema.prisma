@@ -1,4 +1,4 @@
-// Төсвийн мөр — data model.
+// Tenderly — data model.
 //
 // Shaped by the PM–developer sheet contract (docs/sheets.md) and the column
 // template in data/template/. All tables except ImportRun are fully replaced

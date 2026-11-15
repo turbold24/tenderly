@@ -143,7 +143,7 @@ describe("CSV validation errors", () => {
   });
 
   it("still reports row problems in other files when one file is missing", async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), "tusviin-mur-"));
+    const dir = await mkdtemp(path.join(os.tmpdir(), "tenderly-"));
     try {
       await cp(SAMPLE_DIR, dir, { recursive: true });
       await rm(path.join(dir, "progress_reports.csv"));

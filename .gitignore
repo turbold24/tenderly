@@ -10,3 +10,4 @@ src/generated/
 .DS_Store
 *.tsbuildinfo
 .idea/
+next-env.d.ts
