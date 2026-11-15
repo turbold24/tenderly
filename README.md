@@ -265,8 +265,9 @@ the footer shows the expected "Өгөгдлийн огноо".
 
 ### Vercel
 
-The app deploys to Vercel with the default settings (`pnpm install` runs
-`prisma generate`; `pnpm build` needs no database). What Vercel does not do
+The app deploys to Vercel with the default settings. `pnpm build` runs
+`prisma generate` itself (Vercel may reuse cached dependencies and skip the
+install hook) and needs no database. What Vercel does not do
 for you:
 
 1. **A database Vercel can reach.** A PostgreSQL on your own computer is not
