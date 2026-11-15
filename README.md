@@ -263,6 +263,37 @@ pnpm start                            # PORT=8080 pnpm start to change the port
 Then check that the import printed the expected per-table counts and that
 the footer shows the expected "Өгөгдлийн огноо".
 
+### Vercel
+
+The app deploys to Vercel with the default settings (`pnpm install` runs
+`prisma generate`; `pnpm build` needs no database). What Vercel does not do
+for you:
+
+1. **A database Vercel can reach.** A PostgreSQL on your own computer is not
+   reachable from Vercel. Use a hosted PostgreSQL (for example one from the
+   Vercel Marketplace, or any provider).
+2. **`DATABASE_URL` in the project's environment variables** (Project →
+   Settings → Environment Variables), for Production and, if you use them,
+   Preview. Prefer the provider's *pooled* connection string, since every
+   serverless instance opens its own connection pool. Add `sslmode=require`
+   if the provider asks for it.
+3. **Redeploy** after adding or changing it: environment variables only
+   apply to new deployments.
+4. **Migrate and import from your machine** against the same database
+   (the provider's direct, non-pooled string is safer for migrations):
+
+   ```bash
+   DATABASE_URL="<direct connection string>" pnpm db:deploy
+   NODE_ENV=production DATABASE_URL="<direct connection string>" pnpm run import data/sheets --allow-production
+   ```
+
+If `DATABASE_URL` is missing or the database is unreachable, every page
+shows "Өгөгдөл ачаалахад алдаа гарлаа" with an error code, and the
+browser console shows "Minified React error #441" (an error in a server
+component; React hides the message in production). The cause is in the
+project's runtime logs (Vercel → Logs, or `vercel logs <deployment URL>`),
+on the entry whose `digest` matches the error code.
+
 ### Updating the data
 
 1. Download the eight tabs as described in [docs/sheets.md](docs/sheets.md),
