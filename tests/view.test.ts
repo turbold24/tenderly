@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseIsoDate } from "@/lib/dates";
-import { formatMnt, formatMntText, formatPercent } from "@/lib/format";
+import { formatMnt, formatMntCompact, formatMntText, formatPercent } from "@/lib/format";
 import { parseFundingNote } from "@/lib/funding";
 import { STEP_LABELS } from "@/lib/labels";
 import { computeSignals } from "@/lib/signals/engine";
 import { describeSignal, signalSourceIds } from "@/lib/signals/messages";
 import type { Json } from "@/lib/signals/types";
-import { missingNote, stepState } from "@/lib/steps";
+import { STEPS, stepState } from "@/lib/steps";
 import { validateDataset } from "@/lib/import/validate";
 import { sampleRaw } from "./helpers";
 
@@ -16,6 +16,15 @@ describe("formatting", () => {
     expect(formatMnt(0n)).toBe("0 ₮");
     expect(formatMnt(4_246_070_930n)).toBe("4,246,070,930 ₮");
     expect(formatMntText("300000000")).toBe("300,000,000 ₮");
+  });
+
+  it("shortens list amounts to тэрбум and сая, dropping trailing zeros", () => {
+    expect(formatMntCompact(1_060_199_714n)).toBe("1.06 тэрбум ₮");
+    expect(formatMntCompact(363_850_142n)).toBe("363.9 сая ₮");
+    expect(formatMntCompact(2_000_000_000n)).toBe("2 тэрбум ₮");
+    expect(formatMntCompact(51_045_100n)).toBe("51 сая ₮");
+    expect(formatMntCompact(999_990_000n)).toBe("1 тэрбум ₮");
+    expect(formatMntCompact(850_000n)).toBe("850,000 ₮");
   });
 
   it("formats percents without spurious decimals", () => {
@@ -30,18 +39,18 @@ describe("timeline steps", () => {
     expect(Object.values(STEP_LABELS)).not.toContain("Явц");
   });
 
-  it("is verified only when every shown row is VERIFIED", () => {
-    expect(stepState([])).toBe("missing");
-    expect(stepState([{ verificationStatus: "VERIFIED" }])).toBe("verified");
-    expect(stepState([{ verificationStatus: "VERIFIED" }, { verificationStatus: "UNVERIFIED" }])).toBe("unverified");
-    expect(stepState([{ verificationStatus: "REJECTED" }])).toBe("missing");
+  it("always lists the four steps in money-trail order", () => {
+    expect(STEPS.map((s) => STEP_LABELS[s.key])).toEqual(["Төсөв", "Тендер", "Гэрээ", "Санхүүжилтийн гүйцэтгэл"]);
   });
 
-  it("explains a step without data by its search status, never as a finding", () => {
-    expect(missingNote("NOT_SEARCHED")).toBe("Мэдээлэл алга: хайгаагүй.");
-    expect(missingNote("SEARCHED_NOT_FOUND")).toMatch(/^Мэдээлэл алга: хайсан, олдоогүй\./);
-    expect(missingNote("SEARCHED_NOT_FOUND")).toMatch(/зөрчлийн нотолгоо биш/);
-    expect(missingNote(null)).toBe("Мэдээлэл алга.");
+  it("has data when rows are shown, else says what the search recorded", () => {
+    expect(stepState(2, "NOT_SEARCHED")).toBe("FOUND");
+    expect(stepState(1, null)).toBe("FOUND");
+    expect(stepState(0, "SEARCHED_NOT_FOUND")).toBe("SEARCHED_NOT_FOUND");
+    expect(stepState(0, "NOT_SEARCHED")).toBe("NOT_SEARCHED");
+    // Nothing recorded about a search: the step card says "Мэдээлэл алга".
+    expect(stepState(0, null)).toBeNull();
+    expect(stepState(0, "FOUND")).toBeNull();
   });
 });
 

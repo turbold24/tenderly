@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Link } from "@/components/link";
 import { Signals } from "@/components/signals";
-import { Timeline } from "@/components/timeline";
-import { SourceLine } from "@/components/ui";
+import { SourceLink, SourceList } from "@/components/source-list";
+import { ProjectSteps, ProjectTrail } from "@/components/timeline";
 import { getProjectPage } from "@/lib/data/queries";
 import { UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 
@@ -27,27 +27,37 @@ export default async function ProjectPage({ params }: Props) {
       : null;
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-2">
-        <Link href="/" className="text-sm text-sky-800 underline">
-          ← Бүх төсөл
-        </Link>
-        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-stone-900">{project.name}</h1>
-        <p className="text-sm text-stone-600">
+    <div className="grid gap-8">
+      <div className="grid gap-2">
+        <p className="m-0">
+          <Link href="/" block>
+            Бүх төсөл рүү буцах
+          </Link>
+        </p>
+        <h1 className="m-0 text-h1 break-words">{project.name}</h1>
+        <p className="m-0 text-small text-fg-muted">
           {project.id} · Хороо: {project.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT} · {project.fiscalYear} он
         </p>
         {project.lat !== null && project.lng !== null ? (
-          <p className="text-sm text-stone-600">
+          <p className="m-0 text-small text-fg-muted">
             Байршил: {project.lat}, {project.lng}
             {project.locationNote ? <> ({project.locationNote})</> : null}
           </p>
         ) : null}
-        {nameSource ? <SourceLine document={nameSource.document} page={nameSource.page} label="Нэрийн эх сурвалж" /> : null}
+        {nameSource ? (
+          <p className="m-0 text-small">
+            <SourceLink document={nameSource.document} page={nameSource.page} label="Нэрийн эх сурвалж" />
+          </p>
+        ) : null}
       </div>
 
-      <Timeline project={project} />
+      <ProjectTrail project={project} />
+
+      <ProjectSteps project={project} />
 
       <Signals signals={project.signals} sources={sources} />
+
+      <SourceList id="sources" title="Эх сурвалж" documents={[...sources.values()]} />
     </div>
   );
 }

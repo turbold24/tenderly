@@ -22,8 +22,9 @@ import { createPrismaClient } from "@/lib/db";
 import { formatIsoDate, parseIsoDate } from "@/lib/dates";
 import { formatMnt } from "@/lib/format";
 import { EXIT, runImportCli } from "@/lib/import/cli";
-import { SIGNAL_STATUS, UNVERIFIED_BASIS } from "@/lib/labels";
+import { UNKNOWN_AMOUNT, UNVERIFIED_BASIS } from "@/lib/labels";
 import { describeSignal } from "@/lib/signals/messages";
+import { STATES } from "@/lib/states";
 import type { Json } from "@/lib/signals/types";
 import { assertSafeTestDatabase } from "./test-database";
 
@@ -108,7 +109,7 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
     const totals = budgetTotals(projects.map((p) => resolveBudgets(p.budgetLines)), "TOTAL_COST");
     for (const t of totals) check(home.text.includes(formatMnt(t.totalMnt)), `home shows the ${t.level} total ${formatMnt(t.totalMnt)}`);
     const attention = projects.filter((p) => p.signals.some((s) => s.category === "ATTENTION" && s.status === "FIRED")).length;
-    check(home.text.includes(`Анхаарал шаардсан дохиотой төсөл ${attention}`), `home counts ${attention} project(s) with a fired attention signal`);
+    check(home.text.includes(`${STATES.ATTENTION.label} дохиотой төсөл ${attention}`), `home counts ${attention} project(s) with a fired attention signal`);
 
     // Project pages.
     for (const p of projects) {
@@ -121,7 +122,8 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
 
       for (const s of p.signals) {
         const text = describeSignal({ ruleId: s.ruleId, status: s.status, inputs: s.inputs as Json });
-        check(res.text.includes(`${norm(text.title)} ${SIGNAL_STATUS[s.status]}`), `${where}: ${s.ruleId} shows as ${s.status}`);
+        // Badges lead the card: the status badge comes right before the title.
+        check(res.text.includes(`${STATES[s.status].label} ${norm(text.title)}`), `${where}: ${s.ruleId} shows as ${s.status}`);
         for (const line of text.lines) check(res.text.includes(norm(line)), `${where}: ${s.ruleId} shows "${line}"`);
         if (text.reason) check(res.text.includes(norm(text.reason)), `${where}: ${s.ruleId} gives its reason`);
       }
@@ -173,8 +175,8 @@ async function checkSampleExpectations(base: string): Promise<void> {
   check(p1.text.includes("Хүлээлгэн өгсөн акт"), "sample P001: handover act with its source");
 
   const p2 = await page(`${base}/tusul/sample-p002`);
-  check(p2.text.includes("Тодорхойгүй"), "sample P002: conflicting same-date amendments shown as Тодорхойгүй");
-  check(p2.text.includes("хайсан, олдоогүй"), "sample P002: tender search status shown instead of a tender");
+  check(p2.text.includes(UNKNOWN_AMOUNT), `sample P002: conflicting same-date amendments shown as "${UNKNOWN_AMOUNT}"`);
+  check(p2.text.includes(STATES.SEARCHED_NOT_FOUND.label), "sample P002: tender search status shown instead of a tender");
 
   const p3 = await page(`${base}/tusul/sample-p003`);
   check(p3.text.includes("Сунгасан дуусах огноо 2026-10-15"), "sample P003: extended end date");

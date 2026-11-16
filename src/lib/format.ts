@@ -9,6 +9,23 @@ export function formatMnt(amount: bigint): string {
   return `${negative ? "-" : ""}${grouped} ₮`;
 }
 
+/**
+ * List rows only: 1,060,199,714 → "1.06 тэрбум ₮" (up to two decimals),
+ * 363,850,142 → "363.9 сая ₮" (one decimal), trailing zeros dropped. Below a
+ * million the full form is already short. Always show the full amount beside
+ * it in title and screen-reader text.
+ */
+export function formatMntCompact(amount: bigint): string {
+  const abs = amount < 0n ? -amount : amount;
+  const sign = amount < 0n ? "-" : "";
+  const value = Number(abs);
+  const trim = (n: number, digits: number) => n.toFixed(digits).replace(/\.?0+$/, "");
+  const millions = trim(value / 1e6, 1);
+  if (value >= 1e9 || Number(millions) >= 1000) return `${sign}${trim(value / 1e9, 2)} тэрбум ₮`;
+  if (value >= 1e6) return `${sign}${millions} сая ₮`;
+  return formatMnt(amount);
+}
+
 /** Amount stored as text in signal inputs ("298000000") → "298,000,000 ₮". */
 export function formatMntText(amount: string): string {
   return /^-?\d+$/.test(amount) ? formatMnt(BigInt(amount)) : amount;

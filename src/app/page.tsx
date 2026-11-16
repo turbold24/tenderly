@@ -1,8 +1,12 @@
+import { Amount } from "@/components/amount";
 import { type KhorooOption, ProjectList, type ProjectListItem } from "@/components/project-list";
+import { CARD } from "@/components/card";
+import type { SignalCategory } from "@/generated/prisma/enums";
 import { budgetTotals, resolveBudgets } from "@/lib/budget/effective";
 import { getProjectList } from "@/lib/data/queries";
-import { formatMnt } from "@/lib/format";
 import { AMOUNT_SCOPE, BUDGET_LEVEL, DISCLAIMER, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
+import { SIGNAL_CATEGORIES, STATES } from "@/lib/states";
+import type { ReactNode } from "react";
 
 export default async function HomePage() {
   const projects = await getProjectList();
@@ -12,54 +16,58 @@ export default async function HomePage() {
   const withoutTotalCost = resolved.filter((r) => !r.budgets.some((b) => b.scope === "TOTAL_COST")).length;
   const withAttention = projects.filter((p) => p.signals.some((s) => s.category === "ATTENTION")).length;
 
-  const items: ProjectListItem[] = resolved.map(({ project: p, budgets }) => ({
-    slug: p.slug,
-    id: p.id,
-    name: p.name,
-    fiscalYear: p.fiscalYear,
-    khorooCode: p.adminUnitCode ?? "",
-    khorooName: p.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT,
-    budgets: budgets
-      .filter((b) => b.scope === "TOTAL_COST")
-      .map((b) => ({
-        label: `${AMOUNT_SCOPE.TOTAL_COST} (${BUDGET_LEVEL[b.level]})`,
-        amount: b.selected ? formatMnt(b.selected.amountMnt) : "Тодорхойгүй",
-        unverified: b.selected?.verificationStatus === "UNVERIFIED",
-      })),
-    attentionCount: p.signals.filter((s) => s.category === "ATTENTION").length,
-    dataGapCount: p.signals.filter((s) => s.category === "DATA_GAP").length,
-  }));
+  const items: ProjectListItem[] = resolved.map(({ project: p, budgets }) => {
+    const totalCost = budgets.filter((b) => b.scope === "TOTAL_COST");
+    const headline = totalCost[0];
+    const fired = new Set<SignalCategory>(p.signals.map((s) => s.category));
+    return {
+      slug: p.slug,
+      id: p.id,
+      name: p.name,
+      fiscalYear: p.fiscalYear,
+      khorooCode: p.adminUnitCode ?? "",
+      khorooName: p.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT,
+      // The import guarantees FOUND exactly when non-rejected rows exist.
+      steps: [p.budgetLines.length > 0 ? "FOUND" : null, p.tenderSearchStatus, p.contractSearchStatus, p.progressSearchStatus],
+      categories: SIGNAL_CATEGORIES.filter((c) => fired.has(c)),
+      headline: {
+        label:
+          headline && totalCost.length > 1
+            ? `${AMOUNT_SCOPE.TOTAL_COST} · ${BUDGET_LEVEL[headline.level]}`
+            : AMOUNT_SCOPE.TOTAL_COST,
+        amountMnt: headline?.selected ? headline.selected.amountMnt.toString() : null,
+      },
+    };
+  });
 
   const khoroos = new Map<string, KhorooOption>();
-  for (const item of items) {
-    const option = khoroos.get(item.khorooCode) ?? { code: item.khorooCode, name: item.khorooName, count: 0 };
-    option.count += 1;
-    khoroos.set(item.khorooCode, option);
-  }
+  for (const item of items) khoroos.set(item.khorooCode, { code: item.khorooCode, name: item.khorooName });
   // Named khoroos first, by name; projects without one last.
   const khorooOptions = [...khoroos.values()].sort((a, b) =>
     a.code === "" ? 1 : b.code === "" ? -1 : a.name.localeCompare(b.name, "mn"),
   );
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold leading-tight tracking-tight">Баянзүрх дүүргийн төсвийн мөр</h1>
-        <p className="text-stone-700">
+    <div className="grid gap-8">
+      <div className="grid gap-2">
+        <h1 className="m-0 text-h1">Баянзүрх дүүргийн төсвийн мөр</h1>
+        <p className="m-0 max-w-[65ch]">
           Дүүргийн төсвөөр санхүүжих төсөл бүрийн мөнгийг төсөв, тендер, гэрээ, санхүүжилт хүртэл эх сурвалжтай нь
           мөрдөж, шалгах шаардлагатай зүйлсийг дохиогоор тэмдэглэнэ.
         </p>
       </div>
 
-      <section aria-labelledby="totals" className="space-y-3">
-        <h2 id="totals" className="sr-only">Нийт дүн</h2>
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Stat label="Төсөл" value={String(projects.length)} />
+      <section aria-labelledby="totals" className="grid gap-3">
+        <h2 id="totals" className="sr-only">
+          Нийт дүн
+        </h2>
+        <dl className="m-0 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Stat label="Төсөл" value={<span className="text-amount-lg tabular-nums">{projects.length}</span>} />
           {totals.map((t) => (
             <Stat
               key={t.level}
               label={`${AMOUNT_SCOPE.TOTAL_COST}, ${BUDGET_LEVEL[t.level].toLowerCase()}`}
-              value={formatMnt(t.totalMnt)}
+              value={<Amount value={t.totalMnt} size="lg" />}
               note={[
                 `${t.projectCount} төслийн хүчин төгөлдөр дүнгийн нийлбэр`,
                 t.unresolvedCount > 0 ? `дүн нь тодорхойгүй ${t.unresolvedCount} төсөл ороогүй` : null,
@@ -68,17 +76,15 @@ export default async function HomePage() {
             />
           ))}
           <Stat
-            label="Анхаарал шаардсан дохиотой төсөл"
-            value={String(withAttention)}
+            label={`${STATES.ATTENTION.label} дохиотой төсөл`}
+            value={<span className="text-amount-lg tabular-nums">{withAttention}</span>}
             note={[DISCLAIMER]}
           />
         </dl>
         {withoutTotalCost > 0 ? (
-          <p className="text-xs text-stone-600">{withoutTotalCost} төсөлд нийт төсөвт өртгийн мөр алга.</p>
+          <p className="m-0 text-small text-fg-muted">{withoutTotalCost} төсөлд нийт төсөвт өртгийн мөр алга.</p>
         ) : null}
-        {totals.length > 1 ? (
-          <p className="text-xs text-stone-600">Өөр өөр түвшний төсвийг хооронд нь нэмээгүй.</p>
-        ) : null}
+        {totals.length > 1 ? <p className="m-0 text-small text-fg-muted">Өөр өөр түвшний төсвийг хооронд нь нэмээгүй.</p> : null}
       </section>
 
       <ProjectList items={items} khoroos={khorooOptions} />
@@ -86,13 +92,13 @@ export default async function HomePage() {
   );
 }
 
-function Stat({ label, value, note = [] }: { label: string; value: string; note?: (string | null)[] }) {
+function Stat({ label, value, note = [] }: { label: string; value: ReactNode; note?: (string | null)[] }) {
   const notes = note.filter((n): n is string => n !== null);
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-3">
-      <dt className="text-sm text-stone-600">{label}</dt>
-      <dd className="text-xl font-semibold tabular-nums text-stone-900">{value}</dd>
-      {notes.length > 0 ? <dd className="mt-1 text-xs text-stone-600">{notes.join(" · ")}</dd> : null}
+    <div className={`${CARD} grid content-start gap-1 sm:p-4`}>
+      <dt className="text-small text-fg-muted">{label}</dt>
+      <dd className="m-0">{value}</dd>
+      {notes.length > 0 ? <dd className="m-0 text-[13px] leading-[18px] text-fg-muted">{notes.join(" · ")}</dd> : null}
     </div>
   );
 }

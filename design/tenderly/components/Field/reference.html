@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../reference/fonts.css">
+<link rel="stylesheet" href="../../components.css">
+<meta charset="utf-8">
+<title>Field — preview</title>
+<style>
+html, body { margin: 0; }
+body { background: var(--bg); }
+.pv { box-sizing: border-box; width: 960px; padding: 16px; display: grid; gap: 16px; }
+.pv-pair { display: grid; grid-template-columns: repeat(2, max-content); gap: 16px; align-items: start; }
+.pv-panel { box-sizing: border-box; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
+.pv-tag { margin: 0 0 12px; font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.pv-375 { width: 375px; }
+.pv-gutter { box-sizing: border-box; padding: 0 16px; }
+.pv-stack { display: grid; gap: 16px; }
+.pv-cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+</style>
+</head>
+<body>
+<div class="pv">
+<div class="pv-pair">
+<section class="pv-panel" data-theme="light">
+<p class="pv-tag">Light · 375px</p>
+<div class="pv-frame td-cq pv-375">
+<div class="pv-gutter pv-stack"><div class="td-card" style="display:grid;gap:16px">
+<div class="td-field"><label class="td-field__label" for="q-l3">Төсөл хайх</label><div class="td-inputwrap"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="td-input" id="q-l3" type="search" placeholder="Төслийн нэрээр хайх"></div></div>
+<div class="td-field"><label class="td-field__label" for="q-l3f">Фокустай талбар</label><div class="td-inputwrap"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="td-input is-focus" id="q-l3f" type="search" placeholder="Төслийн нэрээр хайх"></div></div>
+<div class="td-field"><label class="td-field__label" for="horoo-l3">Хороо</label><select class="td-select" id="horoo-l3"><option>Бүгд</option><option>19-р хороо</option><option>21-р хороо</option></select></div>
+<div class="td-field"><span class="td-field__label" id="chips-l3">Дохио</span>
+<div role="group" aria-labelledby="chips-l3" style="display:flex;flex-wrap:wrap;gap:8px"><button class="td-chip" type="button" aria-pressed="true"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Анхаарах</button><button class="td-chip" type="button" aria-pressed="false">Мэдээлэл дутуу</button><button class="td-chip is-focus" type="button" aria-pressed="false">Фокус</button></div>
+<p class="td-field__hint">Сонгосон шүүлтүүр нь хүрээ, тэмдэг хоёроор ялгарна.</p></div>
+</div></div>
+</div>
+</section>
+<section class="pv-panel" data-theme="dark">
+<p class="pv-tag">Dark · 375px</p>
+<div class="pv-frame td-cq pv-375">
+<div class="pv-gutter pv-stack"><div class="td-card" style="display:grid;gap:16px">
+<div class="td-field"><label class="td-field__label" for="q-d3">Төсөл хайх</label><div class="td-inputwrap"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="td-input" id="q-d3" type="search" placeholder="Төслийн нэрээр хайх"></div></div>
+<div class="td-field"><label class="td-field__label" for="q-d3f">Фокустай талбар</label><div class="td-inputwrap"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="td-input is-focus" id="q-d3f" type="search" placeholder="Төслийн нэрээр хайх"></div></div>
+<div class="td-field"><label class="td-field__label" for="horoo-d3">Хороо</label><select class="td-select" id="horoo-d3"><option>Бүгд</option><option>19-р хороо</option><option>21-р хороо</option></select></div>
+<div class="td-field"><span class="td-field__label" id="chips-d3">Дохио</span>
+<div role="group" aria-labelledby="chips-d3" style="display:flex;flex-wrap:wrap;gap:8px"><button class="td-chip" type="button" aria-pressed="true"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Анхаарах</button><button class="td-chip" type="button" aria-pressed="false">Мэдээлэл дутуу</button><button class="td-chip is-focus" type="button" aria-pressed="false">Фокус</button></div>
+<p class="td-field__hint">Сонгосон шүүлтүүр нь хүрээ, тэмдэг хоёроор ялгарна.</p></div>
+</div></div>
+</div>
+</section>
+</div>
+<section class="pv-panel" data-theme="light">
+<p class="pv-tag">Light · desktop</p>
+<div class="pv-frame td-cq">
+<div class="pv-stack"><div class="td-card" style="display:grid;gap:16px">
+<div class="td-field"><label class="td-field__label" for="q-ld">Төсөл хайх</label><div class="td-inputwrap"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="td-input" id="q-ld" type="search" placeholder="Төслийн нэрээр хайх"></div></div>
+<div class="td-field"><label class="td-field__label" for="q-ldf">Фокустай талбар</label><div class="td-inputwrap"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="td-input is-focus" id="q-ldf" type="search" placeholder="Төслийн нэрээр хайх"></div></div>
+<div class="td-field"><label class="td-field__label" for="horoo-ld">Хороо</label><select class="td-select" id="horoo-ld"><option>Бүгд</option><option>19-р хороо</option><option>21-р хороо</option></select></div>
+<div class="td-field"><span class="td-field__label" id="chips-ld">Дохио</span>
+<div role="group" aria-labelledby="chips-ld" style="display:flex;flex-wrap:wrap;gap:8px"><button class="td-chip" type="button" aria-pressed="true"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Анхаарах</button><button class="td-chip" type="button" aria-pressed="false">Мэдээлэл дутуу</button><button class="td-chip is-focus" type="button" aria-pressed="false">Фокус</button></div>
+<p class="td-field__hint">Сонгосон шүүлтүүр нь хүрээ, тэмдэг хоёроор ялгарна.</p></div>
+</div></div>
+</div>
+</section>
+<section class="pv-panel" data-theme="dark">
+<p class="pv-tag">Dark · desktop</p>
+<div class="pv-frame td-cq">
+<div class="pv-stack"><div class="td-card" style="display:grid;gap:16px">
+<div class="td-field"><label class="td-field__label" for="q-dd">Төсөл хайх</label><div class="td-inputwrap"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="td-input" id="q-dd" type="search" placeholder="Төслийн нэрээр хайх"></div></div>
+<div class="td-field"><label class="td-field__label" for="q-ddf">Фокустай талбар</label><div class="td-inputwrap"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="td-input is-focus" id="q-ddf" type="search" placeholder="Төслийн нэрээр хайх"></div></div>
+<div class="td-field"><label class="td-field__label" for="horoo-dd">Хороо</label><select class="td-select" id="horoo-dd"><option>Бүгд</option><option>19-р хороо</option><option>21-р хороо</option></select></div>
+<div class="td-field"><span class="td-field__label" id="chips-dd">Дохио</span>
+<div role="group" aria-labelledby="chips-dd" style="display:flex;flex-wrap:wrap;gap:8px"><button class="td-chip" type="button" aria-pressed="true"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Анхаарах</button><button class="td-chip" type="button" aria-pressed="false">Мэдээлэл дутуу</button><button class="td-chip is-focus" type="button" aria-pressed="false">Фокус</button></div>
+<p class="td-field__hint">Сонгосон шүүлтүүр нь хүрээ, тэмдэг хоёроор ялгарна.</p></div>
+</div></div>
+</div>
+</section>
+</div>
+</body>
+</html>

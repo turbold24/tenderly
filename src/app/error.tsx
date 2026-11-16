@@ -1,13 +1,13 @@
 "use client";
 
+import { Button } from "@/components/button";
+
 export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {
   return (
-    <div className="space-y-3">
-      <h1 className="text-xl font-semibold">Өгөгдөл ачаалахад алдаа гарлаа</h1>
-      <p className="text-stone-700">Түр хүлээгээд дахин оролдоно уу.</p>
-      <button type="button" onClick={reset} className="rounded border border-stone-300 bg-white px-3 py-1.5 text-sm">
-        Дахин оролдох
-      </button>
+    <div className="grid justify-items-start gap-3">
+      <h1 className="m-0 text-h2">Өгөгдөл ачаалахад алдаа гарлаа</h1>
+      <p className="m-0">Түр хүлээгээд дахин оролдоно уу.</p>
+      <Button onClick={reset}>Дахин оролдох</Button>
     </div>
   );
 }

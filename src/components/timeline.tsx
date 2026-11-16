@@ -1,105 +1,168 @@
 /**
- * The four timeline steps of a project page. Every fact shows its source;
- * UNVERIFIED rows are marked; a step without rows shows the search status.
+ * The four step cards of a project page and the money-trail stepper above
+ * them. Every fact shows its verification status and source; a step without
+ * rows shows why it is empty.
  */
 import type { ReactNode } from "react";
-import type { SearchStatus } from "@/generated/prisma/enums";
 import { resolveBudgets } from "@/lib/budget/effective";
-import type { ProjectPageData } from "@/lib/data/queries";
-import { formatDate, formatMnt, formatPercent } from "@/lib/format";
+import type { ProjectPageData, SourceDocumentData } from "@/lib/data/queries";
+import { formatDate } from "@/lib/format";
+import { parseFundingNote } from "@/lib/funding";
 import {
   AMOUNT_SCOPE,
   BID_LIST_STATUS,
   BUDGET_KIND,
   BUDGET_LEVEL,
-  EVALUATION_STATUS,
   MATCH_METHOD,
+  MISSING,
   STEP_LABELS,
   TENDER_STATUS,
 } from "@/lib/labels";
-import { parseFundingNote } from "@/lib/funding";
-import { missingNote, stepState } from "@/lib/steps";
-import { Card, Facts, Missing, SourceLine, StateBadge, VerificationBadge, orMissing } from "./ui";
+import { STEPS, type StepKey, stepState } from "@/lib/steps";
+import { Amount, Count } from "./amount";
+import { BidTable } from "./bid-table";
+import { FinancingBar } from "./financing-bar";
+import { MoneyTrailStepper, type TrailStep } from "./money-trail-stepper";
+import { SourceLink } from "./source-list";
+import { BlockTitle, Facts, FactsFoot, StepCard } from "./step-card";
 
-type Rows = { verificationStatus: ProjectPageData["budgetLines"][number]["verificationStatus"] }[];
-
-function Step({ number, title, rows, search, children }: {
-  number: number;
-  title: string;
-  rows: Rows;
-  search: SearchStatus | null;
-  children: ReactNode;
-}) {
-  const state = stepState(rows);
-  return (
-    <li className="relative border-l-2 border-stone-200 pb-6 pl-5 last:pb-0">
-      <span className="absolute -left-[11px] top-0 flex h-5 w-5 items-center justify-center rounded-full bg-stone-800 text-[11px] font-semibold text-white">
-        {number}
-      </span>
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h2 className="text-base font-semibold text-stone-900">{title}</h2>
-        <StateBadge state={state} />
-      </div>
-      {rows.length === 0 ? <p className="text-sm text-stone-600">{missingNote(search)}</p> : <div className="space-y-3">{children}</div>}
-    </li>
+/** A fact the data does not have: said in words, never zero or blank. */
+function orMissing(value: ReactNode): ReactNode {
+  return value === null || value === undefined || value === "" ? (
+    <span className="font-medium text-fg-muted">{MISSING}</span>
+  ) : (
+    value
   );
 }
 
-export function Timeline({ project }: { project: ProjectPageData }) {
+function rowsOf(project: ProjectPageData, key: StepKey) {
+  return {
+    budget: { count: project.budgetLines.length, search: null },
+    tender: { count: project.tenders.length, search: project.tenderSearchStatus },
+    contract: { count: project.contracts.length, search: project.contractSearchStatus },
+    funding: { count: project.progressReports.length, search: project.progressSearchStatus },
+  }[key];
+}
+
+function Fact({ label, amount }: { label: string; amount: bigint }) {
   return (
-    <ol className="ml-2.5">
-      <BudgetStep project={project} />
-      <TenderStep project={project} />
-      <ContractStep project={project} />
-      <FundingStep project={project} />
-    </ol>
+    <>
+      {label} <Amount value={amount} size="sm" />
+    </>
   );
+}
+
+/** One fact per step with data, when the data gives exactly one figure for it. */
+function trailFact(project: ProjectPageData, key: StepKey): ReactNode {
+  switch (key) {
+    case "budget": {
+      const total = resolveBudgets(project.budgetLines).filter((r) => r.scope === "TOTAL_COST");
+      return total.length === 1 && total[0]!.selected ? (
+        <Fact label={AMOUNT_SCOPE.TOTAL_COST} amount={total[0]!.selected.amountMnt} />
+      ) : null;
+    }
+    case "tender": {
+      const winners = project.tenders.flatMap((t) => t.bids).filter((b) => b.isWinner);
+      return winners.length === 1 && winners[0]!.priceMnt !== null ? (
+        <Fact label="Шалгарсан үнэ" amount={winners[0]!.priceMnt} />
+      ) : null;
+    }
+    case "contract":
+      return project.contracts.length === 1 ? <Fact label="Гэрээний дүн" amount={project.contracts[0]!.amountMnt} /> : null;
+    case "funding": {
+      const latest = project.progressReports[0];
+      const amounts = latest ? parseFundingNote(latest.note, latest.percent) : null;
+      return amounts ? <Fact label="Төлсөн" amount={amounts.paidMnt} /> : null;
+    }
+  }
+}
+
+export function ProjectTrail({ project }: { project: ProjectPageData }) {
+  const steps: TrailStep[] = STEPS.map((s) => {
+    const { count, search } = rowsOf(project, s.key);
+    return { label: STEP_LABELS[s.key], anchor: s.anchor, state: stepState(count, search), fact: trailFact(project, s.key) };
+  });
+  return <MoneyTrailStepper steps={steps} />;
+}
+
+export function ProjectSteps({ project }: { project: ProjectPageData }) {
+  const content: Record<StepKey, ReactNode> = {
+    budget: <BudgetStep project={project} />,
+    tender: <TenderStep project={project} />,
+    contract: <ContractStep project={project} />,
+    funding: <FundingStep project={project} />,
+  };
+  return (
+    <section aria-labelledby="steps-title" className="grid gap-4">
+      <h2 id="steps-title" className="sr-only">
+        Мөнгөний мөр
+      </h2>
+      {STEPS.map((s) => {
+        const { count, search } = rowsOf(project, s.key);
+        return (
+          <StepCard key={s.key} number={s.number} title={STEP_LABELS[s.key]} anchor={s.anchor} state={stepState(count, search)}>
+            {content[s.key]}
+          </StepCard>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Blocks inside a step card, one per row, separated by a rule. */
+function Blocks({ children }: { children: ReactNode }) {
+  return <div className="grid gap-6 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-6">{children}</div>;
+}
+
+function Block({ children }: { children: ReactNode }) {
+  return <div className="grid gap-3">{children}</div>;
+}
+
+/** A sentence-long fact value: regular weight, so it reads as text rather than a figure. */
+function Prose({ children }: { children: ReactNode }) {
+  return <span className="font-normal">{children}</span>;
+}
+
+function Note({ children }: { children: ReactNode }) {
+  return <p className="m-0 text-small text-fg-muted">{children}</p>;
 }
 
 // ------------------------------------------------------------------- budget
 
 function BudgetStep({ project }: { project: ProjectPageData }) {
-  const resolutions = resolveBudgets(project.budgetLines);
   return (
-    <Step number={1} title={STEP_LABELS.budget} rows={project.budgetLines} search={null}>
-      {resolutions.map((r) => (
-        <Card key={`${r.scope}-${r.level}`} highlight>
-          <p className="text-sm text-stone-600">
+    <Blocks>
+      {resolveBudgets(project.budgetLines).map((r) => (
+        <Block key={`${r.scope}-${r.level}`}>
+          <BlockTitle aside={<Amount value={r.selected?.amountMnt ?? null} size="lg" />}>
             {AMOUNT_SCOPE[r.scope]} · {BUDGET_LEVEL[r.level]}
-          </p>
-          {r.selected ? (
-            <p className="text-xl font-semibold tabular-nums text-stone-900">{formatMnt(r.selected.amountMnt)}</p>
-          ) : (
-            <div>
-              <p className="text-xl font-semibold text-stone-900">Тодорхойгүй</p>
-              <p className="text-sm text-stone-600">
-                Нэг өдөр гарсан шийдвэрүүдийн дүн зөрж байгаа тул аль нэгийг сонгохгүй. Энэ төсөл нийт дүнд орохгүй.
-              </p>
-            </div>
+          </BlockTitle>
+          {r.selected ? null : (
+            <Note>
+              Нэг өдөр гарсан шийдвэрүүдийн дүн зөрж байгаа тул аль нэгийг сонгохгүй. Энэ төсөл нийт дүнд орохгүй.
+            </Note>
           )}
-          <ul className="space-y-2 border-t border-stone-100 pt-2">
-            {r.lines.map((line) => (
-              <li key={line.id} className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-medium">{BUDGET_KIND[line.kind]}</span>
-                  <span className="tabular-nums">{formatMnt(line.amountMnt)}</span>
-                  {r.selected?.id === line.id ? <span className="text-xs text-stone-500">(хүчин төгөлдөр)</span> : null}
-                  <VerificationBadge status={line.verificationStatus} />
-                </div>
-                <Facts
-                  rows={[
-                    ["Шийдвэрийн дугаар", line.resolutionNo],
-                    ["Шийдвэрийн огноо", formatDate(line.decidedAt)],
-                    ["Баримт дахь бичлэг", line.originalAmountText],
-                  ]}
-                />
-                <SourceLine document={line.sourceDocument} page={line.sourcePage} />
-              </li>
-            ))}
-          </ul>
-        </Card>
+          {r.lines.map((line) => (
+            <div key={line.id} className="grid gap-3 rounded-md border border-line p-4">
+              <Facts
+                rows={[
+                  [
+                    r.selected?.id === line.id ? `${BUDGET_KIND[line.kind]} (хүчин төгөлдөр)` : BUDGET_KIND[line.kind],
+                    <Amount value={line.amountMnt} />,
+                  ],
+                  ["Шийдвэрийн дугаар", line.resolutionNo],
+                  ["Шийдвэрийн огноо", formatDate(line.decidedAt)],
+                  ["Баримт дахь бичлэг", line.originalAmountText ? <Prose>{line.originalAmountText}</Prose> : null],
+                ]}
+              />
+              <FactsFoot status={line.verificationStatus}>
+                <SourceLink document={line.sourceDocument} page={line.sourcePage} />
+              </FactsFoot>
+            </div>
+          ))}
+        </Block>
       ))}
-    </Step>
+    </Blocks>
   );
 }
 
@@ -108,112 +171,97 @@ function BudgetStep({ project }: { project: ProjectPageData }) {
 function TenderStep({ project }: { project: ProjectPageData }) {
   const count = project.tenders.length;
   return (
-    <Step number={2} title={STEP_LABELS.tender} rows={project.tenders} search={project.tenderSearchStatus}>
-      {count > 1 ? (
-        <p className="text-sm text-stone-700">
-          Энэ төсөлд {count} тендер холбогдсон. Бүгдийг харуулав; аль нэгийг нь сонгоогүй.
-        </p>
-      ) : null}
+    <Blocks>
+      {count > 1 ? <Note>Энэ төсөлд {count} тендер холбогдсон. Бүгдийг харуулав; аль нэгийг нь сонгоогүй.</Note> : null}
       {project.tenders.map((t) => (
-        <Card key={t.id}>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="break-all font-medium">{t.tenderCode ?? t.id}</span>
-            {t.tenderCode ? <span className="text-xs text-stone-500">{t.id}</span> : null}
-            <VerificationBadge status={t.verificationStatus} />
-          </div>
+        <Block key={t.id}>
+          <BlockTitle aside={t.tenderCode ? <span className="text-small text-fg-muted">{t.id}</span> : null}>
+            <span className="break-all">{t.tenderCode ?? t.id}</span>
+          </BlockTitle>
           <Facts
             rows={[
               ["Захиалагч", t.procuringEntity],
               ["Урилгын дугаар", t.invitationId],
               ["Арга", t.method],
-              ["Тендерийн төсөвт өртөг", orMissing(t.budgetAmountMnt === null ? null : formatMnt(t.budgetAmountMnt))],
+              ["Төсөвт өртөг", <Amount value={t.budgetAmountMnt} />],
               ["Зарласан огноо", orMissing(formatDate(t.publishedAt))],
               ["Нээсэн огноо", orMissing(formatDate(t.openedAt))],
               ["Төлөв", TENDER_STATUS[t.status]],
-              ["Төсөлтэй холбосон", t.linkNote ? `${MATCH_METHOD[t.matchMethod]}: ${t.linkNote}` : MATCH_METHOD[t.matchMethod]],
+              ["Төсөлтэй холбосон", t.linkNote ? <Prose>{`${MATCH_METHOD[t.matchMethod]}: ${t.linkNote}`}</Prose> : MATCH_METHOD[t.matchMethod]],
               ["Саналууд", BID_LIST_STATUS[t.bidListStatus]],
-              ["Баримтад дурдсан оролцогчийн тоо", orMissing(t.reportedBidderCount === null ? null : String(t.reportedBidderCount))],
+              ["Баримтад дурдсан оролцогчийн тоо", orMissing(t.reportedBidderCount === null ? null : <Count value={t.reportedBidderCount} />)],
             ]}
           />
-          <SourceLine document={t.sourceDocument} />
+          <FactsFoot status={t.verificationStatus}>
+            <SourceLink document={t.sourceDocument} />
+          </FactsFoot>
           {t.bids.length > 0 ? (
-            <Bids bids={t.bids} />
+            <div className="grid gap-2">
+              <BidTable bids={t.bids} />
+              <p className="m-0 text-small">
+                <SourceLinks documents={t.bids.map((b) => b.sourceDocument)} />
+              </p>
+            </div>
           ) : (
-            <p className="border-t border-stone-100 pt-2 text-sm text-stone-700">
-              Ирүүлсэн саналууд: <Missing />
-            </p>
+            <Facts rows={[["Ирүүлсэн саналууд", orMissing(null)]]} />
           )}
-        </Card>
+        </Block>
       ))}
-    </Step>
+    </Blocks>
   );
 }
 
-function Bids({ bids }: { bids: ProjectPageData["tenders"][number]["bids"] }) {
-  return (
-    <div className="border-t border-stone-100 pt-2">
-      <p className="mb-1 text-sm font-medium">Ирүүлсэн саналууд ({bids.length} мөр)</p>
-      <ul className="space-y-2">
-        {bids.map((b) => (
-          <li key={b.id} className="text-sm">
-            <div className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-medium">{b.supplierName}</span>
-              {b.supplierRegister ? <span className="text-xs text-stone-500">РД {b.supplierRegister}</span> : null}
-              {b.isWinner ? <span className="text-xs font-semibold text-emerald-800">Шалгарсан</span> : null}
-            </div>
-            <div className="text-stone-700">
-              {b.priceMnt === null ? "Үнэ тодорхойгүй" : formatMnt(b.priceMnt)} · {EVALUATION_STATUS[b.evaluationStatus]}
-              {b.comment ? <> · {b.comment}</> : null}
-            </div>
-            <SourceLine document={b.sourceDocument} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+/** One "Эх сурвалж" line for several rows that may share documents. */
+function SourceLinks({ documents }: { documents: SourceDocumentData[] }) {
+  const unique = [...new Map(documents.map((d) => [d.id, d])).values()];
+  return unique.map((d, i) => (
+    <span key={d.id}>
+      {i > 0 ? "; " : null}
+      <SourceLink document={d} />
+    </span>
+  ));
 }
 
 // ----------------------------------------------------------------- contract
 
 function ContractStep({ project }: { project: ProjectPageData }) {
   return (
-    <Step number={3} title={STEP_LABELS.contract} rows={project.contracts} search={project.contractSearchStatus}>
-      {project.contracts.map((c) => (
-        <Card key={c.id}>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{c.supplierName}</span>
-            <VerificationBadge status={c.verificationStatus} />
-          </div>
-          <p className="text-xl font-semibold tabular-nums">{formatMnt(c.amountMnt)}</p>
-          <Facts
-            rows={[
-              ["Гүйцэтгэгчийн регистр", c.supplierRegister],
-              ["Тендер", orMissing(c.tenderId)],
-              ["Байгуулсан огноо", orMissing(formatDate(c.signedAt))],
-              ["Эхлэх огноо", orMissing(formatDate(c.startDate))],
-              ["Дуусах огноо", orMissing(formatDate(c.endDate))],
-            ]}
-          />
-          <SourceLine document={c.sourceDocument} page={c.sourcePage} label="Гэрээ" />
-          {c.extendedEndDate && c.amendmentSourceDocument ? (
-            <div className="border-t border-stone-100 pt-2">
-              <Facts rows={[["Сунгасан дуусах огноо", formatDate(c.extendedEndDate)]]} />
-              <SourceLine document={c.amendmentSourceDocument} page={c.amendmentSourcePage} label="Нэмэлт өөрчлөлт" />
-            </div>
-          ) : null}
-          {c.handedOverAt && c.handoverSourceDocument ? (
-            <div className="border-t border-stone-100 pt-2">
-              <Facts rows={[["Хүлээлгэн өгсөн огноо", formatDate(c.handedOverAt)]]} />
-              <SourceLine document={c.handoverSourceDocument} page={c.handoverSourcePage} label="Хүлээлгэн өгсөн акт" />
-            </div>
-          ) : (
-            <div className="border-t border-stone-100 pt-2">
-              <Facts rows={[["Хүлээлгэн өгсөн акт", <Missing />]]} />
-            </div>
-          )}
-        </Card>
-      ))}
-    </Step>
+    <Blocks>
+      {project.contracts.map((c) => {
+        const extended = c.extendedEndDate && c.amendmentSourceDocument;
+        const handedOver = c.handedOverAt && c.handoverSourceDocument;
+        return (
+          <Block key={c.id}>
+            <BlockTitle>{c.supplierName}</BlockTitle>
+            <Facts
+              rows={[
+                ["Гэрээний дүн", <Amount value={c.amountMnt} />],
+                ["Гүйцэтгэгчийн регистр", c.supplierRegister],
+                ["Тендер", orMissing(c.tenderId)],
+                ["Байгуулсан огноо", orMissing(formatDate(c.signedAt))],
+                ["Эхлэх огноо", orMissing(formatDate(c.startDate))],
+                ["Дуусах огноо", orMissing(formatDate(c.endDate))],
+                ["Сунгасан дуусах огноо", extended ? formatDate(c.extendedEndDate) : null],
+                handedOver
+                  ? ["Хүлээлгэн өгсөн огноо", formatDate(c.handedOverAt)]
+                  : ["Хүлээлгэн өгсөн акт", orMissing(null)],
+              ]}
+            />
+            <FactsFoot status={c.verificationStatus}>
+              <div className="grid gap-1 sm:justify-items-end">
+                <SourceLink document={c.sourceDocument} page={c.sourcePage} label="Гэрээ" />
+                {extended ? (
+                  <SourceLink document={c.amendmentSourceDocument!} page={c.amendmentSourcePage} label="Нэмэлт өөрчлөлт" />
+                ) : null}
+                {handedOver ? (
+                  <SourceLink document={c.handoverSourceDocument!} page={c.handoverSourcePage} label="Хүлээлгэн өгсөн акт" />
+                ) : null}
+              </div>
+            </FactsFoot>
+          </Block>
+        );
+      })}
+    </Blocks>
   );
 }
 
@@ -221,35 +269,25 @@ function ContractStep({ project }: { project: ProjectPageData }) {
 
 function FundingStep({ project }: { project: ProjectPageData }) {
   return (
-    <Step number={4} title={STEP_LABELS.funding} rows={project.progressReports} search={project.progressSearchStatus}>
-      <p className="text-xs text-stone-600">
-        Хувь = тухайн жилийн хуримтлагдсан санхүүжилт / тухайн жилийн төсөв. Энэ нь ажлын биет гүйцэтгэл биш: 100% нь
-        тухайн жилийн мөнгө олгогдсоныг харуулна, ажил дууссаныг биш.
-      </p>
+    <Blocks>
       {project.progressReports.map((r) => {
         const amounts = parseFundingNote(r.note, r.percent);
         return (
-          <Card key={r.id}>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-stone-600">Тайлангийн огноо: {formatDate(r.reportDate)}</span>
-              <VerificationBadge status={r.verificationStatus} />
-            </div>
-            <Facts
-              rows={[
-                [
-                  amounts ? `Олгосон санхүүжилт (${amounts.year} оны эхнээс)` : "Олгосон санхүүжилт",
-                  amounts ? <span className="text-lg font-semibold tabular-nums">{formatMnt(amounts.paidMnt)}</span> : <Missing />,
-                ],
-                ["Тухайн жилийн төсөв (тайлангаар)", amounts ? <span className="tabular-nums">{formatMnt(amounts.yearBudgetMnt)}</span> : <Missing />],
-                ["Тухайн жилийн төсвөөс олгосон хувь", <span className="tabular-nums">{formatPercent(r.percent)}</span>],
-              ]}
+          <Block key={r.id}>
+            <FinancingBar
+              id={`funding-${r.id}`}
+              yearBudget={amounts?.yearBudgetMnt ?? null}
+              paid={amounts?.paidMnt ?? null}
+              reportDate={r.reportDate}
             />
             {/* The note is shown as written whenever its amounts could not be read from it. */}
-            {r.note && !amounts ? <p className="text-sm text-stone-700">{r.note}</p> : null}
-            <SourceLine document={r.sourceDocument} page={r.sourcePage} />
-          </Card>
+            {r.note && !amounts ? <Note>{r.note}</Note> : null}
+            <FactsFoot status={r.verificationStatus}>
+              <SourceLink document={r.sourceDocument} page={r.sourcePage} />
+            </FactsFoot>
+          </Block>
         );
       })}
-    </Step>
+    </Blocks>
   );
 }
