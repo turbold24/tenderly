@@ -1,0 +1,249 @@
+{
+  "note": "Eleven states in four groups. Each has a background, border and text token (light and dark values are in tokens.css), a Mongolian label and a Lucide icon; show the icon and the label together, never colour alone. Icon names are Lucide 0.441.0. If the installed lucide-react has renamed one (CircleHelp and FileQuestion were renamed in later releases), use its current name for the same glyph.",
+  "states": [
+    {
+      "enum": "VERIFIED",
+      "group": "verification",
+      "token": "verified",
+      "label": "Баталгаажсан",
+      "icon": "circle-check",
+      "lucideReact": "CircleCheck",
+      "borderStyle": "solid",
+      "cssVars": {
+        "bg": "--verified-bg",
+        "border": "--verified-border",
+        "text": "--verified-text"
+      },
+      "tailwind": {
+        "bg": "bg-verified-bg",
+        "border": "border-verified-border",
+        "text": "text-verified-text"
+      },
+      "readsAs": "confirmed against a source"
+    },
+    {
+      "enum": "UNVERIFIED",
+      "group": "verification",
+      "token": "unverified",
+      "label": "Баталгаажаагүй",
+      "icon": "circle-dashed",
+      "lucideReact": "CircleDashed",
+      "borderStyle": "solid",
+      "cssVars": {
+        "bg": "--unverified-bg",
+        "border": "--unverified-border",
+        "text": "--unverified-text"
+      },
+      "tailwind": {
+        "bg": "bg-unverified-bg",
+        "border": "border-unverified-border",
+        "text": "text-unverified-text"
+      },
+      "readsAs": "not yet checked; neutral, not a warning"
+    },
+    {
+      "enum": "REJECTED",
+      "group": "verification",
+      "token": "rejected",
+      "label": "Няцаагдсан",
+      "icon": "circle-x",
+      "lucideReact": "CircleX",
+      "borderStyle": "solid",
+      "cssVars": {
+        "bg": "--rejected-bg",
+        "border": "--rejected-border",
+        "text": "--rejected-text"
+      },
+      "tailwind": {
+        "bg": "bg-rejected-bg",
+        "border": "border-rejected-border",
+        "text": "text-rejected-text"
+      },
+      "readsAs": "checked and found wrong; the only red tone"
+    },
+    {
+      "enum": "FIRED",
+      "group": "signalStatus",
+      "token": "fired",
+      "label": "Илэрсэн",
+      "icon": "circle-dot",
+      "lucideReact": "CircleDot",
+      "borderStyle": "solid",
+      "cssVars": {
+        "bg": "--fired-bg",
+        "border": "--fired-border",
+        "text": "--fired-text"
+      },
+      "tailwind": {
+        "bg": "bg-fired-bg",
+        "border": "border-fired-border",
+        "text": "text-fired-text"
+      },
+      "readsAs": "a signal applies; strong grey, no hue, not an alarm"
+    },
+    {
+      "enum": "NOT_FIRED",
+      "group": "signalStatus",
+      "token": "not-fired",
+      "label": "Илрээгүй",
+      "icon": "circle",
+      "lucideReact": "Circle",
+      "borderStyle": "solid",
+      "cssVars": {
+        "bg": "--not-fired-bg",
+        "border": "--not-fired-border",
+        "text": "--not-fired-text"
+      },
+      "tailwind": {
+        "bg": "bg-not-fired-bg",
+        "border": "border-not-fired-border",
+        "text": "text-not-fired-text"
+      },
+      "readsAs": "the signal was computed and does not apply"
+    },
+    {
+      "enum": "NOT_COMPUTABLE",
+      "group": "signalStatus",
+      "token": "not-computable",
+      "label": "Тооцох боломжгүй",
+      "icon": "circle-help",
+      "lucideReact": "CircleHelp",
+      "borderStyle": "dashed",
+      "cssVars": {
+        "bg": "--not-computable-bg",
+        "border": "--not-computable-border",
+        "text": "--not-computable-text"
+      },
+      "tailwind": {
+        "bg": "bg-not-computable-bg",
+        "border": "border-not-computable-border",
+        "text": "text-not-computable-text"
+      },
+      "readsAs": "information missing, so the signal could not be computed; not a problem"
+    },
+    {
+      "enum": "ATTENTION",
+      "group": "signalCategory",
+      "token": "attention",
+      "label": "Анхаарах",
+      "icon": "info",
+      "lucideReact": "Info",
+      "borderStyle": "solid",
+      "cssVars": {
+        "bg": "--attention-bg",
+        "border": "--attention-border",
+        "text": "--attention-text"
+      },
+      "tailwind": {
+        "bg": "bg-attention-bg",
+        "border": "border-attention-border",
+        "text": "text-attention-text"
+      },
+      "readsAs": "a reason to look; sand with the info icon, never an alarm or a verdict"
+    },
+    {
+      "enum": "DATA_GAP",
+      "group": "signalCategory",
+      "token": "data-gap",
+      "label": "Мэдээлэл дутуу",
+      "icon": "file-question",
+      "lucideReact": "FileQuestion",
+      "borderStyle": "dashed",
+      "cssVars": {
+        "bg": "--data-gap-bg",
+        "border": "--data-gap-border",
+        "text": "--data-gap-text"
+      },
+      "tailwind": {
+        "bg": "bg-data-gap-bg",
+        "border": "border-data-gap-border",
+        "text": "text-data-gap-text"
+      },
+      "readsAs": "information missing; not a problem"
+    },
+    {
+      "enum": "FOUND",
+      "group": "searchStatus",
+      "token": "found",
+      "label": "Олдсон",
+      "icon": "search-check",
+      "lucideReact": "SearchCheck",
+      "borderStyle": "solid",
+      "cssVars": {
+        "bg": "--found-bg",
+        "border": "--found-border",
+        "text": "--found-text"
+      },
+      "tailwind": {
+        "bg": "bg-found-bg",
+        "border": "border-found-border",
+        "text": "text-found-text"
+      },
+      "readsAs": "a document was found for this step"
+    },
+    {
+      "enum": "SEARCHED_NOT_FOUND",
+      "group": "searchStatus",
+      "token": "searched-not-found",
+      "label": "Хайсан, олдоогүй",
+      "icon": "search-x",
+      "lucideReact": "SearchX",
+      "borderStyle": "dashed",
+      "cssVars": {
+        "bg": "--searched-not-found-bg",
+        "border": "--searched-not-found-border",
+        "text": "--searched-not-found-text"
+      },
+      "tailwind": {
+        "bg": "bg-searched-not-found-bg",
+        "border": "border-searched-not-found-border",
+        "text": "text-searched-not-found-text"
+      },
+      "readsAs": "searched and nothing was found; information missing"
+    },
+    {
+      "enum": "NOT_SEARCHED",
+      "group": "searchStatus",
+      "token": "not-searched",
+      "label": "Хайгаагүй",
+      "icon": "search-slash",
+      "lucideReact": "SearchSlash",
+      "borderStyle": "dotted",
+      "cssVars": {
+        "bg": "--not-searched-bg",
+        "border": "--not-searched-border",
+        "text": "--not-searched-text"
+      },
+      "tailwind": {
+        "bg": "bg-not-searched-bg",
+        "border": "border-not-searched-border",
+        "text": "text-not-searched-text"
+      },
+      "readsAs": "nobody has searched yet; no fill"
+    }
+  ],
+  "tags": [
+    {
+      "label": "Шалгарсан",
+      "icon": "check",
+      "lucideReact": "Check",
+      "use": "the selected bid in BidTable",
+      "class": "td-badge td-badge--winner"
+    },
+    {
+      "label": "Хасагдсан",
+      "icon": "x",
+      "lucideReact": "X",
+      "use": "an eliminated bid in BidTable",
+      "class": "td-badge td-badge--plain"
+    },
+    {
+      "label": "Хоёрдогч эх сурвалж",
+      "icon": "layers",
+      "lucideReact": "Layers",
+      "use": "a secondary source in SourceList",
+      "class": "td-badge td-badge--plain"
+    }
+  ],
+  "tagsNote": "Tags reuse the badge shape. They are not states and have no tokens of their own."
+}

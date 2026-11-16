@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../reference/fonts.css">
+<link rel="stylesheet" href="../../components.css">
+<meta charset="utf-8">
+<title>Link — preview</title>
+<style>
+html, body { margin: 0; }
+body { background: var(--bg); }
+.pv { box-sizing: border-box; width: 960px; padding: 16px; display: grid; gap: 16px; }
+.pv-pair { display: grid; grid-template-columns: repeat(2, max-content); gap: 16px; align-items: start; }
+.pv-panel { box-sizing: border-box; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
+.pv-tag { margin: 0 0 12px; font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.pv-375 { width: 375px; }
+.pv-gutter { box-sizing: border-box; padding: 0 16px; }
+.pv-stack { display: grid; gap: 16px; }
+.pv-cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+</style>
+</head>
+<body>
+<div class="pv">
+<div class="pv-pair">
+<section class="pv-panel" data-theme="light">
+<p class="pv-tag">Light · 375px</p>
+<div class="pv-frame td-cq pv-375">
+<div class="pv-gutter pv-stack"><div class="td-card" style="display:grid;gap:12px">
+<p style="margin:0">Дохиог хэрхэн тооцдогийг <a class="td-link" href="#">аргачлалаас</a> уншина уу.</p>
+<p style="margin:0">Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></p>
+<p style="margin:0">Фокус: <a class="td-link is-focus" href="#">аргачлал</a> · Хулгана дээр: <a class="td-link is-hover" href="#">аргачлал</a></p>
+<p style="margin:0"><a class="td-link td-link--block" href="#">Бүх төсөл рүү буцах</a></p>
+</div></div>
+</div>
+</section>
+<section class="pv-panel" data-theme="dark">
+<p class="pv-tag">Dark · 375px</p>
+<div class="pv-frame td-cq pv-375">
+<div class="pv-gutter pv-stack"><div class="td-card" style="display:grid;gap:12px">
+<p style="margin:0">Дохиог хэрхэн тооцдогийг <a class="td-link" href="#">аргачлалаас</a> уншина уу.</p>
+<p style="margin:0">Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></p>
+<p style="margin:0">Фокус: <a class="td-link is-focus" href="#">аргачлал</a> · Хулгана дээр: <a class="td-link is-hover" href="#">аргачлал</a></p>
+<p style="margin:0"><a class="td-link td-link--block" href="#">Бүх төсөл рүү буцах</a></p>
+</div></div>
+</div>
+</section>
+</div>
+<section class="pv-panel" data-theme="light">
+<p class="pv-tag">Light · desktop</p>
+<div class="pv-frame td-cq">
+<div class="pv-stack"><div class="td-card" style="display:grid;gap:12px">
+<p style="margin:0">Дохиог хэрхэн тооцдогийг <a class="td-link" href="#">аргачлалаас</a> уншина уу.</p>
+<p style="margin:0">Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></p>
+<p style="margin:0">Фокус: <a class="td-link is-focus" href="#">аргачлал</a> · Хулгана дээр: <a class="td-link is-hover" href="#">аргачлал</a></p>
+<p style="margin:0"><a class="td-link td-link--block" href="#">Бүх төсөл рүү буцах</a></p>
+</div></div>
+</div>
+</section>
+<section class="pv-panel" data-theme="dark">
+<p class="pv-tag">Dark · desktop</p>
+<div class="pv-frame td-cq">
+<div class="pv-stack"><div class="td-card" style="display:grid;gap:12px">
+<p style="margin:0">Дохиог хэрхэн тооцдогийг <a class="td-link" href="#">аргачлалаас</a> уншина уу.</p>
+<p style="margin:0">Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></p>
+<p style="margin:0">Фокус: <a class="td-link is-focus" href="#">аргачлал</a> · Хулгана дээр: <a class="td-link is-hover" href="#">аргачлал</a></p>
+<p style="margin:0"><a class="td-link td-link--block" href="#">Бүх төсөл рүү буцах</a></p>
+</div></div>
+</div>
+</section>
+</div>
+</body>
+</html>

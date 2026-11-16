@@ -1,0 +1,56 @@
+// tailwind.config.ts
+import type { Config } from 'tailwindcss'
+
+const state = (name: string) => ({
+  bg: `var(--${name}-bg)`,
+  border: `var(--${name}-border)`,
+  text: `var(--${name}-text)`,
+})
+
+export default {
+  content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
+  darkMode: ['selector', '[data-theme="dark"]'],
+  theme: {
+    extend: {
+      colors: {
+        brand: { DEFAULT: 'var(--brand)', hover: 'var(--brand-hover)', soft: 'var(--brand-soft)', border: 'var(--brand-border)' },
+        'on-brand': 'var(--on-brand)',
+        link: 'var(--link)',
+        bg: 'var(--bg)',
+        surface: { DEFAULT: 'var(--surface)', muted: 'var(--surface-muted)' },
+        fg: { DEFAULT: 'var(--text)', muted: 'var(--text-muted)' },
+        line: { DEFAULT: 'var(--border)', strong: 'var(--border-strong)' },
+        focus: 'var(--focus)',
+        'verified': state('verified'),
+        'unverified': state('unverified'),
+        'rejected': state('rejected'),
+        'fired': state('fired'),
+        'not-fired': state('not-fired'),
+        'not-computable': state('not-computable'),
+        'attention': state('attention'),
+        'data-gap': state('data-gap'),
+        'found': state('found'),
+        'searched-not-found': state('searched-not-found'),
+        'not-searched': state('not-searched'),
+      },
+      fontFamily: { sans: ['var(--font-manrope)', 'system-ui', 'sans-serif'] },
+      fontSize: {
+        'h1': ['28px', { lineHeight: '34px', fontWeight: '700', letterSpacing: '-0.01em' }],
+        'h2': ['22px', { lineHeight: '28px', fontWeight: '700' }],
+        'h3': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'h4': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'small': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '600', letterSpacing: '0.01em' }],
+        'amount-lg': ['24px', { lineHeight: '30px', fontWeight: '700', letterSpacing: '-0.01em' }],
+        'amount': ['16px', { lineHeight: '24px', fontWeight: '600' }],
+        'amount-sm': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+      },
+      borderRadius: { sm: '4px', md: '8px', lg: '12px' },
+      boxShadow: { sm: 'var(--shadow-sm)', md: 'var(--shadow-md)' },
+      maxWidth: { page: '1120px' },
+      minHeight: { tap: '44px' },
+      minWidth: { tap: '44px' },
+    },
+  },
+} satisfies Config

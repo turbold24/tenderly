@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../reference/fonts.css">
+<link rel="stylesheet" href="../../components.css">
+<meta charset="utf-8">
+<title>StepCard — preview</title>
+<style>
+html, body { margin: 0; }
+body { background: var(--bg); }
+.pv { box-sizing: border-box; width: 960px; padding: 16px; display: grid; gap: 16px; }
+.pv-pair { display: grid; grid-template-columns: repeat(2, max-content); gap: 16px; align-items: start; }
+.pv-panel { box-sizing: border-box; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
+.pv-tag { margin: 0 0 12px; font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.pv-375 { width: 375px; }
+.pv-gutter { box-sizing: border-box; padding: 0 16px; }
+.pv-stack { display: grid; gap: 16px; }
+.pv-cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+</style>
+</head>
+<body>
+<div class="pv">
+<div class="pv-pair">
+<section class="pv-panel" data-theme="light">
+<p class="pv-tag">Light · 375px</p>
+<div class="pv-frame td-cq pv-375">
+<div class="pv-gutter pv-stack"><article class="td-card td-stepcard" aria-labelledby="sc-tender-l3">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">2-р шат</p><h3 class="td-h3" id="sc-tender-l3">Тендер</h3></div>
+<span class="td-badge td-badge--found"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 11 2 2 4-4"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Олдсон</span>
+</div>
+<dl class="td-facts"><div class="td-facts__row"><dt>Төсөвт өртөг</dt><dd><span class="td-amount">1,100,000,000 ₮</span></dd></div><div class="td-facts__row"><dt>Шалгарсан үнэ</dt><dd><span class="td-amount">1,060,199,714 ₮</span></dd></div><div class="td-facts__row"><dt>Үнийн санал</dt><dd><span class="td-amount">3</span></dd></div><div class="td-facts__row"><dt>Хасагдсан санал</dt><dd><span class="td-amount">2</span></dd></div></dl>
+<div class="td-stepcard__foot">
+<span class="td-badge td-badge--unverified"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></svg>Баталгаажаагүй</span>
+<span class="td-small">Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></span>
+</div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-not-searched-l3">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">1-р шат</p><h3 class="td-h3" id="sc-not-searched-l3">Төсөв</h3></div>
+<span class="td-badge td-badge--not-searched"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Хайгаагүй</span>
+</div>
+<div class="td-empty td-empty--not-searched"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><div><p class="td-empty__title">Хайгаагүй</p><p class="td-empty__text">Энэ шатны баримтыг хараахан хайгаагүй. Баримт байхгүй гэсэн үг биш.</p></div></div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-not-found-l3">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">3-р шат</p><h3 class="td-h3" id="sc-not-found-l3">Гэрээ</h3></div>
+<span class="td-badge td-badge--searched-not-found"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Хайсан, олдоогүй</span>
+</div>
+<div class="td-empty"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><div><p class="td-empty__title">Хайсан, олдоогүй</p><p class="td-empty__text">Нээлттэй эх сурвалжаас хайсан боловч энэ шатны баримт олдоогүй. Хайсан газар: [эх сурвалжийн нэр].</p></div></div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-no-data-l3">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">3-р шат</p><h3 class="td-h3" id="sc-no-data-l3">Гэрээ</h3></div>
+
+</div>
+<div class="td-empty td-empty--no-data"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><div><p class="td-empty__title">Мэдээлэл алга</p><p class="td-empty__text">Энэ шатанд бүртгэсэн мэдээлэл алга. Хайсан эсэх нь тэмдэглэгдээгүй.</p></div></div>
+</article></div>
+</div>
+</section>
+<section class="pv-panel" data-theme="dark">
+<p class="pv-tag">Dark · 375px</p>
+<div class="pv-frame td-cq pv-375">
+<div class="pv-gutter pv-stack"><article class="td-card td-stepcard" aria-labelledby="sc-tender-d3">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">2-р шат</p><h3 class="td-h3" id="sc-tender-d3">Тендер</h3></div>
+<span class="td-badge td-badge--found"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 11 2 2 4-4"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Олдсон</span>
+</div>
+<dl class="td-facts"><div class="td-facts__row"><dt>Төсөвт өртөг</dt><dd><span class="td-amount">1,100,000,000 ₮</span></dd></div><div class="td-facts__row"><dt>Шалгарсан үнэ</dt><dd><span class="td-amount">1,060,199,714 ₮</span></dd></div><div class="td-facts__row"><dt>Үнийн санал</dt><dd><span class="td-amount">3</span></dd></div><div class="td-facts__row"><dt>Хасагдсан санал</dt><dd><span class="td-amount">2</span></dd></div></dl>
+<div class="td-stepcard__foot">
+<span class="td-badge td-badge--unverified"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></svg>Баталгаажаагүй</span>
+<span class="td-small">Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></span>
+</div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-not-searched-d3">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">1-р шат</p><h3 class="td-h3" id="sc-not-searched-d3">Төсөв</h3></div>
+<span class="td-badge td-badge--not-searched"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Хайгаагүй</span>
+</div>
+<div class="td-empty td-empty--not-searched"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><div><p class="td-empty__title">Хайгаагүй</p><p class="td-empty__text">Энэ шатны баримтыг хараахан хайгаагүй. Баримт байхгүй гэсэн үг биш.</p></div></div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-not-found-d3">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">3-р шат</p><h3 class="td-h3" id="sc-not-found-d3">Гэрээ</h3></div>
+<span class="td-badge td-badge--searched-not-found"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Хайсан, олдоогүй</span>
+</div>
+<div class="td-empty"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><div><p class="td-empty__title">Хайсан, олдоогүй</p><p class="td-empty__text">Нээлттэй эх сурвалжаас хайсан боловч энэ шатны баримт олдоогүй. Хайсан газар: [эх сурвалжийн нэр].</p></div></div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-no-data-d3">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">3-р шат</p><h3 class="td-h3" id="sc-no-data-d3">Гэрээ</h3></div>
+
+</div>
+<div class="td-empty td-empty--no-data"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><div><p class="td-empty__title">Мэдээлэл алга</p><p class="td-empty__text">Энэ шатанд бүртгэсэн мэдээлэл алга. Хайсан эсэх нь тэмдэглэгдээгүй.</p></div></div>
+</article></div>
+</div>
+</section>
+</div>
+<section class="pv-panel" data-theme="light">
+<p class="pv-tag">Light · desktop</p>
+<div class="pv-frame td-cq">
+<div class="pv-stack pv-cols2"><article class="td-card td-stepcard" aria-labelledby="sc-tender-ld">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">2-р шат</p><h3 class="td-h3" id="sc-tender-ld">Тендер</h3></div>
+<span class="td-badge td-badge--found"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 11 2 2 4-4"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Олдсон</span>
+</div>
+<dl class="td-facts"><div class="td-facts__row"><dt>Төсөвт өртөг</dt><dd><span class="td-amount">1,100,000,000 ₮</span></dd></div><div class="td-facts__row"><dt>Шалгарсан үнэ</dt><dd><span class="td-amount">1,060,199,714 ₮</span></dd></div><div class="td-facts__row"><dt>Үнийн санал</dt><dd><span class="td-amount">3</span></dd></div><div class="td-facts__row"><dt>Хасагдсан санал</dt><dd><span class="td-amount">2</span></dd></div></dl>
+<div class="td-stepcard__foot">
+<span class="td-badge td-badge--unverified"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></svg>Баталгаажаагүй</span>
+<span class="td-small">Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></span>
+</div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-not-searched-ld">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">1-р шат</p><h3 class="td-h3" id="sc-not-searched-ld">Төсөв</h3></div>
+<span class="td-badge td-badge--not-searched"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Хайгаагүй</span>
+</div>
+<div class="td-empty td-empty--not-searched"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><div><p class="td-empty__title">Хайгаагүй</p><p class="td-empty__text">Энэ шатны баримтыг хараахан хайгаагүй. Баримт байхгүй гэсэн үг биш.</p></div></div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-not-found-ld">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">3-р шат</p><h3 class="td-h3" id="sc-not-found-ld">Гэрээ</h3></div>
+<span class="td-badge td-badge--searched-not-found"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Хайсан, олдоогүй</span>
+</div>
+<div class="td-empty"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><div><p class="td-empty__title">Хайсан, олдоогүй</p><p class="td-empty__text">Нээлттэй эх сурвалжаас хайсан боловч энэ шатны баримт олдоогүй. Хайсан газар: [эх сурвалжийн нэр].</p></div></div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-no-data-ld">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">3-р шат</p><h3 class="td-h3" id="sc-no-data-ld">Гэрээ</h3></div>
+
+</div>
+<div class="td-empty td-empty--no-data"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><div><p class="td-empty__title">Мэдээлэл алга</p><p class="td-empty__text">Энэ шатанд бүртгэсэн мэдээлэл алга. Хайсан эсэх нь тэмдэглэгдээгүй.</p></div></div>
+</article></div>
+</div>
+</section>
+<section class="pv-panel" data-theme="dark">
+<p class="pv-tag">Dark · desktop</p>
+<div class="pv-frame td-cq">
+<div class="pv-stack pv-cols2"><article class="td-card td-stepcard" aria-labelledby="sc-tender-dd">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">2-р шат</p><h3 class="td-h3" id="sc-tender-dd">Тендер</h3></div>
+<span class="td-badge td-badge--found"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 11 2 2 4-4"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Олдсон</span>
+</div>
+<dl class="td-facts"><div class="td-facts__row"><dt>Төсөвт өртөг</dt><dd><span class="td-amount">1,100,000,000 ₮</span></dd></div><div class="td-facts__row"><dt>Шалгарсан үнэ</dt><dd><span class="td-amount">1,060,199,714 ₮</span></dd></div><div class="td-facts__row"><dt>Үнийн санал</dt><dd><span class="td-amount">3</span></dd></div><div class="td-facts__row"><dt>Хасагдсан санал</dt><dd><span class="td-amount">2</span></dd></div></dl>
+<div class="td-stepcard__foot">
+<span class="td-badge td-badge--unverified"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></svg>Баталгаажаагүй</span>
+<span class="td-small">Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></span>
+</div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-not-searched-dd">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">1-р шат</p><h3 class="td-h3" id="sc-not-searched-dd">Төсөв</h3></div>
+<span class="td-badge td-badge--not-searched"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Хайгаагүй</span>
+</div>
+<div class="td-empty td-empty--not-searched"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><div><p class="td-empty__title">Хайгаагүй</p><p class="td-empty__text">Энэ шатны баримтыг хараахан хайгаагүй. Баримт байхгүй гэсэн үг биш.</p></div></div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-not-found-dd">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">3-р шат</p><h3 class="td-h3" id="sc-not-found-dd">Гэрээ</h3></div>
+<span class="td-badge td-badge--searched-not-found"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Хайсан, олдоогүй</span>
+</div>
+<div class="td-empty"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><div><p class="td-empty__title">Хайсан, олдоогүй</p><p class="td-empty__text">Нээлттэй эх сурвалжаас хайсан боловч энэ шатны баримт олдоогүй. Хайсан газар: [эх сурвалжийн нэр].</p></div></div>
+</article>
+<article class="td-card td-stepcard" aria-labelledby="sc-no-data-dd">
+<div class="td-stepcard__head">
+<div class="td-stepcard__titles"><p class="td-eyebrow">3-р шат</p><h3 class="td-h3" id="sc-no-data-dd">Гэрээ</h3></div>
+
+</div>
+<div class="td-empty td-empty--no-data"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><div><p class="td-empty__title">Мэдээлэл алга</p><p class="td-empty__text">Энэ шатанд бүртгэсэн мэдээлэл алга. Хайсан эсэх нь тэмдэглэгдээгүй.</p></div></div>
+</article></div>
+</div>
+</section>
+</div>
+</body>
+</html>

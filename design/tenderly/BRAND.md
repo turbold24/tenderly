@@ -1,0 +1,132 @@
+# Tenderly brand book
+
+Tenderly follows public money for each district project along four steps: Төсөв → Тендер → Гэрээ → Санхүүжилтийн гүйцэтгэл. Every fact links to its source document and carries a verification status. The interface is Mongolian, read-only and built for phones first.
+
+## Voice
+
+- Calm, factual, evidence first. State what a document says and link to it. Never accuse and never conclude for the reader.
+- Write interface copy in Mongolian Cyrillic, sentence case. No exclamation marks, no emoji.
+- Say what is missing and why. "Хайгаагүй", "Хайсан, олдоогүй" and "Мэдээлэл алга" are three different facts: never merge them into one "байхгүй".
+- A signal is a reason to look, not a finding. Use "Анхаарах" and "Мэдээлэл дутуу". Never "зөрчил", "сэжигтэй" or "анхааруулга".
+- Financing is money paid, not work done. Label it "Санхүүжилтийн гүйцэтгэл". Never write "N% дууссан" or any percentage of completion.
+- Amounts: thousands separators, a space, then ₮, as in `1,060,199,714 ₮`. An unknown amount reads "дүн тодорхойгүй", never `0 ₮` and never a dash.
+- Dates are ISO: `2026-10-31`.
+- While data is unverified, every page carries the NoticeBar: "Туршилтын хувилбар. Өгөгдөл баталгаажаагүй."
+
+## Colour
+
+The nine logo colours are kept exactly and listed first. Everything under "Added" is new in this system.
+
+### Kept from the logo palette
+
+| Token | Theme | Value |
+| --- | --- | --- |
+| `brand` | light | `#0B7A85` |
+| `brand` | dark | `#5CC6D0` |
+| `on-brand` | light | `#FFFFFF` |
+| `on-brand` | dark | `#0E1516` |
+| `link` | dark | `#5CC6D0` |
+| `bg` | light | `#F4F6F6` |
+| `bg` | dark | `#0E1516` |
+| `surface` | light | `#FFFFFF` |
+| `text` | light | `#0E1516` |
+| `text` | dark | `#F2F5F5` |
+| `text-muted` | light | `#4A5759` |
+| `text-muted` | dark | `#A9B6B8` |
+| `border` | light | `#DCE3E4` |
+
+### Added
+
+| Token | Theme | Value |
+| --- | --- | --- |
+| `brand-hover` | light | `#075961` |
+| `brand-hover` | dark | `#86D8E0` |
+| `brand-soft` | light | `#E3F3F4` |
+| `brand-soft` | dark | `#0F2F33` |
+| `brand-border` | light | `#9CCFD4` |
+| `brand-border` | dark | `#1F5A61` |
+| `link` | light | `#086069` |
+| `surface` | dark | `#162022` |
+| `surface-muted` | light | `#EDF1F1` |
+| `surface-muted` | dark | `#1E2A2D` |
+| `border` | dark | `#2C3A3D` |
+| `border-strong` | light | `#748487` |
+| `border-strong` | dark | `#6F8083` |
+
+### Added: six tones for states (fill, border, text)
+
+| Tone | Light | Dark | Means |
+| --- | --- | --- | --- |
+| `tone-confirm` | `#E3F3F4` `#9CCFD4` `#075C65` | `#0F2F33` `#1F5A61` `#7FD3DB` | confirmed against a source |
+| `tone-neutral` | `#EDF1F1` `#C5CFD1` `#4A5759` | `#1E2A2D` `#3A4A4D` `#A9B6B8` | no judgement yet |
+| `tone-strong` | `#E1E7E8` `#748487` `#0E1516` | `#27363A` `#6F8083` `#F2F5F5` | present, stated without colour |
+| `tone-gap` | `#EEF1F7` `#75829D` `#3D4963` | `#1C2331` `#6C7A99` `#B7C1D8` | information missing; drawn with a dashed border |
+| `tone-attention` | `#F7F0DF` `#D5BE84` `#6A5210` | `#2C2613` `#6B5B25` `#E3CC86` | worth a closer look; never an alarm |
+| `tone-rejected` | `#F8ECEA` `#DDAFA6` `#8A2F22` | `#311B18` `#70372E` `#F1AA9E` | a fact that failed verification |
+
+Rules:
+
+- `brand` is for the logo, the primary button, money-trail segments that have data, and the focus ring. For teal text use `link`: it holds 4.5:1 on every surface, `brand` does not on tints.
+- On a `brand` fill use `on-brand`. It is white in the light theme and ink in the dark theme, where `brand` is the lighter `#5CC6D0`.
+- Body copy is `text`; secondary copy is `text-muted`. Both hold 4.5:1 on `bg`, `surface` and `surface-muted` in both themes.
+- Separate surfaces with `border`, not with shadow. `shadow-sm` and `shadow-md` are for the sticky header and overlays only.
+- Reach state colours through the state tokens and the Badge component. Do not pick a tone directly.
+
+## States
+
+Every state is an icon plus a label plus a colour. Colour alone never carries a state.
+
+| Set | State | Label | Icon | Tokens | Look |
+| --- | --- | --- | --- | --- | --- |
+| Verification | `VERIFIED` | Баталгаажсан | `circle-check` | `verified-bg` `verified-border` `verified-text` | teal, solid |
+| Verification | `UNVERIFIED` | Баталгаажаагүй | `circle-dashed` | `unverified-bg` `unverified-border` `unverified-text` | grey, solid |
+| Verification | `REJECTED` | Няцаагдсан | `circle-x` | `rejected-bg` `rejected-border` `rejected-text` | red-brown, solid |
+| Signal status | `FIRED` | Илэрсэн | `circle-dot` | `fired-bg` `fired-border` `fired-text` | grey, solid, dark text |
+| Signal status | `NOT_FIRED` | Илрээгүй | `circle` | `not-fired-bg` `not-fired-border` `not-fired-text` | grey, solid |
+| Signal status | `NOT_COMPUTABLE` | Тооцох боломжгүй | `circle-help` | `not-computable-bg` `not-computable-border` `not-computable-text` | blue-grey, dashed |
+| Signal category | `ATTENTION` | Анхаарах | `info` | `attention-bg` `attention-border` `attention-text` | sand, solid |
+| Signal category | `DATA_GAP` | Мэдээлэл дутуу | `file-question` | `data-gap-bg` `data-gap-border` `data-gap-text` | blue-grey, dashed |
+| Search status | `FOUND` | Олдсон | `search-check` | `found-bg` `found-border` `found-text` | teal, solid |
+| Search status | `SEARCHED_NOT_FOUND` | Хайсан, олдоогүй | `search-x` | `searched-not-found-bg` `searched-not-found-border` `searched-not-found-text` | blue-grey, dashed |
+| Search status | `NOT_SEARCHED` | Хайгаагүй | `search-slash` | `not-searched-bg` `not-searched-border` `not-searched-text` | no fill, dotted |
+
+- `ATTENTION` is sand with the `info` icon. Never red, never orange, never a triangle or an exclamation mark: it is not an alarm and not a verdict.
+- `DATA_GAP`, `NOT_COMPUTABLE` and `SEARCHED_NOT_FOUND` share the blue-grey gap tone and a dashed border. They say "information missing", not "problem".
+- `NOT_SEARCHED` is the quietest: dotted border, no fill.
+- `FIRED` has no hue of its own. The category beside it (`ATTENTION` or `DATA_GAP`) carries the colour.
+- `REJECTED` is the only red-brown. It marks a fact that failed verification, never a person or a supplier.
+
+## Type
+
+- One family: Manrope, weights 400, 500, 600 and 700. It has ө, ү and ₮.
+- Headings `h1` 28/34, `h2` 22/28, `h3` 18/24, `h4` 16/22. Text `body` 16/24, `small` 14/20, `caption` 12/16. Amounts `amount-lg` 24/30, `amount` 16/24, `amount-sm` 14/20.
+- Every amount carries `font-variant-numeric: tabular-nums` and never wraps.
+- Body copy is never below 16px on phones. Nothing is below 12px.
+
+## Layout
+
+- Mobile first: design at 375px, then widen at `screen-sm` 640px, `screen-md` 768px, `screen-lg` 1024px.
+- Page gutter is `space-4` on phones and `space-6` from 640px. Content is at most `container-max` wide.
+- Use only `space-1` to `space-12`. Radius: `radius-sm` badges, `radius-md` controls, `radius-lg` cards, `radius-full` filter chips only.
+- Anything tappable is at least `tap-min` (44px) high and wide.
+- Focus is a solid 2px `focus` ring, 2px away from the element, on every interactive element. Never remove it.
+
+## Logo
+
+- The logo is the wordmark alone: "Tenderly" followed by a full stop in `brand`. There is no symbol.
+- Use the files in `logo/`. `tenderly-wordmark.svg` on light surfaces, `tenderly-wordmark-on-dark.svg` on dark ones; the `-tagline` files where the tagline sits under the name.
+- Where the name cannot fit (site icon, app icon, avatar) use the "T." monogram: the `tenderly-monogram` files. `logo/icon.svg` is the site icon; it follows the browser's theme.
+- Keep clear space of half the cap height on every side. Smallest wordmark: 16px high. Smallest monogram: 16px.
+- The full stop is the only coloured part. Do not colour a letter, recolour the stop, outline, rotate or add effects. Do not retype the name in live text: it is outlined artwork.
+- The header shows the wordmark and the tagline "Төсвөөс санхүүжилт хүртэлх мөнгөний мөр".
+
+## The fold
+
+The money trail is drawn as one strip folded at every step. MoneyTrailStepper shows it: one strip, four segments, the same 45° slit between them. A segment changes state (solid, dashed rails, dotted rails) but the strip never breaks. Do not use the slit anywhere else as decoration.
+
+## Iconography
+
+- Lucide icons, 24px grid, 2px stroke, round caps, drawn with `currentColor`. In the app import the same names from `lucide-react`.
+- 14px in badges, 16px inline, 20px in buttons and empty states.
+- An icon beside a label is decoration: `aria-hidden="true"`. An icon alone needs an `aria-label` on its button.
+- No emoji, no illustration, no photographs.

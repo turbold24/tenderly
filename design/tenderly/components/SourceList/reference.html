@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../reference/fonts.css">
+<link rel="stylesheet" href="../../components.css">
+<meta charset="utf-8">
+<title>SourceList — preview</title>
+<style>
+html, body { margin: 0; }
+body { background: var(--bg); }
+.pv { box-sizing: border-box; width: 960px; padding: 16px; display: grid; gap: 16px; }
+.pv-pair { display: grid; grid-template-columns: repeat(2, max-content); gap: 16px; align-items: start; }
+.pv-panel { box-sizing: border-box; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
+.pv-tag { margin: 0 0 12px; font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.pv-375 { width: 375px; }
+.pv-gutter { box-sizing: border-box; padding: 0 16px; }
+.pv-stack { display: grid; gap: 16px; }
+.pv-cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+</style>
+</head>
+<body>
+<div class="pv">
+<div class="pv-pair">
+<section class="pv-panel" data-theme="light">
+<p class="pv-tag">Light · 375px</p>
+<div class="pv-frame td-cq pv-375">
+<div class="pv-gutter pv-stack"><div class="td-card" style="display:grid;gap:16px">
+<p class="td-small" style="margin:0">Өгүүлбэр доторх холбоос: Шалгарсан үнэ <span class="td-amount td-amount--sm">1,060,199,714 ₮</span>. Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></p>
+<div><h3 class="td-h4" id="src-l3">Эх сурвалж</h3>
+<ul class="td-sources" aria-labelledby="src-l3">
+<li class="td-source"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><div><div class="td-source__title"><a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[Баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></div>
+<p class="td-source__meta"><span>[Нийтлэгч байгууллага]</span><span>Татсан: [огноо]</span></p></div></li>
+<li class="td-source"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><div><div class="td-source__title"><a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[Баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></div>
+<p class="td-source__meta"><span>[Нийтлэгч байгууллага]</span><span>Татсан: [огноо]</span><span class="td-badge td-badge--plain"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>Хоёрдогч эх сурвалж</span></p></div></li>
+</ul></div>
+</div></div>
+</div>
+</section>
+<section class="pv-panel" data-theme="dark">
+<p class="pv-tag">Dark · 375px</p>
+<div class="pv-frame td-cq pv-375">
+<div class="pv-gutter pv-stack"><div class="td-card" style="display:grid;gap:16px">
+<p class="td-small" style="margin:0">Өгүүлбэр доторх холбоос: Шалгарсан үнэ <span class="td-amount td-amount--sm">1,060,199,714 ₮</span>. Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></p>
+<div><h3 class="td-h4" id="src-d3">Эх сурвалж</h3>
+<ul class="td-sources" aria-labelledby="src-d3">
+<li class="td-source"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><div><div class="td-source__title"><a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[Баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></div>
+<p class="td-source__meta"><span>[Нийтлэгч байгууллага]</span><span>Татсан: [огноо]</span></p></div></li>
+<li class="td-source"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><div><div class="td-source__title"><a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[Баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></div>
+<p class="td-source__meta"><span>[Нийтлэгч байгууллага]</span><span>Татсан: [огноо]</span><span class="td-badge td-badge--plain"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>Хоёрдогч эх сурвалж</span></p></div></li>
+</ul></div>
+</div></div>
+</div>
+</section>
+</div>
+<section class="pv-panel" data-theme="light">
+<p class="pv-tag">Light · desktop</p>
+<div class="pv-frame td-cq">
+<div class="pv-stack"><div class="td-card" style="display:grid;gap:16px">
+<p class="td-small" style="margin:0">Өгүүлбэр доторх холбоос: Шалгарсан үнэ <span class="td-amount td-amount--sm">1,060,199,714 ₮</span>. Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></p>
+<div><h3 class="td-h4" id="src-ld">Эх сурвалж</h3>
+<ul class="td-sources" aria-labelledby="src-ld">
+<li class="td-source"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><div><div class="td-source__title"><a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[Баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></div>
+<p class="td-source__meta"><span>[Нийтлэгч байгууллага]</span><span>Татсан: [огноо]</span></p></div></li>
+<li class="td-source"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><div><div class="td-source__title"><a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[Баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></div>
+<p class="td-source__meta"><span>[Нийтлэгч байгууллага]</span><span>Татсан: [огноо]</span><span class="td-badge td-badge--plain"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>Хоёрдогч эх сурвалж</span></p></div></li>
+</ul></div>
+</div></div>
+</div>
+</section>
+<section class="pv-panel" data-theme="dark">
+<p class="pv-tag">Dark · desktop</p>
+<div class="pv-frame td-cq">
+<div class="pv-stack"><div class="td-card" style="display:grid;gap:16px">
+<p class="td-small" style="margin:0">Өгүүлбэр доторх холбоос: Шалгарсан үнэ <span class="td-amount td-amount--sm">1,060,199,714 ₮</span>. Эх сурвалж: <a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></p>
+<div><h3 class="td-h4" id="src-dd">Эх сурвалж</h3>
+<ul class="td-sources" aria-labelledby="src-dd">
+<li class="td-source"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><div><div class="td-source__title"><a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[Баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></div>
+<p class="td-source__meta"><span>[Нийтлэгч байгууллага]</span><span>Татсан: [огноо]</span></p></div></li>
+<li class="td-source"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><div><div class="td-source__title"><a class="td-link" href="#" target="_blank" rel="noopener noreferrer">[Баримтын гарчиг]<svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span class="td-sr"> (шинэ цонхонд нээгдэнэ)</span></a></div>
+<p class="td-source__meta"><span>[Нийтлэгч байгууллага]</span><span>Татсан: [огноо]</span><span class="td-badge td-badge--plain"><svg class="td-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>Хоёрдогч эх сурвалж</span></p></div></li>
+</ul></div>
+</div></div>
+</div>
+</section>
+</div>
+</body>
+</html>

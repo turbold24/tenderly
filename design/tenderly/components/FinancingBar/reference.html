@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../reference/fonts.css">
+<link rel="stylesheet" href="../../components.css">
+<meta charset="utf-8">
+<title>FinancingBar — preview</title>
+<style>
+html, body { margin: 0; }
+body { background: var(--bg); }
+.pv { box-sizing: border-box; width: 960px; padding: 16px; display: grid; gap: 16px; }
+.pv-pair { display: grid; grid-template-columns: repeat(2, max-content); gap: 16px; align-items: start; }
+.pv-panel { box-sizing: border-box; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
+.pv-tag { margin: 0 0 12px; font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.pv-375 { width: 375px; }
+.pv-gutter { box-sizing: border-box; padding: 0 16px; }
+.pv-stack { display: grid; gap: 16px; }
+.pv-cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+</style>
+</head>
+<body>
+<div class="pv">
+<div class="pv-pair">
+<section class="pv-panel" data-theme="light">
+<p class="pv-tag">Light · 375px</p>
+<div class="pv-frame td-cq pv-375">
+<div class="pv-gutter pv-stack"><section class="td-card td-fin" aria-labelledby="fin-l3">
+<h3 class="td-h4" id="fin-l3">Санхүүжилтийн гүйцэтгэл</h3>
+<ul class="td-fin__rows">
+<li class="td-fin__row"><span class="td-fin__label">Жилийн төсөв</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"></span></li>
+<li class="td-fin__row"><span class="td-fin__label">Төлсөн</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"><span class="td-fin__fill" style="width:100%"></span></span></li>
+</ul>
+<p class="td-fin__meta">Тайлангийн огноо: 2026-10-31. Мөнгөн гүйлгээг харуулна, ажлын явцыг биш.</p>
+</section>
+<section class="td-card td-fin" aria-labelledby="fin2-l3">
+<h3 class="td-h4" id="fin2-l3">Санхүүжилтийн гүйцэтгэл</h3>
+<ul class="td-fin__rows">
+<li class="td-fin__row"><span class="td-fin__label">Жилийн төсөв</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"></span></li>
+<li class="td-fin__row"><span class="td-fin__label">Төлсөн</span><span class="td-amount td-amount--unknown">дүн тодорхойгүй</span><span class="td-fin__bar" aria-hidden="true" style="border-style:dashed"></span></li>
+</ul>
+<p class="td-fin__meta">Төлсөн дүн тодорхойгүй. Мөнгөн гүйлгээг харуулна, ажлын явцыг биш.</p>
+</section></div>
+</div>
+</section>
+<section class="pv-panel" data-theme="dark">
+<p class="pv-tag">Dark · 375px</p>
+<div class="pv-frame td-cq pv-375">
+<div class="pv-gutter pv-stack"><section class="td-card td-fin" aria-labelledby="fin-d3">
+<h3 class="td-h4" id="fin-d3">Санхүүжилтийн гүйцэтгэл</h3>
+<ul class="td-fin__rows">
+<li class="td-fin__row"><span class="td-fin__label">Жилийн төсөв</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"></span></li>
+<li class="td-fin__row"><span class="td-fin__label">Төлсөн</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"><span class="td-fin__fill" style="width:100%"></span></span></li>
+</ul>
+<p class="td-fin__meta">Тайлангийн огноо: 2026-10-31. Мөнгөн гүйлгээг харуулна, ажлын явцыг биш.</p>
+</section>
+<section class="td-card td-fin" aria-labelledby="fin2-d3">
+<h3 class="td-h4" id="fin2-d3">Санхүүжилтийн гүйцэтгэл</h3>
+<ul class="td-fin__rows">
+<li class="td-fin__row"><span class="td-fin__label">Жилийн төсөв</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"></span></li>
+<li class="td-fin__row"><span class="td-fin__label">Төлсөн</span><span class="td-amount td-amount--unknown">дүн тодорхойгүй</span><span class="td-fin__bar" aria-hidden="true" style="border-style:dashed"></span></li>
+</ul>
+<p class="td-fin__meta">Төлсөн дүн тодорхойгүй. Мөнгөн гүйлгээг харуулна, ажлын явцыг биш.</p>
+</section></div>
+</div>
+</section>
+</div>
+<section class="pv-panel" data-theme="light">
+<p class="pv-tag">Light · desktop</p>
+<div class="pv-frame td-cq">
+<div class="pv-stack"><section class="td-card td-fin" aria-labelledby="fin-ld">
+<h3 class="td-h4" id="fin-ld">Санхүүжилтийн гүйцэтгэл</h3>
+<ul class="td-fin__rows">
+<li class="td-fin__row"><span class="td-fin__label">Жилийн төсөв</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"></span></li>
+<li class="td-fin__row"><span class="td-fin__label">Төлсөн</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"><span class="td-fin__fill" style="width:100%"></span></span></li>
+</ul>
+<p class="td-fin__meta">Тайлангийн огноо: 2026-10-31. Мөнгөн гүйлгээг харуулна, ажлын явцыг биш.</p>
+</section>
+<section class="td-card td-fin" aria-labelledby="fin2-ld">
+<h3 class="td-h4" id="fin2-ld">Санхүүжилтийн гүйцэтгэл</h3>
+<ul class="td-fin__rows">
+<li class="td-fin__row"><span class="td-fin__label">Жилийн төсөв</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"></span></li>
+<li class="td-fin__row"><span class="td-fin__label">Төлсөн</span><span class="td-amount td-amount--unknown">дүн тодорхойгүй</span><span class="td-fin__bar" aria-hidden="true" style="border-style:dashed"></span></li>
+</ul>
+<p class="td-fin__meta">Төлсөн дүн тодорхойгүй. Мөнгөн гүйлгээг харуулна, ажлын явцыг биш.</p>
+</section></div>
+</div>
+</section>
+<section class="pv-panel" data-theme="dark">
+<p class="pv-tag">Dark · desktop</p>
+<div class="pv-frame td-cq">
+<div class="pv-stack"><section class="td-card td-fin" aria-labelledby="fin-dd">
+<h3 class="td-h4" id="fin-dd">Санхүүжилтийн гүйцэтгэл</h3>
+<ul class="td-fin__rows">
+<li class="td-fin__row"><span class="td-fin__label">Жилийн төсөв</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"></span></li>
+<li class="td-fin__row"><span class="td-fin__label">Төлсөн</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"><span class="td-fin__fill" style="width:100%"></span></span></li>
+</ul>
+<p class="td-fin__meta">Тайлангийн огноо: 2026-10-31. Мөнгөн гүйлгээг харуулна, ажлын явцыг биш.</p>
+</section>
+<section class="td-card td-fin" aria-labelledby="fin2-dd">
+<h3 class="td-h4" id="fin2-dd">Санхүүжилтийн гүйцэтгэл</h3>
+<ul class="td-fin__rows">
+<li class="td-fin__row"><span class="td-fin__label">Жилийн төсөв</span><span class="td-amount">363,850,142 ₮</span><span class="td-fin__bar" aria-hidden="true"></span></li>
+<li class="td-fin__row"><span class="td-fin__label">Төлсөн</span><span class="td-amount td-amount--unknown">дүн тодорхойгүй</span><span class="td-fin__bar" aria-hidden="true" style="border-style:dashed"></span></li>
+</ul>
+<p class="td-fin__meta">Төлсөн дүн тодорхойгүй. Мөнгөн гүйлгээг харуулна, ажлын явцыг биш.</p>
+</section></div>
+</div>
+</section>
+</div>
+</body>
+</html>
