@@ -1,4 +1,8 @@
-/** Mongolian labels for stored enum values. */
+/**
+ * Mongolian labels for stored enum values and fixed interface copy. The eleven
+ * state labels (verification, signal status and category, search status) live
+ * in lib/states.ts.
+ */
 import type {
   AmountScope,
   BidListStatus,
@@ -6,11 +10,7 @@ import type {
   BudgetLineKind,
   EvaluationStatus,
   MatchMethod,
-  SearchStatus,
-  SignalCategory,
-  SignalStatus,
   TenderStatus,
-  VerificationStatus,
 } from "@/generated/prisma/enums";
 
 export const STEP_LABELS = {
@@ -62,29 +62,18 @@ export const EVALUATION_STATUS: Record<EvaluationStatus, string> = {
   UNKNOWN: "Тодорхойгүй",
 };
 
-export const SEARCH_STATUS: Record<SearchStatus, string> = {
-  NOT_SEARCHED: "Хайлт хийгдээгүй",
-  SEARCHED_NOT_FOUND: "Хайсан, олдоогүй",
-  FOUND: "Олдсон",
-};
 
-export const VERIFICATION: Record<VerificationStatus, string> = {
-  VERIFIED: "Баталгаажсан",
-  UNVERIFIED: "Баталгаажаагүй",
-  REJECTED: "Хасагдсан",
-};
 
-export const SIGNAL_CATEGORY: Record<SignalCategory, string> = {
-  DATA_GAP: "Мэдээлэл дутуу",
-  ATTENTION: "Анхаарал шаардсан",
-};
 
-export const SIGNAL_STATUS: Record<SignalStatus, string> = {
-  FIRED: "Илэрсэн",
-  NOT_FIRED: "Илрээгүй",
-  NOT_COMPUTABLE: "Тооцох боломжгүй",
-};
 
 export const DISCLAIMER = "Энэ нь зөрчлийн нотолгоо биш, шалгах шаардлагатай үзүүлэлт.";
-export const UNVERIFIED_BASIS = "баталгаажаагүй өгөгдөл дээр суурилсан";
+export const UNVERIFIED_BASIS = "Баталгаажаагүй өгөгдөл дээр суурилсан";
+
+export const TAGLINE = "Төсвөөс санхүүжилт хүртэлх мөнгөний мөр";
+/** NoticeBar and footer: the first sentence is bold in the NoticeBar. */
+export const NOTICE = ["Туршилтын хувилбар.", "Өгөгдөл баталгаажаагүй."] as const;
+/** Shown for a fact the data does not have; never zero, never "none". */
+export const MISSING = "Мэдээлэл алга";
+export const UNKNOWN_AMOUNT = "дүн тодорхойгүй";
+export const NEW_TAB = " (шинэ цонхонд нээгдэнэ)";
 export const UNKNOWN_ADMIN_UNIT = "Тодорхойгүй";

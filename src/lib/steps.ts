@@ -1,39 +1,32 @@
 /**
- * The state badge of a timeline step, from the rows it shows (REJECTED rows
- * are never shown, so never passed in).
+ * The four steps of the money trail and the state each one is in. A step is
+ * "has data" (FOUND), "searched, not found" or "not searched"; its label,
+ * icon and colours come from the search states in lib/states.ts. REJECTED
+ * rows are filtered out by the queries, so they never count as data.
  */
-import type { SearchStatus, VerificationStatus } from "@/generated/prisma/enums";
+import type { SearchStatus } from "@/generated/prisma/enums";
+import { STEP_LABELS } from "@/lib/labels";
 
-export type StepState = "verified" | "unverified" | "missing";
+export type StepKey = keyof typeof STEP_LABELS;
 
-export const STEP_STATE_LABEL: Record<StepState, string> = {
-  verified: "Баталгаажсан",
-  unverified: "Баталгаажаагүй холбоос",
-  missing: "Мэдээлэл дутуу",
-};
+/** Step order and the anchor each step card carries on the project page. */
+export const STEPS: { key: StepKey; number: number; anchor: string }[] = [
+  { key: "budget", number: 1, anchor: "tusuv" },
+  { key: "tender", number: 2, anchor: "tender" },
+  { key: "contract", number: 3, anchor: "geree" },
+  { key: "funding", number: 4, anchor: "sanhuujilt" },
+];
 
-/** Verified only if every shown row is VERIFIED; any UNVERIFIED row makes the step unverified. */
-export function stepState(rows: { verificationStatus: VerificationStatus }[]): StepState {
-  const shown = rows.filter((r) => r.verificationStatus !== "REJECTED");
-  if (shown.length === 0) return "missing";
-  return shown.every((r) => r.verificationStatus === "VERIFIED") ? "verified" : "unverified";
+/**
+ * A step's state: FOUND when it has rows, else what the search recorded.
+ * null means nothing was recorded about a search (the budget step has no
+ * search status); the step card then shows "Мэдээлэл алга".
+ */
+export function stepState(rowCount: number, search: SearchStatus | null): SearchStatus | null {
+  if (rowCount > 0) return "FOUND";
+  if (search === null || search === "FOUND") return null;
+  return search;
 }
 
-/** Shown for a fact or step the data does not have; never zero, never "none". */
-export const MISSING = "мэдээлэл алга";
-
-const SEARCH_NOTE: Record<SearchStatus, string> = {
-  NOT_SEARCHED: "хайгаагүй",
-  SEARCHED_NOT_FOUND: "хайсан, олдоогүй",
-  // Import rejects FOUND without a row that is not REJECTED, so this should never show.
-  FOUND: "олдсон гэж тэмдэглэсэн боловч харуулах мөр алга",
-};
-
-/** What a step without rows says about the search, so missing data is never read as a finding. */
-export function missingNote(search: SearchStatus | null): string {
-  if (search === null) return "Мэдээлэл алга.";
-  const note = `Мэдээлэл алга: ${SEARCH_NOTE[search]}.`;
-  return search === "SEARCHED_NOT_FOUND"
-    ? `${note} Энэ нь өгөгдлийн дутагдлын тэмдэглэл, зөрчлийн нотолгоо биш.`
-    : note;
-}
+/** A step with nothing recorded about a search: the quietest look, said in words. */
+export const NO_INFO = { label: "Мэдээлэл алга" } as const;
