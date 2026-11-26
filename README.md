@@ -79,6 +79,12 @@ request-for-information letter built from the signal's wording, inputs and
 sources (`src/lib/signals/inquiry.ts`), with a copy button. Nothing is sent;
 the reader fills in the addressee and their own name and sends it themselves.
 
+- `/argachlal` — methodology: every signal's firing condition with its
+  thresholds (read from `config.ts`), when it cannot be computed, and the
+  closest indicator in Cardinal, the Open Contracting Partnership's red-flag
+  library (`src/lib/signals/methodology.ts`). Three rules map to a Cardinal
+  indicator (R003, R018, R036); the rest have none and say why.
+
 ## Importing data
 
 ```bash
