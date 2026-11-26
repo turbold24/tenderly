@@ -4,8 +4,8 @@
  * The scope the reader is in, next to the wordmark: the whole city or one
  * district, with a list to switch. Switching keeps the page (the supplier
  * list of one district → the supplier list of another) where that page
- * exists at both scopes. A district with no projects yet is listed but is
- * not a link: it has no pages.
+ * exists at both scopes. The districts with no projects yet have no pages,
+ * so they are named in one line under the list, not as rows.
  */
 import { Check, ChevronDown } from "lucide-react";
 import NextLink from "next/link";
@@ -15,8 +15,7 @@ import { cx } from "@/lib/cx";
 import { DISTRICTS, districtFromPath, scopeLabel, switchScopePath } from "@/lib/districts";
 import { useDismiss } from "@/lib/use-dismiss";
 
-const ROW = "flex min-h-11 items-center justify-between gap-3 rounded-md px-3 text-small";
-const ROW_LINK = cx(ROW, "font-medium text-fg no-underline hover:bg-surface-muted aria-[current]:bg-brand-soft aria-[current]:font-semibold aria-[current]:text-link");
+const ROW_LINK = cx("flex min-h-11 items-center justify-between gap-3 rounded-md px-3 text-small font-medium text-fg no-underline hover:bg-surface-muted aria-[current]:bg-brand-soft aria-[current]:font-semibold aria-[current]:text-link");
 
 export function DistrictSwitcher({ withData }: { /** Codes of the districts that have projects. */ withData: string[] }) {
   const pathname = usePathname();
@@ -37,6 +36,8 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
     button,
     panel,
   );
+
+  const noData = DISTRICTS.filter((d) => !withData.includes(d.code));
 
   const row = (district: (typeof DISTRICTS)[number] | undefined, label: string) => {
     const isCurrent = district?.code === current?.code;
@@ -71,26 +72,22 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
         id="scope-menu"
         hidden={!open}
         // Below 640px the panel spans the header (the positioned ancestor); from 640px it hangs under the button.
-        className="absolute inset-x-4 top-full z-20 mt-2 rounded-lg border border-line bg-surface p-1 shadow-md sm:inset-x-auto sm:left-0 sm:w-80"
+        className="absolute inset-x-4 top-full z-20 mt-2 rounded-lg border border-line bg-surface p-1 shadow-md sm:inset-x-auto sm:left-0 sm:w-64"
       >
         <nav aria-label="Хамрах хүрээ">
           <ul className="m-0 grid list-none gap-0.5 p-0">
             <li>{row(undefined, "Улаанбаатар хот")}</li>
             <li role="separator" className="my-1 border-t border-line" />
-            {DISTRICTS.map((d) => (
-              <li key={d.code}>
-                {withData.includes(d.code) ? (
-                  row(d, `${d.name} дүүрэг`)
-                ) : (
-                  <span className={cx(ROW, "text-fg-muted")}>
-                    {d.name} дүүрэг
-                    <span className="flex-none text-caption">Өгөгдөл ороогүй</span>
-                  </span>
-                )}
-              </li>
+            {DISTRICTS.filter((d) => withData.includes(d.code)).map((d) => (
+              <li key={d.code}>{row(d, `${d.name} дүүрэг`)}</li>
             ))}
           </ul>
         </nav>
+        {noData.length > 0 && (
+          <p className="m-0 mt-1 border-t border-line px-3 pt-2 pb-1.5 text-caption text-fg-muted">
+            <span className="font-semibold">Өгөгдөл ороогүй:</span> {noData.map((d) => d.name).join(", ")}
+          </p>
+        )}
       </div>
     </div>
   );
