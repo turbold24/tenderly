@@ -34,6 +34,8 @@ export default async function HomePage() {
   const totals = budgetTotals(resolved.map((r) => r.budgets), "TOTAL_COST");
   const withoutTotalCost = resolved.filter((r) => !r.budgets.some((b) => b.scope === "TOTAL_COST")).length;
   const withAttention = projects.filter((p) => p.signals.some((s) => s.category === "ATTENTION")).length;
+  // Every non-rejected contract, as on the suppliers page.
+  const contractTotal = supplierRows.contracts.reduce((sum, c) => sum + c.amountMnt, 0n);
 
   // Per step: how many projects are in each search state.
   const steps = STEPS.map((step, i) => {
@@ -111,7 +113,7 @@ export default async function HomePage() {
                 />
               ))}
             </dl>
-            <dl className="m-0 grid grid-cols-2 border-t border-line">
+            <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] border-t border-line sm:grid-cols-2">
               <Stat
                 className="p-4 sm:p-6"
                 label="Төсөл"
@@ -119,12 +121,21 @@ export default async function HomePage() {
               />
               <Stat
                 className="border-l border-line p-4 sm:p-6"
-                label={`${STATES.ATTENTION.label} дохиотой төсөл`}
-                value={<span className="text-amount-lg tabular-nums">{withAttention}</span>}
+                label="Бүртгэгдсэн гэрээний дүн"
+                value={
+                  supplierRows.contracts.length > 0 ? (
+                    <Amount value={contractTotal} size="lg" compact />
+                  ) : (
+                    <span className="text-small text-fg-muted">Гэрээ бүртгэгдээгүй</span>
+                  )
+                }
+                note={supplierRows.contracts.length > 0 ? [`${supplierRows.contracts.length} гэрээ`] : []}
               />
             </dl>
           </div>
           <p className="m-0 text-small text-fg-muted">
+            {STATES.ATTENTION.label} дохиотой төсөл:{" "}
+            <span className={cx("tabular-nums", withAttention > 0 && "font-semibold text-fg")}>{withAttention}</span>.{" "}
             {[
               DISCLAIMER,
               withoutTotalCost > 0 ? `${withoutTotalCost} төсөлд нийт төсөвт өртгийн мөр алга.` : null,
