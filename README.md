@@ -60,6 +60,20 @@ Pages (UI copy in Mongolian):
   so. It is computed when the page renders, not stored as a `Signal` row, so
   the home page's signal totals and filters do not include it.
 
+Four more project signals were added after the spec's four (all ATTENTION,
+`src/lib/signals/rules.ts`, rules 5-8; stored like the others, so they need a
+re-import to appear):
+
+| Rule | Fires when | Not computable when |
+| ---- | ---------- | ------------------- |
+| `short-bidding-window` | fewer than 7 days between a tender's `publishedAt` and `openedAt` | a date is missing, or the opening is dated before the publication |
+| `contract-above-tender-budget` | a contract's amount is greater than the budget of the tender it names | no tender link, no tender budget, or several contracts on one tender |
+| `contract-before-tender-opening` | a contract's `signedAt` is before its tender's `openedAt` | no link, a missing date, or several contracts on one tender |
+| `winner-not-lowest-bid` | the bid list is `COMPLETE`, one bid is the winner and a `VALID` bid is priced below it | the list is not `COMPLETE`, no or several winners, or a `VALID` bid has no price |
+
+The 7-day threshold is a default that has not been agreed with the PM or
+checked against the procurement law.
+
 ## Importing data
 
 ```bash
