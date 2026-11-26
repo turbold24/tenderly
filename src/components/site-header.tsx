@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Төслүүд" },
   { href: "/niiluulegch", label: "Нийлүүлэгчид" },
   { href: "/argachlal", label: "Аргачлал" },
+  { href: "/burdel", label: "Өгөгдлийн бүрдэл" },
 ];
 
 export function SiteHeader() {

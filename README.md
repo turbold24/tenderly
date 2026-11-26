@@ -85,6 +85,11 @@ the reader fills in the addressee and their own name and sends it themselves.
   library (`src/lib/signals/methodology.ts`). Three rules map to a Cardinal
   indicator (R003, R018, R036); the rest have none and say why.
 
+- `/burdel` — data coverage: how many projects have each step of the money
+  trail, how many tenders, contracts and bids have the fields the signals
+  need, and per rule how many projects fired, did not fire or could not be
+  computed (`src/lib/data/coverage.ts`). REJECTED rows are not counted.
+
 ## Importing data
 
 ```bash
