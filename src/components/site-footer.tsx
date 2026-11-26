@@ -17,7 +17,7 @@ const COLUMNS = [
       { href: "/tusul", label: "Төслүүд" },
       { href: "/gazriin-zurag", label: "Газрын зураг" },
       { href: "/niiluulegch", label: "Нийлүүлэгчид" },
-      { href: "/niitlel", label: "Нийтлэл" },
+      { href: "/posts", label: "Нийтлэл" },
     ],
   },
   { title: "Өгөгдөл", items: DATA_PAGES },

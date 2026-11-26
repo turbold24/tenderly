@@ -152,7 +152,7 @@ The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachla
   (`src/lib/geo/README.md`). The map is a display aid only: no signal or
   total uses it.
 
-- `/niitlel` and `/niitlel/<slug>` — articles: overviews and explanations
+- `/posts` and `/posts/<slug>` — articles: overviews and explanations
   written from the site's data. The three newest also appear at the bottom of
   the home page. See "Articles" below.
 

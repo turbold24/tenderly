@@ -50,7 +50,7 @@ export function ArticleCard({ article, headingLevel: Heading = "h2" }: { article
       <ArticleMeta article={article} />
       <Heading className="m-0 text-h3">
         <NextLink
-          href={`/niitlel/${article.slug}`}
+          href={`/posts/${article.slug}`}
           className="rounded-[2px] text-fg underline decoration-line-strong decoration-1 underline-offset-[3px] after:absolute after:inset-0 after:rounded-xl after:content-[''] hover:decoration-link hover:decoration-2"
         >
           {article.title}

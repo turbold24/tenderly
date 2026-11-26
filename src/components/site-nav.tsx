@@ -40,7 +40,7 @@ function navItems(district: District | undefined): { projects: NavItem; items: N
       ...(district ? [{ href: districtPath(district), label: `${district.name} дүүрэг`, exact: true }] : []),
       { href: to("/gazriin-zurag"), label: "Газрын зураг" },
       { href: to("/niiluulegch"), label: "Нийлүүлэгчид" },
-      { href: "/niitlel", label: "Нийтлэл" },
+      { href: "/posts", label: "Нийтлэл" },
       district
         ? { href: to("/burdel"), label: "Өгөгдлийн тухай" }
         : { href: "/argachlal", label: "Өгөгдлийн тухай", also: ["/burdel"] },

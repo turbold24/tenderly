@@ -133,7 +133,7 @@ export default async function HomePage() {
             ))}
           </ul>
           <p className="m-0">
-            <Link href="/niitlel" block>
+            <Link href="/posts" block>
               Бүх нийтлэл
               <ArrowRight aria-hidden="true" size={16} className="ml-1" />
             </Link>

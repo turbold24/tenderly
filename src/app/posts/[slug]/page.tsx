@@ -27,7 +27,7 @@ export default async function ArticlePage({ params }: Props) {
   return (
     <article className="grid gap-6">
       <p className="m-0">
-        <Link href="/niitlel" block>
+        <Link href="/posts" block>
           <ArrowLeft aria-hidden="true" size={16} className="mr-1" />
           Бүх нийтлэл
         </Link>
