@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The scope the reader is in, next to the wordmark: the whole city or one
+ * The scope the reader is in, at the end of the notice bar: the whole city or one
  * district, with a list to switch. Switching keeps the page (the supplier
  * list of one district → the supplier list of another) where that page
  * exists at both scopes. The districts with no projects yet have no pages,
@@ -61,7 +61,7 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
           setSearch(window.location.search);
           setOpen((v) => !v);
         }}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-line bg-surface px-2.5 font-[inherit] text-small font-semibold text-fg hover:bg-surface-muted sm:px-3"
+        className="inline-flex min-h-11 flex-none cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 font-[inherit] text-small font-semibold text-fg hover:bg-surface/70"
       >
         <span className="sm:hidden">{current?.short ?? "УБ"}</span>
         <span className="hidden max-w-36 truncate sm:inline">{current?.name ?? "Улаанбаатар"}</span>
@@ -71,8 +71,8 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
         ref={panel}
         id="scope-menu"
         hidden={!open}
-        // Below 640px the panel spans the header (the positioned ancestor); from 640px it hangs under the button.
-        className="absolute inset-x-4 top-full z-20 mt-2 rounded-lg border border-line bg-surface p-1 shadow-md sm:inset-x-auto sm:left-0 sm:w-64"
+        // Below 640px the panel spans the notice bar (the positioned ancestor); from 640px it hangs under the button.
+        className="absolute inset-x-4 top-full z-20 mt-1 rounded-lg border border-line bg-surface p-1 shadow-md sm:inset-x-auto sm:right-0 sm:w-64"
       >
         <nav aria-label="Хамрах хүрээ">
           <ul className="m-0 grid list-none gap-0.5 p-0">
