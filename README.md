@@ -90,6 +90,12 @@ the reader fills in the addressee and their own name and sends it themselves.
   need, and per rule how many projects fired, did not fire or could not be
   computed (`src/lib/data/coverage.ts`). REJECTED rows are not counted.
 
+- `/tusul/<slug>/data.json` — the project page's data as a JSON download
+  (`src/lib/data/export.ts`): budget lines, tenders with bids, contracts,
+  financing reports, signals with their wording and raw inputs, and the
+  source documents. No REJECTED row is in it. Amounts are whole tögrög as
+  strings; dates are `YYYY-MM-DD`. The project page links to it.
+
 ## Importing data
 
 ```bash

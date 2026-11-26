@@ -80,6 +80,25 @@ export default async function ProjectPage({ params }: Props) {
       />
 
       <SourceList id="sources" title="Эх сурвалж" documents={documents} />
+
+      <section aria-labelledby="download" className="grid gap-2">
+        <h2 id="download" className="m-0 text-h2">
+          Өгөгдөл татах
+        </h2>
+        <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+          Энэ хуудсанд харуулсан төсөв, тендер, гэрээ, санхүүжилт, дохио, эх сурвалжийг нэг JSON файлаар татаж авна.
+          Дүн төгрөгөөр, огноо ОООО-СС-ӨӨ хэлбэрээр.
+        </p>
+        <p className="m-0">
+          <a
+            href={`/tusul/${project.slug}/data.json`}
+            download
+            className="inline-flex min-h-11 items-center rounded-[2px] text-link underline decoration-1 underline-offset-[3px] hover:decoration-2"
+          >
+            Төслийн өгөгдлийг татах (JSON)
+          </a>
+        </p>
+      </section>
     </div>
   );
 }
