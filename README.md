@@ -3,10 +3,11 @@
 Төсвөөс санхүүжилт хүртэлх мөнгөний мөр
 
 A public, read-only civic web app that follows the money for projects
-funded by the Bayanzurkh district budget (Ulaanbaatar): budget approved →
+funded by the district budgets of Ulaanbaatar: budget approved →
 tender → contract → financing. Every fact links to its source document, and
 rule-based signals point out things worth checking. Signals are prompts to
-check, never proof of wrongdoing.
+check, never proof of wrongdoing. The site is built for all nine districts;
+Bayanzurkh is the first with data.
 
 Status: **Step 4 of 4** done: data model, import, signals, the two pages,
 an end-to-end check (`pnpm e2e`) and deployment notes (below). Static
@@ -52,8 +53,10 @@ for it; until then its address is a 404 and the city pages show it as
 - `/tusul`, `/duureg/<slug>/tusul` — the project list with search, filters (district city-wide, khoroo inside a district; signal,
   search status, step with data) and a sort by number or total cost. Until
   the sheet has khoroo codes, the khoroo filter uses the numbers read from
-  project names, as the map does. `/tusul?alkham=<budget|tender|contract|funding>`
-  preselects the step filter; the home page's step cards link this way.
+  project names, as the map does. Three tiles count the listed projects and
+  how many of them have a tender and a contract; budgets are not summed
+  here, because projects can be budgeted at different levels. `?alkham=<budget|tender|contract|funding>`
+  preselects the step filter; the district overview's step cards link this way.
 - `/tusul/<project_id in lower case>` — one project: budget, tender,
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
   then its signals. From 1024px a summary card with jump links stays beside
@@ -61,9 +64,13 @@ for it; until then its address is a 404 and the city pages show it as
   (`src/components/project-nav.tsx`). Signals that did not fire are folded
   under one line per category and stay in the HTML.
 
-- `/niiluulegch` — every supplier named in a contract or a bid: those with
-  a contract ranked by contract total, each with its share of the recorded
-  total, then those named only in bids.
+- `/niiluulegch`, `/duureg/<slug>/niiluulegch` — every supplier named in a
+  contract or a bid, as two tabs with a name search over both
+  (`src/components/supplier-browser.tsx`): those with a contract ranked by
+  contract total, each with its share of the scope's recorded total, and
+  those named only in bids. Both lists are in the HTML whichever tab is
+  open. Inside a district the amounts and shares are the district's; the
+  signal is always the city-wide one, as on the supplier's own page.
 - `/niiluulegch/<slug>` — one supplier: its contracts and bids with their
   sources, and the **repeat-winner** signal. Supplier names on a project page
   link here.
@@ -125,7 +132,10 @@ The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachla
 - `/gazriin-zurag` — the nine districts laid out roughly by position (a
   schematic, not a map), each with data linking to its khoroo map.
 - `/duureg/<slug>/gazriin-zurag` — khoroo map: the district's khoroos shaded by the number
-  of projects naming them, with each khoroo's projects listed below. No
+  of projects naming them, with each khoroo's projects listed below. A
+  switch shows the same khoroos as outlines or as a grid of numbered tiles
+  (`src/components/khoroo-explorer.tsx`); clicking one lists its projects
+  beside it. A district without outlines in `src/lib/geo` gets the grid only. No
   project has a khoroo code or coordinates yet, so the khoroo is read from
   the project's name (`khoroosFromName` in `src/lib/khoroo.ts`); projects
   whose name has no khoroo are listed separately, and a project naming

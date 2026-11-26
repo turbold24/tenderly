@@ -103,9 +103,10 @@ export async function OverviewPage({ district }: { district: District }) {
             Нийт дүн
           </h2>
           <div className="grid overflow-hidden rounded-xl border border-line bg-surface shadow-card">
-            <dl className="m-0 grid gap-6 p-4 sm:p-6">
+            <dl className="m-0 grid gap-6 bg-ink p-4 text-on-ink sm:p-6">
               {totals.map((t) => (
                 <Stat
+                  onInk
                   key={t.level}
                   label={`${AMOUNT_SCOPE.TOTAL_COST}, ${BUDGET_LEVEL[t.level].toLowerCase()}`}
                   value={<Amount value={t.totalMnt} size="xl" />}
@@ -298,18 +299,21 @@ function RankList({ rows, empty }: { rows: Ranked[]; empty: string }) {
   );
 }
 
-function Stat({ label, value, note = [], className }: {
+function Stat({ label, value, note = [], className, onInk = false }: {
   label: string;
   value: ReactNode;
   note?: (string | null)[];
   className?: string;
+  /** On the dark panel: the muted text is the light colour at 70%. */
+  onInk?: boolean;
 }) {
+  const muted = onInk ? "text-on-ink/70" : "text-fg-muted";
   const notes = note.filter((n): n is string => n !== null);
   return (
     <div className={cx("grid content-start gap-1", className)}>
-      <dt className="text-small text-fg-muted">{label}</dt>
+      <dt className={cx("text-small", muted)}>{label}</dt>
       <dd className="m-0">{value}</dd>
-      {notes.length > 0 ? <dd className="m-0 text-[13px] leading-[18px] text-fg-muted">{notes.join(" · ")}</dd> : null}
+      {notes.length > 0 ? <dd className={cx("m-0 text-[13px] leading-[18px]", muted)}>{notes.join(" · ")}</dd> : null}
     </div>
   );
 }

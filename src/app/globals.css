@@ -101,7 +101,7 @@
   --text-amount-sm: 14px;
   --text-amount-sm--line-height: 20px;
   --text-amount-sm--font-weight: 600;
-  --container-page: 1120px;
+  --container-page: 1280px;
   /* Home page only, from 640px: the hero heading and the headline budget total. Not in design/tenderly. */
   --text-display: 40px;
   --text-display--line-height: 46px;

@@ -8,6 +8,7 @@
  * may preselect the step filter with `?alkham=<step key>`.
  */
 import NextLink from "next/link";
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { SearchStatus, SignalCategory } from "@/generated/prisma/enums";
 import { cx } from "@/lib/cx";
@@ -17,6 +18,7 @@ import { STEPS } from "@/lib/steps";
 import { Amount } from "./amount";
 import { Badge, BadgeList } from "./badge";
 import { SearchField, SelectField } from "./field";
+import { PageHead, StatTile, StatTiles } from "./page-head";
 import { CompactTrail } from "./money-trail-stepper";
 
 export type KhorooOption = { code: string; name: string };
@@ -101,20 +103,30 @@ export function ProjectList({
   );
   // The items arrive in project-number order.
   const shown = sort === "id" ? filtered : [...filtered].sort(byAmount(sort === "amount-asc" ? 1 : -1));
+  const active = q !== "" || [khoroo, district, signal, search, step].some((v) => v !== ALL);
+  const reset = () => {
+    setQuery("");
+    for (const set of [setKhoroo, setDistrict, setSignal, setSearch, setStep]) set(ALL);
+  };
+  const found = (index: number) => `${shown.filter((p) => p.steps[index] === "FOUND").length} / ${shown.length}`;
   const fromName = !districts && items.some((p) => p.khorooFromName && p.khoroos.length > 0);
 
   return (
     <section aria-labelledby="projects" className="grid gap-4">
-      <div className="grid gap-1">
-        <p className="m-0 text-caption tracking-wider text-link uppercase">{scope}</p>
-        <h1 id="projects" className="m-0 text-h1">
-          Төслүүд
-        </h1>
-      </div>
+      <PageHead scope={scope} title="Төслүүд" id="projects">
+        <p className="m-0 max-w-[65ch] text-fg-muted">
+          Төсөл бүрийн мөнгийг төсөв, тендер, гэрээ, санхүүжилт гэсэн дөрвөн алхмаар мөрдөнө.
+        </p>
+      </PageHead>
+      <StatTiles>
+        <StatTile label={active ? "Шүүлтэд тохирсон төсөл" : "Төсөл"} value={shown.length} />
+        <StatTile label={`${STEP_LABELS.tender} олдсон`} value={found(1)} />
+        <StatTile label={`${STEP_LABELS.contract} олдсон`} value={found(2)} />
+      </StatTiles>
       <form
         role="search"
         aria-label="Төслийн хайлт ба шүүлтүүр"
-        className="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-4"
+        className="grid gap-3 rounded-xl border border-line bg-surface p-4 shadow-card sm:grid-cols-2 sm:items-end lg:sticky lg:top-18 lg:z-10 lg:grid-cols-4"
         onSubmit={(e) => e.preventDefault()}
       >
         <div className="sm:col-span-2 lg:col-span-3">
@@ -170,9 +182,20 @@ export function ProjectList({
         />
       </form>
       <div className="grid gap-1">
-        <p role="status" className="m-0 text-small text-fg-muted">
-          {shown.length} төсөл
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p role="status" className="m-0 text-small text-fg-muted">
+            {shown.length} төсөл
+          </p>
+          {active ? (
+            <button
+              type="button"
+              onClick={reset}
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full border border-line bg-surface px-3 font-[inherit] text-small font-medium text-fg hover:bg-surface-muted"
+            >
+              <X aria-hidden="true" size={14} /> Шүүлтүүр арилгах
+            </button>
+          ) : null}
+        </div>
         {fromName ? (
           <p className="m-0 max-w-[65ch] text-small text-fg-muted">
             Хороог төслийн нэрээс уншсан. Хэд хэдэн хороо нэрлэсэн төсөл хороо бүрийн шүүлтэд гарна; нэрэнд нь хороо
@@ -181,11 +204,23 @@ export function ProjectList({
         ) : null}
       </div>
       {shown.length > 0 ? (
-        <ul className="m-0 list-none overflow-hidden rounded-xl border border-line bg-surface shadow-card p-0">
-          {shown.map((p) => (
-            <ProjectRow key={p.slug} project={p} showDistrict={districts !== undefined} />
-          ))}
-        </ul>
+        <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+          <div
+            aria-hidden="true"
+            className="hidden items-center justify-between gap-6 border-b border-line bg-surface-muted px-6 py-2.5 text-caption tracking-wider text-fg-muted uppercase md:flex"
+          >
+            <span>Төсөл</span>
+            <span className="flex gap-6">
+              <span className="w-40">Мөнгөний мөр</span>
+              <span className="w-36 text-right">Төсөвт өртөг</span>
+            </span>
+          </div>
+          <ul className="m-0 list-none p-0">
+            {shown.map((p) => (
+              <ProjectRow key={p.slug} project={p} showDistrict={districts !== undefined} />
+            ))}
+          </ul>
+        </div>
       ) : (
         <p className="m-0 rounded-xl border border-line bg-surface shadow-card p-4 text-fg-muted sm:p-6">
           Энэ шүүлтэд тохирох төсөл алга.

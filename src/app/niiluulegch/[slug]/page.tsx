@@ -42,7 +42,7 @@ export default async function SupplierPage({ params }: Props) {
   const asOf = formatDate((await getLatestImportRun())?.asOfDate);
 
   return (
-    <div className="grid gap-8">
+    <div className="grid max-w-4xl gap-8">
       <div className="grid gap-2">
         <p className="m-0">
           <Link href="/niiluulegch" block>

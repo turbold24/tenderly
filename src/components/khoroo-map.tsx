@@ -17,7 +17,7 @@ function opacityFor(count: number): number {
   return MAP_STEPS.find((s) => count >= s.min)?.opacity ?? 0;
 }
 
-export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hrefBase = "" }: {
+export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hrefBase = "", selected = null, onSelect }: {
   map: KhorooMap;
   counts: ReadonlyMap<number, number>;
   /** What the drawing is, for screen readers. */
@@ -27,6 +27,9 @@ export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hre
   labelOnly?: ReadonlySet<number>;
   /** The page holding the khoroo lists, when the map is drawn on another page. */
   hrefBase?: string;
+  /** With onSelect a click selects the khoroo and does not jump to its list; `selected` is outlined. */
+  selected?: number | null;
+  onSelect?: (khoroo: number) => void;
 }) {
   return (
     <svg viewBox={`-4 -4 ${map.width + 8} ${map.height + 8}`} role="img" aria-label={label} className="block h-auto w-full">
@@ -34,7 +37,21 @@ export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hre
         const count = counts.get(s.number) ?? 0;
         const fits = labelOnly ? labelOnly.has(s.number) : s.width >= fontSize * 1.5 && s.height >= fontSize * 1.2;
         return (
-          <a key={s.number} href={`${hrefBase}#khoroo-${s.number}`} aria-label={`${s.number}-р хороо: ${count} төсөл`} className="group">
+          <a
+            key={s.number}
+            href={`${hrefBase}#khoroo-${s.number}`}
+            aria-label={`${s.number}-р хороо: ${count} төсөл`}
+            aria-current={selected === s.number ? "true" : undefined}
+            onClick={
+              onSelect
+                ? (e) => {
+                    e.preventDefault();
+                    onSelect(s.number);
+                  }
+                : undefined
+            }
+            className="group"
+          >
             <title>{`${s.number}-р хороо: ${count} төсөл`}</title>
             <path d={s.path} fillRule="evenodd" className="fill-surface-muted" />
             <path
@@ -43,7 +60,7 @@ export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hre
               fillOpacity={opacityFor(count)}
               strokeWidth={1.2}
               vectorEffect="non-scaling-stroke"
-              className="fill-brand stroke-line-strong group-hover:stroke-fg group-focus-visible:stroke-fg"
+              className="fill-brand stroke-line-strong group-hover:stroke-fg group-focus-visible:stroke-fg group-aria-[current]:stroke-fg group-aria-[current]:stroke-[3px]"
             />
             {fits ? (
               <text
