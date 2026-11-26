@@ -11,14 +11,17 @@ import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/cx";
 import { Button } from "./button";
 
-type NavItem = { href: string; label: string };
+/** `also`: other pages this item stands for, so it reads as current there too. */
+type NavItem = { href: string; label: string; also?: string[] };
 
 const LINK =
   "inline-flex min-h-11 items-center rounded-md px-3 text-[15px] leading-5 font-medium text-fg no-underline hover:bg-surface-muted " +
-  "aria-[current=page]:font-bold aria-[current=page]:underline aria-[current=page]:decoration-brand aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[6px]";
+  "aria-[current]:font-bold aria-[current]:underline aria-[current]:decoration-brand aria-[current]:decoration-2 aria-[current]:underline-offset-[6px]";
 
-function isCurrent(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+function isCurrent(pathname: string, item: NavItem) {
+  return [item.href, ...(item.also ?? [])].some((href) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`),
+  );
 }
 
 export function SiteNav({ items }: { items: NavItem[] }) {
@@ -52,7 +55,7 @@ export function SiteNav({ items }: { items: NavItem[] }) {
   const links = (className: string) =>
     items.map((item) => (
       <li key={item.href}>
-        <NextLink href={item.href} className={className} aria-current={isCurrent(pathname, item.href) ? "page" : undefined}>
+        <NextLink href={item.href} className={className} aria-current={isCurrent(pathname, item) ? (pathname === item.href ? "page" : "true") : undefined}>
           {item.label}
         </NextLink>
       </li>

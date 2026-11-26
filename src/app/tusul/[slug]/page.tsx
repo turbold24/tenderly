@@ -37,7 +37,7 @@ export default async function ProjectPage({ params }: Props) {
     <div className="grid gap-8">
       <div className="grid gap-2">
         <p className="m-0">
-          <Link href="/" block>
+          <Link href="/tusul" block>
             Бүх төсөл рүү буцах
           </Link>
         </p>

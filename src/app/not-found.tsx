@@ -5,7 +5,7 @@ export default function NotFound() {
     <div className="grid justify-items-start gap-3">
       <h1 className="m-0 text-h2">Хуудас олдсонгүй</h1>
       <p className="m-0">Ийм төсөл манай өгөгдөлд алга.</p>
-      <Link href="/" block>
+      <Link href="/tusul" block>
         Бүх төсөл рүү буцах
       </Link>
     </div>

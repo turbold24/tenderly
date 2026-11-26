@@ -34,9 +34,15 @@ Production: `pnpm build` (needs no database) then `pnpm start`, with
 
 Pages (UI copy in Mongolian):
 
-- `/` — what the site is, totals (projects, effective total-cost budget per
-  budget level, projects with a fired "Анхаарал шаардсан" signal) and the
-  project list with a khoroo filter.
+- `/` — the overview: what the site is, totals (projects, effective
+  total-cost budget per budget level, projects with a fired "Анхаарал
+  шаардсан" signal), how many projects have data at each of the four steps,
+  a preview of the khoroo map, and the largest projects and suppliers.
+- `/tusul` — the project list with search, filters (khoroo, signal,
+  search status, step with data) and a sort by number or total cost. Until
+  the sheet has khoroo codes, the khoroo filter uses the numbers read from
+  project names, as the map does. `/tusul?alkham=<budget|tender|contract|funding>`
+  preselects the step filter; the home page's step cards link this way.
 - `/tusul/<project_id in lower case>` — one project: budget, tender,
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
   then its signals.
@@ -86,6 +92,9 @@ the reader fills in the addressee and their own name and sends it themselves.
   closest indicator in Cardinal, the Open Contracting Partnership's red-flag
   library (`src/lib/signals/methodology.ts`). Three rules map to a Cardinal
   indicator (R003, R018, R036); the rest have none and say why.
+
+The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachlal` and
+`/burdel` share a row of tabs at the top (`src/components/data-tabs.tsx`).
 
 - `/burdel` — data coverage: how many projects have each step of the money
   trail, how many tenders, contracts and bids have the fields the signals

@@ -1,31 +1,35 @@
 "use client";
 
 /**
- * The project index: search, three filters and one card per project.
+ * The project index: search, four filters, a sort order and one compact
+ * row per project.
  * Filtering happens in the browser, so the page reads nothing
- * request-specific; every project is in the server-rendered HTML.
+ * request-specific; every project is in the server-rendered HTML. A link
+ * may preselect the step filter with `?alkham=<step key>`.
  */
 import NextLink from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SearchStatus, SignalCategory } from "@/generated/prisma/enums";
 import { cx } from "@/lib/cx";
-import { STEP_LABELS } from "@/lib/labels";
+import { STEP_LABELS, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 import { SEARCH_STATES, SIGNAL_CATEGORIES, STATES } from "@/lib/states";
 import { STEPS } from "@/lib/steps";
 import { Amount } from "./amount";
 import { Badge, BadgeList } from "./badge";
 import { SearchField, SelectField } from "./field";
 import { CompactTrail } from "./money-trail-stepper";
-import { CARD } from "./card";
+
+export type KhorooOption = { code: string; name: string };
 
 export type ProjectListItem = {
   slug: string;
   id: string;
   name: string;
   fiscalYear: number;
-  /** "" when the project has no admin unit. */
-  khorooCode: string;
-  khorooName: string;
+  /** The project's khoroo(s); empty when none is known. */
+  khoroos: KhorooOption[];
+  /** True when the khoroos were read from the project's name, not recorded. */
+  khorooFromName: boolean;
   /** Төсөв, Тендер, Гэрээ, Санхүүжилтийн гүйцэтгэл; null: nothing recorded. */
   steps: (SearchStatus | null)[];
   /** Categories of the fired signals, in display order. */
@@ -34,37 +38,77 @@ export type ProjectListItem = {
   headline: { label: string; amountMnt: string | null };
 };
 
-export type KhorooOption = { code: string; name: string };
-
 const ALL = "*";
+/** The query parameter a link uses to preselect the step filter. */
+export const STEP_PARAM = "alkham";
+
+const SORTS = [
+  { value: "id", label: "Төслийн дугаараар" },
+  { value: "amount-desc", label: "Өртөг ихээс бага" },
+  { value: "amount-asc", label: "Өртөг багаас их" },
+] as const;
+type Sort = (typeof SORTS)[number]["value"];
+
+/** Orders by the headline amount; a project with no known amount goes last either way. */
+function byAmount(direction: 1 | -1) {
+  return (a: ProjectListItem, b: ProjectListItem) => {
+    const x = a.headline.amountMnt;
+    const y = b.headline.amountMnt;
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    const [p, q] = [BigInt(x), BigInt(y)];
+    return p === q ? 0 : p < q ? -direction : direction;
+  };
+}
 
 export function ProjectList({ items, khoroos }: { items: ProjectListItem[]; khoroos: KhorooOption[] }) {
   const [query, setQuery] = useState("");
   const [khoroo, setKhoroo] = useState(ALL);
   const [signal, setSignal] = useState(ALL);
   const [search, setSearch] = useState(ALL);
+  const [step, setStep] = useState(ALL);
+  const [sort, setSort] = useState<Sort>("id");
+
+  // Read after hydration, so the server-rendered list stays complete.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get(STEP_PARAM);
+    if (STEPS.some((s) => s.key === wanted)) setStep(wanted as string);
+  }, []);
+  const stepIndex = STEPS.findIndex((s) => s.key === step);
 
   const q = query.trim().toLocaleLowerCase("mn");
-  const shown = items.filter(
+  const filtered = items.filter(
     (p) =>
       (q === "" || p.name.toLocaleLowerCase("mn").includes(q) || p.id.toLocaleLowerCase("mn").includes(q)) &&
-      (khoroo === ALL || p.khorooCode === khoroo) &&
+      (khoroo === ALL || (khoroo === "" ? p.khoroos.length === 0 : p.khoroos.some((k) => k.code === khoroo))) &&
       (signal === ALL || p.categories.includes(signal as SignalCategory)) &&
-      (search === ALL || p.steps.includes(search as SearchStatus)),
+      (search === ALL || p.steps.includes(search as SearchStatus)) &&
+      (stepIndex === -1 || p.steps[stepIndex] === "FOUND"),
   );
+  // The items arrive in project-number order.
+  const shown = sort === "id" ? filtered : [...filtered].sort(byAmount(sort === "amount-asc" ? 1 : -1));
+  const fromName = items.some((p) => p.khorooFromName && p.khoroos.length > 0);
 
   return (
     <section aria-labelledby="projects" className="grid gap-4">
-      <h2 id="projects" className="m-0 text-h2">
+      <h1 id="projects" className="m-0 text-h1">
         Төслүүд
-      </h2>
+      </h1>
       <form
         role="search"
         aria-label="Төслийн хайлт ба шүүлтүүр"
-        className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] sm:items-end"
+        className="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-4"
         onSubmit={(e) => e.preventDefault()}
       >
-        <SearchField id="q" label="Төсөл хайх" placeholder="Төслийн нэрээр хайх" value={query} onChange={setQuery} />
+        <div className="sm:col-span-2 lg:col-span-3">
+          <SearchField id="q" label="Төсөл хайх" placeholder="Төслийн нэр, дугаараар хайх" value={query} onChange={setQuery} />
+        </div>
+        <SelectField
+          id="sort"
+          label="Эрэмбэ"
+          value={sort}
+          onChange={(value) => setSort(value as Sort)}
+          options={SORTS.map((s) => ({ value: s.value, label: s.label }))}
+        />
         <SelectField
           id="khoroo"
           label="Хороо"
@@ -86,41 +130,77 @@ export function ProjectList({ items, khoroos }: { items: ProjectListItem[]; khor
           onChange={setSearch}
           options={[{ value: ALL, label: "Бүгд" }, ...SEARCH_STATES.map((s) => ({ value: s, label: STATES[s].label }))]}
         />
+        <SelectField
+          id="step"
+          label="Мэдээлэл олдсон алхам"
+          value={step}
+          onChange={setStep}
+          options={[{ value: ALL, label: "Бүгд" }, ...STEPS.map((s) => ({ value: s.key, label: STEP_LABELS[s.key] }))]}
+        />
       </form>
-      <p role="status" className="m-0 text-small text-fg-muted">
-        {shown.length} төсөл
-      </p>
-      <ul className="m-0 grid list-none gap-3 p-0">
-        {shown.map((p) => (
-          <ProjectRow key={p.slug} project={p} />
-        ))}
-      </ul>
+      <div className="grid gap-1">
+        <p role="status" className="m-0 text-small text-fg-muted">
+          {shown.length} төсөл
+        </p>
+        {fromName ? (
+          <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+            Хороог төслийн нэрээс уншсан. Хэд хэдэн хороо нэрлэсэн төсөл хороо бүрийн шүүлтэд гарна; нэрэнд нь хороо
+            бичигдээгүй төсөл «{UNKNOWN_ADMIN_UNIT}»-д орно.
+          </p>
+        ) : null}
+      </div>
+      {shown.length > 0 ? (
+        <ul className="m-0 list-none overflow-hidden rounded-lg border border-line bg-surface p-0">
+          {shown.map((p) => (
+            <ProjectRow key={p.slug} project={p} />
+          ))}
+        </ul>
+      ) : (
+        <p className="m-0 rounded-lg border border-line bg-surface p-4 text-fg-muted sm:p-6">
+          Энэ шүүлтэд тохирох төсөл алга.
+        </p>
+      )}
     </section>
   );
 }
 
 function ProjectRow({ project: p }: { project: ProjectListItem }) {
+  const khoroo =
+    p.khoroos.length === 0
+      ? `Хороо: ${UNKNOWN_ADMIN_UNIT}`
+      : p.khorooFromName
+        ? `${p.khoroos.map((k) => k.name.replace(/-р хороо$/, "")).join(", ")}-р хороо`
+        : p.khoroos.map((k) => k.name).join(", ");
   return (
-    <li className={cx(CARD, "relative grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-start sm:gap-x-6")}>
-      <div className="grid gap-2">
-        <h3 className="m-0 text-h4">
+    <li
+      className={cx(
+        "relative grid gap-x-6 gap-y-2 border-t border-line px-4 py-3 first:border-t-0 hover:bg-surface-muted sm:px-6",
+        "md:grid-cols-[minmax(0,1fr)_auto] md:items-center",
+      )}
+    >
+      <div className="grid gap-1">
+        <h2 className="m-0 text-body font-semibold">
           <NextLink
             href={`/tusul/${p.slug}`}
-            className="rounded-[2px] text-fg underline decoration-line-strong decoration-1 underline-offset-[3px] after:absolute after:inset-0 after:rounded-lg after:content-[''] hover:decoration-link hover:decoration-2"
+            className="rounded-[2px] text-fg underline decoration-line-strong decoration-1 underline-offset-[3px] after:absolute after:inset-0 after:content-[''] hover:decoration-link hover:decoration-2"
           >
             {p.name}
           </NextLink>
-        </h3>
-        <p className="m-0 text-small text-fg-muted">
-          {p.id} · Хороо: {p.khorooName} · {p.fiscalYear} он
-        </p>
-        {p.categories.length > 0 ? (
-          <BadgeList>{p.categories.map((c) => <Badge key={c} state={c} />)}</BadgeList>
-        ) : null}
+        </h2>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="m-0 text-small text-fg-muted">
+            {p.id} · {khoroo} · {p.fiscalYear} он
+          </p>
+          {p.categories.length > 0 ? (
+            <BadgeList>{p.categories.map((c) => <Badge key={c} state={c} />)}</BadgeList>
+          ) : null}
+        </div>
       </div>
-      <div className="grid gap-3 sm:justify-items-end">
-        <CompactTrail steps={STEPS.map((s, i) => ({ label: STEP_LABELS[s.key], state: p.steps[i] ?? null }))} />
-        <div className="grid text-right">
+      <div className="flex items-center justify-between gap-6 md:justify-end">
+        <div className="w-40 flex-none">
+          <CompactTrail steps={STEPS.map((s, i) => ({ label: STEP_LABELS[s.key], state: p.steps[i] ?? null }))} />
+        </div>
+        <div className="grid flex-none text-right md:w-36">
           <span className="text-[12px] leading-4 text-fg-muted">{p.headline.label}</span>
           <Amount value={p.headline.amountMnt === null ? null : BigInt(p.headline.amountMnt)} compact />
         </div>

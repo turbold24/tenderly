@@ -4,13 +4,10 @@ import { CARD } from "@/components/card";
 import { KhorooMapLegend, KhorooMapSvg } from "@/components/khoroo-map";
 import { Link } from "@/components/link";
 import { getProjectList } from "@/lib/data/queries";
-import { KHOROO_COUNT, khorooMap, khoroosFromName } from "@/lib/khoroo";
+import { KHOROO_COUNT, OUTER_KHOROOS as OUTER, khorooMap, khoroosFromName } from "@/lib/khoroo";
 import { SIGNAL_CATEGORIES } from "@/lib/states";
 
 export const metadata: Metadata = { title: "Хорооны газрын зураг" };
-
-/** Khoroos far larger than the rest; leaving them out lets the dense centre be drawn large. */
-const OUTER = new Set([11, 20, 33, 35]);
 
 type Row = Awaited<ReturnType<typeof getProjectList>>[number];
 

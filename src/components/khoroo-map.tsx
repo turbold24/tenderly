@@ -17,7 +17,7 @@ function opacityFor(count: number): number {
   return MAP_STEPS.find((s) => count >= s.min)?.opacity ?? 0;
 }
 
-export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly }: {
+export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hrefBase = "" }: {
   map: KhorooMap;
   counts: ReadonlyMap<number, number>;
   /** What the drawing is, for screen readers. */
@@ -25,6 +25,8 @@ export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly }: {
   fontSize?: number;
   /** Label only these khoroos (the overview, where the small ones would overlap). */
   labelOnly?: ReadonlySet<number>;
+  /** The page holding the khoroo lists, when the map is drawn on another page. */
+  hrefBase?: string;
 }) {
   return (
     <svg viewBox={`-4 -4 ${map.width + 8} ${map.height + 8}`} role="img" aria-label={label} className="block h-auto w-full">
@@ -32,7 +34,7 @@ export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly }: {
         const count = counts.get(s.number) ?? 0;
         const fits = labelOnly ? labelOnly.has(s.number) : s.width >= fontSize * 1.5 && s.height >= fontSize * 1.2;
         return (
-          <a key={s.number} href={`#khoroo-${s.number}`} aria-label={`${s.number}-р хороо: ${count} төсөл`} className="group">
+          <a key={s.number} href={`${hrefBase}#khoroo-${s.number}`} aria-label={`${s.number}-р хороо: ${count} төсөл`} className="group">
             <title>{`${s.number}-р хороо: ${count} төсөл`}</title>
             <path d={s.path} fillRule="evenodd" className="fill-surface-muted" />
             <path

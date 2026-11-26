@@ -5,12 +5,16 @@
  * khoroo appears is the project's name as the budget annex writes it
  * ("… 10 дугаар хороо", "… 20, 33 дугаар хороо"). khoroosFromName reads
  * exactly that and nothing else: a name without the word "хороо" gives no
- * khoroo, and the page says the numbers were read from names. It is a
- * display aid for the map only; no signal or total uses it.
+ * khoroo, and the pages say the numbers were read from names. It is a
+ * display aid for the map and the project list's khoroo filter only; no
+ * signal or total uses it.
  */
 import boundaries from "./geo/bayanzurkh-khoroos.json";
 
 export const KHOROO_COUNT = boundaries.khoroos.length;
+
+/** Khoroos far larger than the rest; leaving them out lets the dense centre be drawn large. */
+export const OUTER_KHOROOS: ReadonlySet<number> = new Set([11, 20, 33, 35]);
 
 /** The khoroo numbers written before "хороо" in a name, ascending, without duplicates. */
 export function khoroosFromName(name: string): number[] {

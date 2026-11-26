@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Badge } from "@/components/badge";
 import { CARD } from "@/components/card";
+import { DataTabs } from "@/components/data-tabs";
 import { Link } from "@/components/link";
 import { Facts } from "@/components/step-card";
 import { DISCLAIMER } from "@/lib/labels";
@@ -29,6 +30,7 @@ const PRINCIPLES = [
 export default function MethodologyPage() {
   return (
     <div className="grid gap-8">
+      <DataTabs current="/argachlal" />
       <div className="grid gap-2">
         <h1 className="m-0 text-h1">Аргачлал</h1>
         <p className="m-0 max-w-[65ch]">
