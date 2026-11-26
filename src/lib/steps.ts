@@ -17,6 +17,9 @@ export const STEPS: { key: StepKey; number: number; anchor: string }[] = [
   { key: "funding", number: 4, anchor: "sanhuujilt" },
 ];
 
+/** The query parameter a link uses to preselect the project list's step filter. */
+export const STEP_PARAM = "alkham";
+
 /**
  * A step's state: FOUND when it has rows, else what the search recorded.
  * null means nothing was recorded about a search (the budget step has no

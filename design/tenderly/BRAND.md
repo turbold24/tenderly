@@ -119,7 +119,7 @@ Every state is an icon plus a label plus a colour. Colour alone never carries a 
 - Where the name cannot fit (site icon, app icon, avatar) use the "T." monogram: the `tenderly-monogram` files. `logo/icon.svg` is the site icon; it follows the browser's theme.
 - Keep clear space of half the cap height on every side. Smallest wordmark: 16px high. Smallest monogram: 16px.
 - The full stop is the only coloured part. Do not colour a letter, recolour the stop, outline, rotate or add effects. Do not retype the name in live text: it is outlined artwork.
-- The header shows the wordmark alone and stays at the top of the page. The tagline "Төсвөөс санхүүжилт хүртэлх мөнгөний мөр" sits under the wordmark in the footer.
+- The header stays at the top of the page. It shows the wordmark, then the scope switcher (the city or one district), the main links, the search button and the "Төслүүд үзэх" button; each control is at least 44px high. The tagline "Төсвөөс санхүүжилт хүртэлх мөнгөний мөр" sits under the wordmark in the footer.
 
 ## Scope
 

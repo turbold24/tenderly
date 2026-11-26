@@ -21,7 +21,7 @@ import { SiteSearch } from "./site-search";
 type NavItem = { href: string; label: string; also?: string[]; exact?: boolean };
 
 const LINK =
-  "inline-flex min-h-10 items-center rounded-md px-3 text-small font-medium text-fg-muted no-underline hover:bg-surface-muted hover:text-fg " +
+  "inline-flex min-h-11 items-center rounded-md px-3 text-small font-medium text-fg-muted no-underline hover:bg-surface-muted hover:text-fg " +
   "aria-[current]:bg-brand-soft aria-[current]:font-semibold aria-[current]:text-link";
 
 function isCurrent(pathname: string, item: NavItem) {
@@ -94,7 +94,7 @@ export function SiteNav() {
         <SiteSearch />
         <NextLink
           href={projects.href}
-          className="hidden min-h-10 items-center gap-2 rounded-lg bg-brand px-4 text-small font-semibold text-on-brand no-underline shadow-card hover:bg-brand-hover sm:inline-flex"
+          className="hidden min-h-11 items-center gap-2 rounded-lg bg-brand px-4 text-small font-semibold text-on-brand no-underline shadow-card hover:bg-brand-hover sm:inline-flex"
         >
           Төслүүд үзэх <ArrowRight aria-hidden="true" size={16} />
         </NextLink>

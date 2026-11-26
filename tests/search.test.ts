@@ -91,6 +91,13 @@ describe("switchScopePath", () => {
     expect(switchScopePath("/argachlal", bzd)).toBe("/duureg/bzd/burdel");
   });
 
+  it("carries the step filter between project lists only", () => {
+    expect(switchScopePath("/tusul", bzd, "?alkham=tender")).toBe("/duureg/bzd/tusul?alkham=tender");
+    expect(switchScopePath("/duureg/bzd/tusul", undefined, "?alkham=contract&x=1")).toBe("/tusul?alkham=contract");
+    expect(switchScopePath("/niiluulegch", bzd, "?alkham=tender")).toBe("/duureg/bzd/niiluulegch");
+    expect(switchScopePath("/tusul", bzd, "")).toBe("/duureg/bzd/tusul");
+  });
+
   it("stays put when the scope does not change", () => {
     expect(switchScopePath("/argachlal", undefined)).toBe("/argachlal");
     expect(switchScopePath("/duureg/bzd/burdel", bzd)).toBe("/duureg/bzd/burdel");
