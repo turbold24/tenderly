@@ -2,9 +2,10 @@ import { ArrowLeft, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArticleBody } from "@/components/article-body";
+import { ArticleImage } from "@/components/article-image";
 import { ArticleMeta, FIXTURE_LABEL } from "@/components/article-card";
 import { Link } from "@/components/link";
-import { getArticle } from "@/lib/articles";
+import { articleImageUrl, getArticle } from "@/lib/articles";
 import { DISCLAIMER } from "@/lib/labels";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -15,6 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: article.title,
     description: article.excerpt,
+    openGraph: article.cover ? { images: [{ url: articleImageUrl(article.cover, 1200, 1200 / 630), width: 1200, height: 630 }] } : undefined,
     // Samples written by AI stay out of search engines.
     robots: article.isFixture ? { index: false, follow: false } : undefined,
   };
@@ -38,6 +40,16 @@ export default async function ArticlePage({ params }: Props) {
         <h1 className="m-0 text-h1 sm:text-[32px] sm:leading-10">{article.title}</h1>
         <p className="m-0 text-fg-muted sm:text-[18px] sm:leading-7">{article.excerpt}</p>
       </header>
+
+      {article.cover ? (
+        <ArticleImage
+          image={article.cover}
+          aspect={16 / 9}
+          sizes="(min-width: 768px) 70ch, 100vw"
+          eager
+          className="max-w-[70ch] rounded-xl border border-line"
+        />
+      ) : null}
 
       {article.isFixture ? (
         <aside

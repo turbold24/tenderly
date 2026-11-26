@@ -23,6 +23,9 @@ importers:
       '@sanity/client':
         specifier: ^8.17.0
         version: 8.17.0(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
+      '@sanity/image-url':
+        specifier: ^2.2.0
+        version: 2.2.0
       csv-parse:
         specifier: ^7.0.3
         version: 7.0.3

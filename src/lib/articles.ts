@@ -8,7 +8,17 @@
  */
 import type { PortableTextBlock } from "@portabletext/react";
 import { type SanityClient, createClient } from "@sanity/client";
+import { createImageUrlBuilder } from "@sanity/image-url";
 import { cache } from "react";
+
+/** An image as stored in Sanity, with the author's crop and focus point and the original's size. */
+export type ArticleImage = {
+  asset: { _ref: string };
+  crop?: { top: number; bottom: number; left: number; right: number };
+  hotspot?: { x: number; y: number; height: number; width: number };
+  alt: string;
+  dimensions: { width: number; height: number } | null;
+};
 
 export type ArticleSummary = {
   slug: string;
@@ -21,6 +31,7 @@ export type ArticleSummary = {
   /** A sample written by AI: labelled on the page and kept out of search engines. */
   isFixture: boolean;
   author: { name: string; role: string | null } | null;
+  cover: ArticleImage | null;
 };
 
 export type Article = ArticleSummary & {
@@ -29,6 +40,8 @@ export type Article = ArticleSummary & {
   body: PortableTextBlock[];
 };
 
+const IMAGE = `asset, crop, hotspot, "alt": coalesce(alt, ""), "dimensions": asset->metadata.dimensions{ width, height }`;
+
 const SUMMARY = `
   "slug": slug.current,
   title,
@@ -36,13 +49,31 @@ const SUMMARY = `
   publishedAt,
   "districtCode": coalesce(districtCode, null),
   "isFixture": coalesce(isFixture, false),
-  "author": author->{ name, "role": coalesce(role, null) }
+  "author": author->{ name, "role": coalesce(role, null) },
+  "cover": select(defined(coverImage.asset) => coverImage{ ${IMAGE} }, null)
 `;
 
 const PUBLISHED = `_type == "article" && defined(slug.current) && defined(title) && publishedAt <= now()`;
 
 const LIST_QUERY = `*[${PUBLISHED}] | order(publishedAt desc)[0...$limit]{${SUMMARY}}`;
-const ONE_QUERY = `*[${PUBLISHED} && slug.current == $slug][0]{${SUMMARY}, "dataAsOf": coalesce(dataAsOf, null), "body": coalesce(body, [])}`;
+const ONE_QUERY = `*[${PUBLISHED} && slug.current == $slug][0]{${SUMMARY}, "dataAsOf": coalesce(dataAsOf, null), "body": coalesce(body[]{ ..., _type == "image" => { ${IMAGE}, "caption": coalesce(caption, null) } }, [])}`;
+
+function dataset(): string {
+  return process.env.SANITY_DATASET || "production";
+}
+
+/**
+ * The address of an image on Sanity's image CDN at the given width, cut to
+ * `aspect` (width / height) around the author's focus point when given.
+ * `auto=format` serves WebP or AVIF to browsers that take it.
+ */
+export function articleImageUrl(image: ArticleImage, width: number, aspect?: number): string {
+  const builder = createImageUrlBuilder({ projectId: process.env.SANITY_PROJECT_ID ?? "", dataset: dataset() })
+    .image(image)
+    .width(width)
+    .auto("format");
+  return (aspect ? builder.height(Math.round(width / aspect)).fit("crop") : builder).url();
+}
 
 let client: SanityClient | null | undefined;
 
@@ -52,7 +83,7 @@ function getClient(): SanityClient | null {
   client = projectId
     ? createClient({
         projectId,
-        dataset: process.env.SANITY_DATASET || "production",
+        dataset: dataset(),
         apiVersion: "2026-11-01",
         useCdn: true,
         perspective: "published",
