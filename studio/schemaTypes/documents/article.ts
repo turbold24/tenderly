@@ -29,6 +29,19 @@ function slugify(input: string): string {
     .slice(0, 80);
 }
 
+/** Read aloud by screen readers and shown if the image fails to load. Required once an image is chosen. */
+const altField = defineField({
+  name: "alt",
+  title: "Зургийн тайлбар (alt)",
+  type: "string",
+  description: "Зураг дээр юу байгааг нэг өгүүлбэрээр. Хараагүй уншигчид дэлгэц уншигчаар сонсоно.",
+  validation: (rule) =>
+    rule.custom((value, context) => {
+      const parent = context.parent as { asset?: unknown } | undefined;
+      return parent?.asset && !value ? "Зурагтай бол тайлбар заавал бичнэ" : true;
+    }),
+});
+
 export const article = defineType({
   name: "article",
   title: "Нийтлэл",
@@ -50,6 +63,14 @@ export const article = defineType({
       rows: 3,
       description: "Жагсаалт болон хайлтын үр дүнд харагдана.",
       validation: (rule) => rule.required().max(240),
+    }),
+    defineField({
+      name: "coverImage",
+      title: "Нүүр зураг",
+      type: "image",
+      description: "Нийтлэлийн дээд хэсэг болон жагсаалтад 16:9 харьцаагаар харагдана. Заавал биш.",
+      options: { hotspot: true },
+      fields: [altField],
     }),
     defineField({ name: "publishedAt", title: "Нийтэлсэн огноо", type: "datetime", validation: (rule) => rule.required() }),
     defineField({ name: "author", title: "Зохиогч", type: "reference", to: [{ type: "author" }] }),
@@ -116,14 +137,21 @@ export const article = defineType({
             ],
           },
         }),
+        defineArrayMember({
+          type: "image",
+          title: "Зураг",
+          options: { hotspot: true },
+          fields: [altField, defineField({ name: "caption", title: "Зургийн доорх бичвэр", type: "string" })],
+        }),
       ],
     }),
   ],
   orderings: [{ title: "Шинэ нь эхэндээ", name: "publishedDesc", by: [{ field: "publishedAt", direction: "desc" }] }],
   preview: {
-    select: { title: "title", publishedAt: "publishedAt", isFixture: "isFixture" },
-    prepare: ({ title, publishedAt, isFixture }) => ({
+    select: { title: "title", publishedAt: "publishedAt", isFixture: "isFixture", media: "coverImage" },
+    prepare: ({ title, publishedAt, isFixture, media }) => ({
       title,
+      media,
       subtitle: [publishedAt?.slice(0, 10), isFixture ? "Жишээ (AI)" : null].filter(Boolean).join(" · "),
     }),
   },

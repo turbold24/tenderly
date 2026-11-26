@@ -172,8 +172,13 @@ pnpm --filter tenderly-studio deploy   # publish it to Sanity's hosting
   `production`) at run time. Unset, the section is empty and the home page
   leaves it out; `pnpm build` needs neither.
 - The schema is `studio/schemaTypes/documents/article.ts`: title, slug,
-  excerpt, publication date, optional author and district, the data date its
-  numbers were taken at, and a Portable Text body.
+  excerpt, optional cover image, publication date, optional author and
+  district, the data date its numbers were taken at, and a Portable Text body
+  that may hold images with captions. Every image needs alt text.
+- Images come from Sanity's image CDN at a few widths
+  (`src/components/article-image.tsx`). The cover is cut to 16:9 around the
+  focus point the author sets in the Studio; images in the body keep their
+  shape.
 - **Sample articles.** An article with `isFixture` on was written by AI. The
   page says so in a box under the title, the list tags it, and it is served
   with `noindex`. The three there now were written from the data of

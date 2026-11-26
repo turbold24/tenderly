@@ -1,9 +1,10 @@
 /**
- * An article in a list: its date and district, the title (the whole card is
+ * An article in a list: its cover image if it has one, its date and district, the title (the whole card is
  * its link) and the excerpt. FixtureTag marks a sample written by AI.
  */
 import { Sparkles } from "lucide-react";
 import NextLink from "next/link";
+import { ArticleImage } from "@/components/article-image";
 import { CARD } from "@/components/card";
 import type { ArticleSummary } from "@/lib/articles";
 import { cx } from "@/lib/cx";
@@ -47,6 +48,14 @@ export function ArticleMeta({ article }: { article: ArticleSummary }) {
 export function ArticleCard({ article, headingLevel: Heading = "h2" }: { article: ArticleSummary; headingLevel?: "h2" | "h3" }) {
   return (
     <li className={cx(CARD, "relative grid content-start gap-3 hover:border-line-strong")}>
+      {article.cover ? (
+        <ArticleImage
+          image={article.cover}
+          aspect={16 / 9}
+          sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
+          className="rounded-lg"
+        />
+      ) : null}
       <ArticleMeta article={article} />
       <Heading className="m-0 text-h3">
         <NextLink
