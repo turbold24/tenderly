@@ -7,6 +7,12 @@ money: budget approved → tender → contract → progress. Every fact links to
 source document, and rule-based signals point out things worth checking.
 Signals are prompts to check, never proof of wrongdoing.
 
+Beyond the two pages of Steps 1–4, the site now has supplier pages, a khoroo
+map, a methodology page, a data-coverage page, a per-project JSON download
+and five more signals (see "Signals" and "Pages"). They follow every rule in
+this spec: sources on every fact, REJECTED rows nowhere, no AI, signals as
+prompts to check.
+
 Before writing code: read this whole spec, propose a short plan, list any
 schema changes you would make and why, and ask me about anything ambiguous.
 Then do Step 1 only (see "Order of work").
@@ -19,7 +25,8 @@ elegant.
 
 - Next.js (App Router, TypeScript strict), Tailwind, Prisma, PostgreSQL, zod,
   vitest, pnpm. One app, no separate backend.
-- No auth, no user tables, no admin UI, no cron/queues, no AI features.
+- No auth, no user tables, no admin UI, no cron/queues, no AI features, no
+  map or chart library.
 - Rendering: dynamic server rendering for now. `pnpm build` must succeed with
   no reachable PostgreSQL database; verify this and document the actual
   rendering behaviour in README.md.
@@ -224,12 +231,59 @@ system clock. Never infer the number of bidders from imported Bid rows alone.
    report's calendar year began after the end date (percent is that year's
    cumulative total, so a report later in the same year proves nothing).
 
+Rules 5–8 were added after Step 4. All are ATTENTION, per tender or per
+contract, combined per project like the others.
+
+5. **short-bidding-window**: fewer than `minBiddingDays` (7) whole days from
+   tender.publishedAt to tender.openedAt. NOT_COMPUTABLE if there is no
+   tender, a date is missing, or openedAt is before publishedAt (a data
+   error, not a short window).
+6. **contract-above-tender-budget**: contract.amountMnt >
+   tender.budgetAmountMnt for the tender the contract names. Equal does not
+   fire. NOT_COMPUTABLE if there is no contract, the contract has no usable
+   tender link, the tender budget is missing, or the tender has more than one
+   contract (they may be lots).
+7. **contract-before-tender-opening**: contract.signedAt < tender.openedAt
+   for the tender the contract names. NOT_COMPUTABLE under the same link
+   conditions as rule 6, or when either date is missing. When fired, the page
+   adds that the link or a date may be wrong.
+8. **winner-not-lowest-bid**: bidListStatus is COMPLETE AND exactly one bid
+   isWinner AND some VALID bid has a lower price. Only VALID bids are
+   compared. NOT_COMPUTABLE if the list is not COMPLETE, there is no winner or
+   more than one, or the winner or any VALID bid has no price. When fired, the
+   page adds that the lowest price is not always the award criterion.
+
+Rule 9 is per supplier, not per project, and is **not stored as a Signal
+row**: the supplier page computes it from the contracts it shows
+(`src/lib/signals/supplier-rules.ts`). Home-page signal totals and filters do
+not include it.
+
+9. **repeat-winner** (ATTENTION): the supplier holds contracts on at least
+   `repeatWinnerMinProjects` (2) projects AND their amount is at least
+   `repeatWinnerSharePercent` (10) % of the amount of all recorded contracts.
+   The share is of the contracts recorded here, not of every contract the
+   district signed, and the card says so. NOT_COMPUTABLE if fewer than
+   `repeatWinnerMinContracts` (10) contracts are recorded, the supplier has no
+   contract, or a NOT_FIRED would become FIRED if look-alike names were one
+   company. REJECTED contracts are ignored; a result that changes without the
+   UNVERIFIED ones is flagged like any other signal.
+
+**Supplier identity.** A supplier is the bid and contract rows sharing a
+supplierRegister, or, where no row gives one, the rows spelling supplierName
+the same way, case and spacing aside. A name-only match is said to be one on
+the page. Rows are never merged across the two kinds, and a legal-form word
+("ХХК") is never dropped to make two names equal: such look-alikes are
+listed for each other, not merged.
+
+The thresholds of rules 5 and 9 are defaults that have not been agreed with
+the PM. Changing a threshold needs a re-import for stored rules.
+
 ## Pages (Step 3)
 
 - `/` : one-sentence explanation; totals (projects, total effective
   TOTAL_COST budget, projects with a FIRED ATTENTION signal); project list
   with a khoroo filter (projects without an adminUnitCode are listed under
-  "Тодорхойгүй"). No map yet.
+  "Тодорхойгүй"). The map is its own page (`/gazriin-zurag`).
 - `/tusul/[slug]` : project header; a 4-step timeline (Төсөв, Тендер, Гэрээ,
   Санхүүжилтийн гүйцэтгэл). Each step shows its facts, source link,
   archived-copy link if any, retrievedAt, and a state badge: "Баталгаажсан",
@@ -246,13 +300,47 @@ system clock. Never infer the number of bidders from imported Bid rows alone.
   A signal with basedOnUnverified shows "баталгаажаагүй өгөгдөл дээр
   суурилсан" next to it, linking the source documents in
   unverifiedSourceIds.
+- Every FIRED signal card has an "Энэ талаар лавлах" disclosure: a
+  request-for-information letter built from the signal's wording, inputs and
+  sources (`src/lib/signals/inquiry.ts`) with a copy button. Nothing is sent.
+  The letter asks for an explanation and documents, carries the disclaimer
+  and never states or implies a violation. The addressee is a placeholder.
+- `/tusul/[slug]/data.json` : the project page's data as a JSON download,
+  linked from the page. Same rules as the page: no REJECTED row, UNVERIFIED
+  rows keep their status. Amounts are whole tögrög as strings; financing is
+  named as the share of the year's budget paid, never progress.
+- `/niiluulegch` : every supplier named in a contract or a bid, largest
+  contract total first. `/niiluulegch/[slug]` : one supplier's contracts and
+  bids with their sources, the repeat-winner signal, and look-alike names.
+  Supplier names on a project page link here.
+- `/gazriin-zurag` : the district's 43 khoroos drawn as inline SVG, shaded by
+  the number of projects naming them, each linking to its project list on the
+  same page. While the sheet has no khoroo codes or coordinates, a project's
+  khoroo is read from its name; this is the one place a value is read from
+  free text, the page says so, and no signal, total or filter uses it.
+  Projects whose name has no khoroo are listed separately. The outlines are an
+  unofficial third-party file (`src/lib/geo/README.md`) and are labelled so.
+  Switch to adminUnitCode once the sheet has it.
+- `/argachlal` : methodology. Every rule's firing condition with its
+  thresholds read from `config.ts`, when it cannot be computed, and the
+  closest indicator in Cardinal (the Open Contracting Partnership's red-flag
+  library), or a plain statement that there is none. A rule is mapped only to
+  an indicator that measures the same or a clearly stated nearby thing.
+- `/burdel` : data coverage. Counts, per project, of each money-trail step;
+  per tender, contract and bid, of the fields the signals need; per stored
+  rule, of FIRED / NOT_FIRED / NOT_COMPUTABLE. REJECTED rows are not counted
+  and a blank is never presented as a negative finding.
 - Shared header/footer; the footer shows the data as-of date and the same
   disclaimer. Clean, readable, mobile-first; no component library needed.
 
 ## Out of scope (do not build)
 
-Signals list page, methodology page, CSV export, map, document archiving
-script, tender API fetcher, Telegram bot, chatbots or AI-generated scores.
+Signals list page, CSV export, a map library or street tiles, document
+archiving script, tender API fetcher, Telegram bot, sending anything on a
+reader's behalf, chatbots or AI-generated scores.
+
+(The methodology page and a khoroo map were out of scope for Steps 1–4 and
+were added afterwards; see "Pages".)
 
 ## Tests
 
@@ -265,6 +353,12 @@ bids, tenders with multiple contracts, missing documents, contract
 extensions, handed-over projects, projects not yet started, stale progress
 reports, and all three signal statuses for every rule; UNVERIFIED rows
 counted and flagged, REJECTED rows ignored, in every rule that reads them.
+
+Also covered: supplier identity and grouping, the inquiry letter (every rule
+has its own request; it carries the disclaimer and never accuses), the
+methodology entries (one per rule, thresholds equal to `config.ts`), the
+coverage counts, the JSON export (round-trips as plain JSON, exact amounts),
+and reading khoroo numbers from names.
 
 ## Conventions
 
@@ -291,3 +385,6 @@ how to verify it, and wait for me.
   render.
 - **Step 4**: end-to-end check (import → signals → pages) and deployment
   notes.
+- **After Step 4** (done): supplier pages and repeat-winner, rules 5–8, the
+  inquiry letter, the methodology and data-coverage pages, the JSON download
+  and the khoroo map.

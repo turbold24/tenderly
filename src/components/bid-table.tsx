@@ -6,8 +6,10 @@
  */
 import type { EvaluationStatus } from "@/generated/prisma/enums";
 import { EVALUATION_STATUS } from "@/lib/labels";
+import { supplierIdentity } from "@/lib/suppliers";
 import { Amount } from "./amount";
 import { Tag } from "./badge";
+import { Link } from "./link";
 
 export type BidRow = {
   id: number;
@@ -52,7 +54,9 @@ export function BidTable({ bids }: { bids: BidRow[] }) {
         {bids.map((b) => (
           <tr key={b.id} role="row">
             <td role="cell" className="td-bids__supplier">
-              <span className="break-words">{b.supplierName}</span>
+              <Link href={`/niiluulegch/${supplierIdentity(b).slug}`} className="break-words">
+                {b.supplierName}
+              </Link>
               {b.supplierRegister ? (
                 <span className="block text-[13px] leading-[18px] font-normal text-fg-muted">РД {b.supplierRegister}</span>
               ) : null}

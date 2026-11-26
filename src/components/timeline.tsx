@@ -19,9 +19,11 @@ import {
   TENDER_STATUS,
 } from "@/lib/labels";
 import { STEPS, type StepKey, stepState } from "@/lib/steps";
+import { supplierIdentity } from "@/lib/suppliers";
 import { Amount, Count } from "./amount";
 import { BidTable } from "./bid-table";
 import { FinancingBar } from "./financing-bar";
+import { Link } from "./link";
 import { MoneyTrailStepper, type TrailStep } from "./money-trail-stepper";
 import { SourceLink } from "./source-list";
 import { BlockTitle, Facts, FactsFoot, StepCard } from "./step-card";
@@ -232,7 +234,9 @@ function ContractStep({ project }: { project: ProjectPageData }) {
         const handedOver = c.handedOverAt && c.handoverSourceDocument;
         return (
           <Block key={c.id}>
-            <BlockTitle>{c.supplierName}</BlockTitle>
+            <BlockTitle>
+              <Link href={`/niiluulegch/${supplierIdentity(c).slug}`}>{c.supplierName}</Link>
+            </BlockTitle>
             <Facts
               rows={[
                 ["Гэрээний дүн", <Amount value={c.amountMnt} />],

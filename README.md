@@ -10,7 +10,9 @@ check, never proof of wrongdoing.
 
 Status: **Step 4 of 4** done: data model, import, signals, the two pages,
 an end-to-end check (`pnpm e2e`) and deployment notes (below). Static
-generation is still off, pending approval.
+generation is still off, pending approval. Added since: supplier pages, a
+khoroo map, methodology and data-coverage pages, a per-project JSON download,
+an inquiry letter on fired signals, and five more signals (SPEC.md).
 
 ## Requirements
 
@@ -38,6 +40,72 @@ Pages (UI copy in Mongolian):
 - `/tusul/<project_id in lower case>` — one project: budget, tender,
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
   then its signals.
+
+- `/niiluulegch` — every supplier named in a contract or a bid, largest
+  contract total first.
+- `/niiluulegch/<slug>` — one supplier: its contracts and bids with their
+  sources, and the **repeat-winner** signal. Supplier names on a project page
+  link here.
+
+  A supplier is the rows sharing a register number (`rd-<register>`), or,
+  where no row gives one, the rows spelling the name the same way, case and
+  spacing aside (`n-<hash>`; the page says the match is by name only). Names
+  that differ only by legal form ("… ХХК") are listed as look-alikes and
+  never merged.
+
+  repeat-winner (`src/lib/signals/supplier-rules.ts`, thresholds in
+  `config.ts`) fires when the supplier holds contracts on at least 2 projects
+  and they are at least 10% of the amount of all recorded contracts. It is
+  not computed while fewer than 10 contracts are recorded, or when look-alike
+  names would turn a "not fired" into "fired". The share is of the contracts
+  recorded here, not of every contract the district signed, and the card says
+  so. It is computed when the page renders, not stored as a `Signal` row, so
+  the home page's signal totals and filters do not include it.
+
+Four more project signals were added after the spec's four (all ATTENTION,
+`src/lib/signals/rules.ts`, rules 5-8; stored like the others, so they need a
+re-import to appear):
+
+| Rule | Fires when | Not computable when |
+| ---- | ---------- | ------------------- |
+| `short-bidding-window` | fewer than 7 days between a tender's `publishedAt` and `openedAt` | a date is missing, or the opening is dated before the publication |
+| `contract-above-tender-budget` | a contract's amount is greater than the budget of the tender it names | no tender link, no tender budget, or several contracts on one tender |
+| `contract-before-tender-opening` | a contract's `signedAt` is before its tender's `openedAt` | no link, a missing date, or several contracts on one tender |
+| `winner-not-lowest-bid` | the bid list is `COMPLETE`, one bid is the winner and a `VALID` bid is priced below it | the list is not `COMPLETE`, no or several winners, or a `VALID` bid has no price |
+
+The 7-day threshold is a default that has not been agreed with the PM or
+checked against the procurement law.
+
+Every **fired** signal card has an "Энэ талаар лавлах" disclosure: a
+request-for-information letter built from the signal's wording, inputs and
+sources (`src/lib/signals/inquiry.ts`), with a copy button. Nothing is sent;
+the reader fills in the addressee and their own name and sends it themselves.
+
+- `/argachlal` — methodology: every signal's firing condition with its
+  thresholds (read from `config.ts`), when it cannot be computed, and the
+  closest indicator in Cardinal, the Open Contracting Partnership's red-flag
+  library (`src/lib/signals/methodology.ts`). Three rules map to a Cardinal
+  indicator (R003, R018, R036); the rest have none and say why.
+
+- `/burdel` — data coverage: how many projects have each step of the money
+  trail, how many tenders, contracts and bids have the fields the signals
+  need, and per rule how many projects fired, did not fire or could not be
+  computed (`src/lib/data/coverage.ts`). REJECTED rows are not counted.
+
+- `/tusul/<slug>/data.json` — the project page's data as a JSON download
+  (`src/lib/data/export.ts`): budget lines, tenders with bids, contracts,
+  financing reports, signals with their wording and raw inputs, and the
+  source documents. No REJECTED row is in it. Amounts are whole tögrög as
+  strings; dates are `YYYY-MM-DD`. The project page links to it.
+
+- `/gazriin-zurag` — khoroo map: Bayanzurkh's 43 khoroos shaded by the number
+  of projects naming them, with each khoroo's projects listed below. No
+  project has a khoroo code or coordinates yet, so the khoroo is read from
+  the project's name (`khoroosFromName` in `src/lib/khoroo.ts`); projects
+  whose name has no khoroo are listed separately, and a project naming
+  several khoroos counts in each. The outlines are unofficial
+  (`src/lib/geo/README.md`). The map is a display aid only: no signal or
+  total uses it.
 
 ## Importing data
 

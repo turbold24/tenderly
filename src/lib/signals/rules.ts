@@ -1,5 +1,5 @@
 /**
- * The four signal rules (SPEC.md, "Signals"). Each sees one project's facts
+ * The project signal rules (SPEC.md, "Signals", plus rules 5-8 below). Each sees one project's facts
  * with REJECTED rows already removed (engine.ts) and returns FIRED,
  * NOT_FIRED or NOT_COMPUTABLE plus the values it used.
  *
@@ -323,4 +323,213 @@ export function fundingAfterEnd(reports: ProgressFact[], effectiveEnd: Date): Pr
     .sort((a, b) => a.reportDate.getTime() - b.reportDate.getTime());
 }
 
-export const RULES: readonly Rule[] = [tenderUnverified, progressStale, weakCompetitionNearBudget, possiblyOverdue];
+// ------------------------------------------------------------------- rule 5
+
+/**
+ * short-bidding-window (ATTENTION), per tender: fewer than minBiddingDays
+ * whole days between publishedAt and openedAt. Not computable without both
+ * dates, or when the opening is dated before the publication (a data error,
+ * not a short window).
+ */
+export const shortBiddingWindow: Rule = {
+  id: "short-bidding-window",
+  version: 1,
+  category: "ATTENTION",
+  evaluate(facts) {
+    const minDays = SIGNAL_CONFIG.minBiddingDays;
+    if (facts.tenders.length === 0) return notComputable("no_tender", { minDays, tenders: [] }, []);
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (t.publishedAt === null || t.openedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_tender_dates";
+      } else if (t.openedAt.getTime() < t.publishedAt.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "tender_dates_inconsistent";
+      } else {
+        days = Math.floor((t.openedAt.getTime() - t.publishedAt.getTime()) / DAY_MS);
+        status = days < minDays ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: { tenderId: t.id, publishedAt: iso(t.publishedAt), openedAt: iso(t.openedAt), days, status, reason },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { minDays, tenders: items.map((i) => i.inputs) }, evidence: facts.tenders.map(tenderEvidence) };
+  },
+};
+
+// ---------------------------------------------------------- rules 6 and 7
+
+type LinkedContract = { contract: ContractFact; tender: TenderFact | null; reason: string | null };
+
+/**
+ * Each contract with the tender it names. A contract is compared with a
+ * tender only through its own tenderId, and only when it is that tender's
+ * single contract: several contracts on one tender may be lots, and neither
+ * their amounts nor their dates can be set against the whole tender.
+ */
+function linkContracts(facts: ProjectFacts): LinkedContract[] {
+  return facts.contracts.map((contract) => {
+    if (contract.tenderId === null) return { contract, tender: null, reason: "no_tender_link" };
+    const tender = facts.tenders.find((t) => t.id === contract.tenderId) ?? null;
+    if (tender === null) return { contract, tender: null, reason: "no_tender_link" };
+    const siblings = facts.contracts.filter((c) => c.tenderId === contract.tenderId).length;
+    return siblings > 1 ? { contract, tender, reason: "multiple_contracts" } : { contract, tender, reason: null };
+  });
+}
+
+function linkedEvidence(links: LinkedContract[]): Evidence[] {
+  const tenders = new Map(links.flatMap((l) => (l.tender ? [[l.tender.id, l.tender] as const] : [])));
+  return [...links.map((l) => contractEvidence(l.contract)), ...[...tenders.values()].map(tenderEvidence)];
+}
+
+/**
+ * contract-above-tender-budget (ATTENTION), per contract: the contract
+ * amount is greater than the budget of the tender it names. Equal amounts do
+ * not fire.
+ */
+export const contractAboveTenderBudget: Rule = {
+  id: "contract-above-tender-budget",
+  version: 1,
+  category: "ATTENTION",
+  evaluate(facts) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const links = linkContracts(facts);
+    const items = links.map(({ contract: c, tender, reason: linkReason }) => {
+      const budget = tender?.budgetAmountMnt ?? null;
+      let status: SignalStatus;
+      let reason = linkReason;
+      if (reason !== null) status = "NOT_COMPUTABLE";
+      else if (budget === null || budget <= 0n) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_tender_budget";
+      } else status = c.amountMnt > budget ? "FIRED" : "NOT_FIRED";
+      return {
+        status,
+        reason,
+        inputs: {
+          tenderId: c.tenderId,
+          supplierName: c.supplierName,
+          contractAmountMnt: c.amountMnt.toString(),
+          tenderBudgetMnt: budget?.toString() ?? null,
+          differenceMnt: budget === null ? null : (c.amountMnt - budget).toString(),
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { contracts: items.map((i) => i.inputs) }, evidence: linkedEvidence(links) };
+  },
+};
+
+/**
+ * contract-before-tender-opening (ATTENTION), per contract: the contract is
+ * dated (signedAt) before the opening date of the tender it names. This can
+ * also mean the contract is linked to the wrong tender or a date was entered
+ * wrongly; the wording says so.
+ */
+export const contractBeforeTenderOpening: Rule = {
+  id: "contract-before-tender-opening",
+  version: 1,
+  category: "ATTENTION",
+  evaluate(facts) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const links = linkContracts(facts);
+    const items = links.map(({ contract: c, tender, reason: linkReason }) => {
+      const openedAt = tender?.openedAt ?? null;
+      let status: SignalStatus;
+      let reason = linkReason;
+      if (reason !== null) status = "NOT_COMPUTABLE";
+      else if (c.signedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_signed_date";
+      } else if (openedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_opening_date";
+      } else status = c.signedAt.getTime() < openedAt.getTime() ? "FIRED" : "NOT_FIRED";
+      return {
+        status,
+        reason,
+        inputs: { tenderId: c.tenderId, supplierName: c.supplierName, signedAt: iso(c.signedAt), openedAt: iso(openedAt), status, reason },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { contracts: items.map((i) => i.inputs) }, evidence: linkedEvidence(links) };
+  },
+};
+
+// ------------------------------------------------------------------- rule 8
+
+/**
+ * winner-not-lowest-bid (ATTENTION), per tender: the bid list is COMPLETE,
+ * exactly one bid is marked winner, and some VALID bid is priced below it.
+ * Only VALID bids are compared (an eliminated cheaper bid explains itself),
+ * and every VALID bid must have a price: a missing price could be the lowest.
+ * The lowest price is not always the award criterion, and the wording says so.
+ */
+export const winnerNotLowestBid: Rule = {
+  id: "winner-not-lowest-bid",
+  version: 1,
+  category: "ATTENTION",
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const items = facts.tenders.map((t) => {
+      const winners = t.bids.filter((b) => b.isWinner);
+      const valid = t.bids.filter((b) => b.evaluationStatus === "VALID");
+      const winner = winners.length === 1 ? winners[0]! : null;
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let lowest: (typeof valid)[number] | null = null;
+      if (t.bidListStatus !== "COMPLETE") {
+        status = "NOT_COMPUTABLE";
+        reason = "bid_list_not_complete";
+      } else if (winners.length === 0) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_winner";
+      } else if (winner === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "multiple_winners";
+      } else if (winner.priceMnt === null || valid.some((b) => b.priceMnt === null)) {
+        status = "NOT_COMPUTABLE";
+        reason = "bid_price_missing";
+      } else {
+        for (const b of valid) if (lowest === null || b.priceMnt! < lowest.priceMnt!) lowest = b;
+        status = lowest !== null && lowest.priceMnt! < winner.priceMnt ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          tenderId: t.id,
+          bidListStatus: t.bidListStatus,
+          validBidCount: valid.length,
+          winnerName: winner?.supplierName ?? null,
+          winnerPriceMnt: winner?.priceMnt?.toString() ?? null,
+          lowestValidName: lowest?.supplierName ?? null,
+          lowestValidPriceMnt: lowest?.priceMnt?.toString() ?? null,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { tenders: items.map((i) => i.inputs) }, evidence: facts.tenders.map(tenderEvidence) };
+  },
+};
+
+export const RULES: readonly Rule[] = [
+  tenderUnverified,
+  progressStale,
+  weakCompetitionNearBudget,
+  possiblyOverdue,
+  shortBiddingWindow,
+  contractAboveTenderBudget,
+  contractBeforeTenderOpening,
+  winnerNotLowestBid,
+];

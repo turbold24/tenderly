@@ -65,3 +65,78 @@ export async function getProjectList() {
     },
   });
 }
+
+/**
+ * Every non-rejected contract and every bid of a non-rejected tender, with
+ * the project each belongs to: the rows the supplier pages are built from
+ * (lib/data/suppliers.ts).
+ */
+export const getSupplierRows = cache(async () => {
+  const prisma = getPrisma();
+  const project = { select: { id: true, slug: true, name: true } } as const;
+  const [contracts, bids] = await Promise.all([
+    prisma.contract.findMany({
+      where: notRejected,
+      include: { project, sourceDocument: true },
+      orderBy: [{ projectId: "asc" }, { id: "asc" }],
+    }),
+    prisma.bid.findMany({
+      where: { tender: notRejected },
+      include: { sourceDocument: true, tender: { select: { id: true, tenderCode: true, verificationStatus: true, project } } },
+      orderBy: [{ tenderId: "asc" }, { id: "asc" }],
+    }),
+  ]);
+  return { contracts, bids };
+});
+
+export type SupplierRows = Awaited<ReturnType<typeof getSupplierRows>>;
+
+/** The rows the data-coverage page counts (lib/data/coverage.ts). REJECTED rows are left out, as everywhere. */
+export const getCoverageRows = cache(async () => {
+  const prisma = getPrisma();
+  const [projects, tenders, contracts, bids, signals] = await Promise.all([
+    prisma.project.findMany({
+      select: {
+        id: true,
+        tenderSearchStatus: true,
+        contractSearchStatus: true,
+        progressSearchStatus: true,
+        budgetLines: { where: notRejected, select: { verificationStatus: true } },
+        progressReports: { where: notRejected, select: { verificationStatus: true } },
+      },
+    }),
+    prisma.tender.findMany({
+      where: notRejected,
+      select: {
+        projectId: true,
+        publishedAt: true,
+        openedAt: true,
+        budgetAmountMnt: true,
+        bidListStatus: true,
+        verificationStatus: true,
+        _count: { select: { bids: true } },
+      },
+    }),
+    prisma.contract.findMany({
+      where: notRejected,
+      select: {
+        projectId: true,
+        tenderId: true,
+        supplierRegister: true,
+        signedAt: true,
+        startDate: true,
+        endDate: true,
+        handedOverAt: true,
+        verificationStatus: true,
+      },
+    }),
+    prisma.bid.findMany({
+      where: { tender: notRejected },
+      select: { supplierRegister: true, priceMnt: true, evaluationStatus: true },
+    }),
+    prisma.signal.groupBy({ by: ["ruleId", "status"], _count: { _all: true } }),
+  ]);
+  return { projects, tenders, contracts, bids, signals: signals.map((s) => ({ ruleId: s.ruleId, status: s.status, count: s._count._all })) };
+});
+
+export type CoverageRows = Awaited<ReturnType<typeof getCoverageRows>>;

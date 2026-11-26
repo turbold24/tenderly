@@ -24,6 +24,11 @@ export const RULE_TITLES: Record<string, string> = {
   "progress-stale": "Санхүүжилтийн гүйцэтгэлийн сүүлийн тайлан хуучирсан эсвэл байхгүй",
   "weak-competition-near-budget": "Ганц хүчинтэй санал, гэрээний дүн тендерийн төсөвт ойр",
   "possibly-overdue": POSSIBLY_OVERDUE_TEXT.fired,
+  "short-bidding-window": "Тендер зарласнаас нээх хүртэлх хугацаа богино",
+  "contract-above-tender-budget": "Гэрээний дүн тендерийн төсөвт өртгөөс их",
+  "contract-before-tender-opening": "Гэрээ байгуулсан огноо тендер нээсэн огнооноос өмнө",
+  "winner-not-lowest-bid": "Шалгарсан санал хамгийн бага үнэтэй хүчинтэй санал биш",
+  "repeat-winner": "Хэд хэдэн төслийн гэрээ авсан, бүртгэгдсэн гэрээний дүнд эзлэх хувь өндөр",
 };
 
 export const REASONS: Record<string, string> = {
@@ -36,6 +41,18 @@ export const REASONS: Record<string, string> = {
   ambiguous_contract_link: "Тендерт холбогдоогүй гэрээ байгаа тул аль тендерийнх нь тодорхойгүй.",
   no_tender_budget: "Тендерийн төсөвт өртөг байхгүй.",
   no_end_date: "Гэрээний дуусах огноо байхгүй.",
+  no_tender_dates: "Тендер зарласан эсвэл нээсэн огноо байхгүй.",
+  tender_dates_inconsistent: "Тендер нээсэн огноо зарласан огнооноос өмнө бичигдсэн.",
+  no_tender_link: "Гэрээ тендертэй холбогдоогүй.",
+  no_signed_date: "Гэрээ байгуулсан огноо байхгүй.",
+  no_opening_date: "Тендер нээсэн огноо байхгүй.",
+  no_winner: "Шалгарсан санал тэмдэглэгдээгүй.",
+  multiple_winners: "Нэг тендерт хэд хэдэн санал шалгарсан гэж тэмдэглэгдсэн.",
+  bid_price_missing: "Хүчинтэй саналын үнэ дутуу.",
+  too_few_contracts: "Бүртгэгдсэн гэрээ цөөн тул эзлэх хувийг тооцоогүй.",
+  no_contract_amount: "Бүртгэгдсэн гэрээний нийт дүн тодорхойгүй.",
+  supplier_identity_ambiguous:
+    "Төстэй нэртэй нийлүүлэгчийн гэрээ бүртгэгдсэн. Нэг компани мөн эсэх нь тодорхойгүй тул тооцоогүй.",
 };
 
 export type SignalText = {
@@ -131,6 +148,86 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
     }
     return lines;
   },
+
+  "short-bidding-window"(inputs) {
+    const minDays = numberField(inputs, "minDays");
+    const tenders = arrayField(inputs, "tenders");
+    return tenders.map((t) => {
+      const prefix = tenders.length > 1 ? `${stringField(t, "tenderId")}: ` : "";
+      const days = numberField(t, "days");
+      if (days === null) return prefix + notComputableLine(t);
+      return `${prefix}${stringField(t, "publishedAt")} → ${stringField(t, "openedAt")}: ${days} хоног ${days < (minDays ?? 0) ? "<" : "≥"} ${minDays} хоног`;
+    });
+  },
+
+  "contract-above-tender-budget"(inputs) {
+    const contracts = arrayField(inputs, "contracts");
+    return contracts.map((c) => {
+      const prefix = contracts.length > 1 ? `${stringField(c, "supplierName")}: ` : "";
+      const amount = stringField(c, "contractAmountMnt");
+      const budget = stringField(c, "tenderBudgetMnt");
+      const difference = stringField(c, "differenceMnt");
+      if (stringField(c, "status") === "NOT_COMPUTABLE" || amount === null || budget === null || difference === null) {
+        return prefix + notComputableLine(c);
+      }
+      const over = BigInt(difference) > 0n;
+      const tail = over ? ` (зөрүү ${formatMntText(difference)})` : "";
+      return `${prefix}Гэрээ ${formatMntText(amount)} ${over ? ">" : "≤"} тендерийн төсөвт өртөг ${formatMntText(budget)}${tail}`;
+    });
+  },
+
+  "contract-before-tender-opening"(inputs, status) {
+    const contracts = arrayField(inputs, "contracts");
+    const lines = contracts.map((c) => {
+      const prefix = contracts.length > 1 ? `${stringField(c, "supplierName")}: ` : "";
+      const signed = stringField(c, "signedAt");
+      const opened = stringField(c, "openedAt");
+      if (stringField(c, "status") === "NOT_COMPUTABLE" || signed === null || opened === null) return prefix + notComputableLine(c);
+      return `${prefix}Гэрээ байгуулсан: ${signed} ${signed < opened ? "<" : "≥"} тендер нээсэн: ${opened}`;
+    });
+    if (status === "FIRED") lines.push("Гэрээг өөр тендертэй холбосон эсвэл огноог буруу оруулсан байж болно.");
+    return lines;
+  },
+
+  "winner-not-lowest-bid"(inputs, status) {
+    const tenders = arrayField(inputs, "tenders");
+    const lines = tenders.map((t) => {
+      const prefix = tenders.length > 1 ? `${stringField(t, "tenderId")}: ` : "";
+      const winner = stringField(t, "winnerPriceMnt");
+      const lowest = stringField(t, "lowestValidPriceMnt");
+      if (stringField(t, "status") === "NOT_COMPUTABLE" || winner === null || lowest === null) return prefix + notComputableLine(t);
+      if (BigInt(lowest) < BigInt(winner)) {
+        return `${prefix}Шалгарсан: ${stringField(t, "winnerName")} ${formatMntText(winner)} > хамгийн бага хүчинтэй санал: ${stringField(t, "lowestValidName")} ${formatMntText(lowest)}`;
+      }
+      return `${prefix}Шалгарсан санал ${formatMntText(winner)} нь хүчинтэй ${numberField(t, "validBidCount")} саналаас хамгийн бага үнэтэй`;
+    });
+    if (status === "FIRED") lines.push("Хамгийн бага үнэ үргэлж шалгаруулах шалгуур биш.");
+    return lines;
+  },
+
+  "repeat-winner"(inputs) {
+    const projects = numberField(inputs, "projectCount") ?? 0;
+    const minProjects = numberField(inputs, "minProjects") ?? 0;
+    const threshold = numberField(inputs, "thresholdPercent") ?? 0;
+    const share = numberField(inputs, "sharePercent");
+    const amount = stringField(inputs, "amountMnt");
+    const total = stringField(inputs, "totalAmountMnt");
+    const lines = [`Гэрээтэй төсөл: ${projects} ${projects >= minProjects ? "≥" : "<"} ${minProjects}`];
+    if (share !== null && amount !== null && total !== null) {
+      // The rule compares exact integers; the shown share is rounded down.
+      const reached = BigInt(amount) * 100n >= BigInt(total) * BigInt(threshold);
+      lines.push(
+        `${formatMntText(amount)} / ${formatMntText(total)} = ${share}% ${reached ? "≥" : "<"} ${threshold}%`,
+        `Хуваарь нь Tenderly-д бүртгэгдсэн ${numberField(inputs, "totalContractCount")} гэрээний нийт дүн, дүүргийн бүх гэрээ биш.`,
+      );
+    }
+    if (isObject(inputs) && inputs.identityByName === true) {
+      lines.push("Регистрийн дугаар бүртгэгдээгүй тул гэрээнүүдийг нийлүүлэгчийн нэрээр нэгтгэсэн.");
+    }
+    const similar = numberField(inputs, "similarNameContractCount") ?? 0;
+    if (similar > 0) lines.push(`Төстэй нэртэй нийлүүлэгчийн гэрээ: ${similar} (энэ тооцоонд ороогүй)`);
+    return lines;
+  },
 };
 
 /**
@@ -145,6 +242,12 @@ export function signalSourceIds(inputs: Json): string[] {
     ),
   ];
   return [...new Set(ids.filter((id): id is string => id !== null))];
+}
+
+/** One item of a per-item rule that could not be computed, as a line. */
+function notComputableLine(item: Json): string {
+  const reason = stringField(item, "reason");
+  return `тооцох боломжгүй. ${reason ? (REASONS[reason] ?? reason) : ""}`.trim();
 }
 
 function isObject(value: Json | undefined): value is { [key: string]: Json } {

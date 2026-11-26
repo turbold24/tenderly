@@ -33,6 +33,7 @@ export type BudgetLineFact = {
 
 export type BidFact = {
   supplierName: string;
+  priceMnt: bigint | null;
   evaluationStatus: EvaluationStatus;
   isWinner: boolean;
   sourceDocumentId: string;
@@ -43,6 +44,8 @@ export type TenderFact = {
   budgetAmountMnt: bigint | null;
   bidListStatus: BidListStatus;
   reportedBidderCount: number | null;
+  publishedAt: Date | null;
+  openedAt: Date | null;
   sourceDocumentId: string;
   verificationStatus: VerificationStatus;
   bids: BidFact[];
@@ -52,6 +55,7 @@ export type ContractFact = {
   tenderId: string | null;
   supplierName: string;
   amountMnt: bigint;
+  signedAt: Date | null;
   startDate: Date | null;
   endDate: Date | null;
   extendedEndDate: Date | null;

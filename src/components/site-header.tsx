@@ -5,10 +5,16 @@ import { Logo } from "./logo";
 import { SiteNav } from "./site-nav";
 
 /**
- * Only pages that exist. The design's Аргачлал and Тухай links point at pages
- * this site does not have yet.
+ * Only pages that exist. The design's Тухай link points at a page this site
+ * does not have yet.
  */
-const NAV_ITEMS = [{ href: "/", label: "Төслүүд" }];
+const NAV_ITEMS = [
+  { href: "/", label: "Төслүүд" },
+  { href: "/gazriin-zurag", label: "Газрын зураг" },
+  { href: "/niiluulegch", label: "Нийлүүлэгчид" },
+  { href: "/argachlal", label: "Аргачлал" },
+  { href: "/burdel", label: "Өгөгдлийн бүрдэл" },
+];
 
 export function SiteHeader() {
   return (

@@ -77,3 +77,7 @@ export const MISSING = "Мэдээлэл алга";
 export const UNKNOWN_AMOUNT = "дүн тодорхойгүй";
 export const NEW_TAB = " (шинэ цонхонд нээгдэнэ)";
 export const UNKNOWN_ADMIN_UNIT = "Тодорхойгүй";
+/** A supplier grouped by the spelling of its name, because no row gives a register number. */
+export const NO_REGISTER =
+  "Регистрийн дугаар бүртгэгдээгүй. Нэр нь ижил бичигдсэн мөрүүдийг нэгтгэсэн; нэг компани мөн эсэх нь баталгаажаагүй.";
+export const NO_REGISTER_SHORT = "Регистргүй, нэрээр нэгтгэсэн";
