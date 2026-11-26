@@ -1,19 +1,20 @@
 /** The wordmark, the tagline and the main navigation. Server component; the nav is the client part. */
 import NextLink from "next/link";
 import { TAGLINE } from "@/lib/labels";
+import { DATA_PAGES } from "./data-tabs";
 import { Logo } from "./logo";
 import { SiteNav } from "./site-nav";
 
 /**
  * Only pages that exist. The design's Тухай link points at a page this site
- * does not have yet.
+ * does not have yet. "Өгөгдлийн тухай" opens the methodology and is current
+ * on the data coverage page too; the two share tabs (data-tabs.tsx).
  */
 const NAV_ITEMS = [
   { href: "/tusul", label: "Төслүүд" },
   { href: "/gazriin-zurag", label: "Газрын зураг" },
   { href: "/niiluulegch", label: "Нийлүүлэгчид" },
-  { href: "/argachlal", label: "Аргачлал" },
-  { href: "/burdel", label: "Өгөгдлийн бүрдэл" },
+  { href: DATA_PAGES[0].href, label: "Өгөгдлийн тухай", also: DATA_PAGES.slice(1).map((p) => p.href) },
 ];
 
 export function SiteHeader() {

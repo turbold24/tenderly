@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CARD } from "@/components/card";
+import { DataTabs } from "@/components/data-tabs";
 import { Link } from "@/components/link";
 import { type CoverageItem, computeCoverage, coveragePercent } from "@/lib/data/coverage";
 import { getCoverageRows } from "@/lib/data/queries";
@@ -13,6 +14,7 @@ export default async function CoveragePage() {
 
   return (
     <div className="grid gap-8">
+      <DataTabs current="/burdel" />
       <div className="grid gap-2">
         <h1 className="m-0 text-h1">Өгөгдлийн бүрдэл</h1>
         <p className="m-0 max-w-[65ch]">

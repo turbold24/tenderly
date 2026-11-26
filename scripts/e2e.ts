@@ -176,7 +176,10 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
     const missing = await page(`${base}/tusul/does-not-exist`);
     check(missing.status === 404, "an unknown project returns 404");
 
-    for (const href of ["/gazriin-zurag", "/niiluulegch", "/argachlal", "/burdel"]) {
+    // The header's "Өгөгдлийн тухай" opens /argachlal; /burdel is a tab on it.
+    check(hasLink((await page(`${base}/argachlal`)).html, "/burdel"), "/argachlal links to /burdel");
+    check(hasLink((await page(`${base}/burdel`)).html, "/argachlal"), "/burdel links to /argachlal");
+    for (const href of ["/tusul", "/gazriin-zurag", "/niiluulegch", "/argachlal"]) {
       check(home.html.includes(`href="${href}"`), `the header links to ${href}`);
     }
     await checkSuppliers(base, projects);
