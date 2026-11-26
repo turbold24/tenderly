@@ -10,7 +10,10 @@
  *   3. fetches the home page, every project page and an unknown slug, and
  *      checks them against the database: names, totals, every signal's title,
  *      status, formula and unverified marker, and that nothing cited only by
- *      REJECTED rows is shown.
+ *      REJECTED rows is shown;
+ *   4. fetches the supplier list and every supplier page, each project's
+ *      JSON download, and the methodology, coverage and khoroo map pages, and
+ *      checks their counts and links against the database too.
  * data/sample also has hand-written expectations. Exits 1 on any failure.
  */
 import "dotenv/config";
@@ -22,8 +25,13 @@ import { createPrismaClient } from "@/lib/db";
 import { formatIsoDate, parseIsoDate } from "@/lib/dates";
 import { formatMnt } from "@/lib/format";
 import { EXIT, runImportCli } from "@/lib/import/cli";
+import { KHOROO_COUNT, khoroosFromName } from "@/lib/khoroo";
 import { UNKNOWN_AMOUNT, UNVERIFIED_BASIS } from "@/lib/labels";
-import { describeSignal } from "@/lib/signals/messages";
+import { RULE_TITLES, describeSignal } from "@/lib/signals/messages";
+import { METHODOLOGY } from "@/lib/signals/methodology";
+import { RULES } from "@/lib/signals/rules";
+import { REPEAT_WINNER } from "@/lib/signals/supplier-rules";
+import { supplierIdentity } from "@/lib/suppliers";
 import { STATES } from "@/lib/states";
 import type { Json } from "@/lib/signals/types";
 import { assertSafeTestDatabase } from "./test-database";
@@ -165,10 +173,232 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
     const missing = await page(`${base}/tusul/does-not-exist`);
     check(missing.status === 404, "an unknown project returns 404");
 
+    for (const href of ["/gazriin-zurag", "/niiluulegch", "/argachlal", "/burdel"]) {
+      check(home.html.includes(`href="${href}"`), `the header links to ${href}`);
+    }
+    await checkSuppliers(base, projects);
+    await checkDownloads(base, projects, formatIsoDate(run.asOfDate));
+    await checkMethodology(base);
+    await checkCoverage(base, projects);
+    await checkKhorooMap(base, projects);
+
     if (isSample) await checkSampleExpectations(base);
   } finally {
     await prisma.$disconnect();
   }
+}
+
+type ProjectRow = {
+  id: string;
+  slug: string;
+  name: string;
+  budgetLines: { verificationStatus: string; amountMnt: bigint | null }[];
+  tenders: {
+    id: string;
+    verificationStatus: string;
+    bidListStatus: string;
+    bids: { supplierName: string; supplierRegister: string | null; priceMnt: bigint | null }[];
+  }[];
+  contracts: {
+    supplierName: string;
+    supplierRegister: string | null;
+    amountMnt: bigint;
+    signedAt: Date | null;
+    verificationStatus: string;
+  }[];
+  progressReports: { verificationStatus: string }[];
+  signals: { ruleId: string; status: string }[];
+};
+
+const kept = <T extends { verificationStatus: string }>(rows: T[]): T[] => rows.filter((r) => r.verificationStatus !== "REJECTED");
+
+/** The supplier list and every supplier page, grouped here from the rows rather than by the page's own code. */
+async function checkSuppliers(base: string, projects: ProjectRow[]): Promise<void> {
+  type Group = { slug: string; names: Set<string>; contracts: number; amountMnt: bigint; projectSlugs: Set<string>; onProjectPages: Set<string> };
+  const groups = new Map<string, Group>();
+  const rejectedOnly = new Map<string, string>();
+  const add = (row: { supplierName: string; supplierRegister: string | null }, project: ProjectRow, contractAmount: bigint | null) => {
+    const identity = supplierIdentity(row);
+    let group = groups.get(identity.key);
+    if (!group) {
+      group = { slug: identity.slug, names: new Set(), contracts: 0, amountMnt: 0n, projectSlugs: new Set(), onProjectPages: new Set() };
+      groups.set(identity.key, group);
+    }
+    group.names.add(norm(row.supplierName));
+    group.projectSlugs.add(project.slug);
+    if (contractAmount !== null) {
+      group.contracts += 1;
+      group.amountMnt += contractAmount;
+    }
+  };
+  for (const p of projects) {
+    for (const c of p.contracts) {
+      if (c.verificationStatus === "REJECTED") rejectedOnly.set(supplierIdentity(c).key, supplierIdentity(c).slug);
+      else add(c, p, c.amountMnt);
+    }
+    for (const t of p.tenders) {
+      for (const b of t.bids) {
+        if (t.verificationStatus === "REJECTED") rejectedOnly.set(supplierIdentity(b).key, supplierIdentity(b).slug);
+        else add(b, p, null);
+      }
+    }
+  }
+
+  const list = await page(`${base}/niiluulegch`);
+  check(list.status === 200, "/niiluulegch returns 200");
+  const withContract = [...groups.values()].filter((g) => g.contracts > 0).length;
+  check(
+    list.text.includes(`${groups.size} нийлүүлэгч · ${withContract} нь гэрээтэй`),
+    `/niiluulegch counts ${groups.size} supplier(s), ${withContract} with a contract`,
+  );
+
+  for (const g of groups.values()) {
+    const where = `/niiluulegch/${g.slug}`;
+    check(hasLink(list.html, where), `/niiluulegch links to ${where}`);
+    const res = await page(`${base}${encodeURI(where)}`);
+    check(res.status === 200, `${where} returns 200`);
+    check([...g.names].some((name) => res.text.includes(name)), `${where} shows the supplier's name`);
+    check(res.text.includes(`Гэрээ ${g.contracts} `), `${where} counts ${g.contracts} contract(s)`);
+    if (g.contracts > 0) check(res.text.includes(formatMnt(g.amountMnt)), `${where} shows the contract total ${formatMnt(g.amountMnt)}`);
+    for (const slug of g.projectSlugs) check(hasLink(res.html, `/tusul/${slug}`), `${where} links to /tusul/${slug}`);
+    check(res.text.includes(norm(RULE_TITLES[REPEAT_WINNER.id] ?? "")), `${where} shows the repeat-winner signal`);
+    // The project pages link back (checked on the first project only, to keep the page count down).
+    const first = [...g.projectSlugs][0]!;
+    const project = await page(`${base}/tusul/${first}`);
+    check(hasLink(project.html, where), `/tusul/${first} links to ${where}`);
+  }
+
+  for (const [key, slug] of rejectedOnly) {
+    if (groups.has(key)) continue;
+    const res = await page(`${base}${encodeURI(`/niiluulegch/${slug}`)}`);
+    check(res.status === 404, `/niiluulegch/${slug}, named only by REJECTED rows, returns 404`);
+  }
+  const missing = await page(`${base}/niiluulegch/does-not-exist`);
+  check(missing.status === 404, "an unknown supplier returns 404");
+}
+
+/** Each project's JSON download, compared with the database rows. */
+async function checkDownloads(base: string, projects: ProjectRow[], asOf: string): Promise<void> {
+  for (const p of projects) {
+    const where = `/tusul/${p.slug}/data.json`;
+    const res = await fetch(`${base}${where}`);
+    const body = await res.text();
+    check(res.status === 200, `${where} returns 200`);
+    check((res.headers.get("content-type") ?? "").startsWith("application/json"), `${where} is served as JSON`);
+    check((res.headers.get("content-disposition") ?? "").includes(`tenderly-${p.slug}.json`), `${where} downloads as tenderly-${p.slug}.json`);
+    let data: Record<string, any>;
+    try {
+      data = JSON.parse(body);
+    } catch {
+      failures.push(`${where} is not valid JSON`);
+      continue;
+    }
+    check(data.format === "tenderly-project/1", `${where} names its format`);
+    check(data.dataAsOf === asOf, `${where} carries the as-of date ${asOf}`);
+    check(data.project?.id === p.id && data.project?.name === p.name, `${where} is about ${p.id}`);
+    const tenders = kept(p.tenders);
+    const contracts = kept(p.contracts);
+    check(data.budgetLines?.length === kept(p.budgetLines).length, `${where} has ${kept(p.budgetLines).length} budget line(s)`);
+    check(data.tenders?.length === tenders.length, `${where} has ${tenders.length} tender(s)`);
+    check(
+      tenders.every((t) => data.tenders?.find((x: { id: string }) => x.id === t.id)?.bids?.length === t.bids.length),
+      `${where} has every tender's bids`,
+    );
+    check(data.contracts?.length === contracts.length, `${where} has ${contracts.length} contract(s)`);
+    check(
+      sameList(data.contracts?.map((c: { amountMnt: string }) => c.amountMnt), contracts.map((c) => c.amountMnt.toString())),
+      `${where} gives the contract amounts as whole tögrög`,
+    );
+    check(data.financingReports?.length === kept(p.progressReports).length, `${where} has ${kept(p.progressReports).length} financing report(s)`);
+    check(
+      sameList(data.signals?.map((s: { ruleId: string; status: string }) => `${s.ruleId}:${s.status}`), p.signals.map((s) => `${s.ruleId}:${s.status}`)),
+      `${where} has the project's ${p.signals.length} signal(s)`,
+    );
+    check(!body.includes('"REJECTED"'), `${where} has no REJECTED row`);
+    const cited = new Set<string>();
+    JSON.stringify(data, (key, value) => {
+      if (/sourceDocumentId$/i.test(key) && typeof value === "string") cited.add(value);
+      return value;
+    });
+    const listed = new Set((data.sources ?? []).map((s: { id: string }) => s.id));
+    check([...cited].every((id) => listed.has(id)), `${where} lists every source its rows cite`);
+  }
+  const first = projects[0];
+  if (first) {
+    const res = await page(`${base}/tusul/${first.slug}`);
+    check(hasLink(res.html, `/tusul/${first.slug}/data.json`), `/tusul/${first.slug} links to its download`);
+  }
+  const missing = await fetch(`${base}/tusul/does-not-exist/data.json`);
+  check(missing.status === 404, "an unknown project's download returns 404");
+}
+
+async function checkMethodology(base: string): Promise<void> {
+  const res = await page(`${base}/argachlal`);
+  check(res.status === 200, "/argachlal returns 200");
+  for (const id of [...RULES.map((r) => r.id), REPEAT_WINNER.id]) {
+    const entry = METHODOLOGY.find((m) => m.ruleId === id);
+    check(entry !== undefined && res.html.includes(`id="${id}"`), `/argachlal has an entry for ${id}`);
+    if (!entry) continue;
+    check(res.text.includes(norm(RULE_TITLES[id] ?? id)), `/argachlal names ${id}`);
+    check(res.text.includes(norm(entry.formula)), `/argachlal gives the formula of ${id}`);
+    if (entry.indicator) check(res.html.includes(`href="${entry.indicator.url}"`), `/argachlal links ${id} to ${entry.indicator.code}`);
+  }
+}
+
+/** A sample of the coverage counts, and the whole signal table, recounted from the rows. */
+async function checkCoverage(base: string, projects: ProjectRow[]): Promise<void> {
+  const res = await page(`${base}/burdel`);
+  check(res.status === 200, "/burdel returns 200");
+  const tenders = projects.flatMap((p) => kept(p.tenders));
+  const contracts = projects.flatMap((p) => kept(p.contracts));
+  const bids = tenders.flatMap((t) => t.bids);
+  const n = <T>(rows: T[], test: (row: T) => boolean) => rows.filter(test).length;
+  const rows: [string, number, number, string][] = [
+    ["Тендер холбогдсон", n(projects, (p) => kept(p.tenders).length > 0), projects.length, "төсөл"],
+    ["Баталгаажсан тендертэй", n(projects, (p) => p.tenders.some((t) => t.verificationStatus === "VERIFIED")), projects.length, "төсөл"],
+    ["Баталгаажсан гэрээтэй", n(projects, (p) => p.contracts.some((c) => c.verificationStatus === "VERIFIED")), projects.length, "төсөл"],
+    ["Саналын жагсаалт бүрэн гэж тэмдэглэсэн", n(tenders, (t) => t.bidListStatus === "COMPLETE"), tenders.length, "тендер"],
+    ["Байгуулсан огноотой", n(contracts, (c) => c.signedAt !== null), contracts.length, "гэрээ"],
+    ["Гүйцэтгэгчийн регистртэй", n(contracts, (c) => !!c.supplierRegister), contracts.length, "гэрээ"],
+    ["Үнэтэй", n(bids, (b) => b.priceMnt !== null), bids.length, "санал"],
+  ];
+  for (const [label, have, of, unit] of rows) {
+    check(res.text.includes(`${label} ${have} / ${of} ${unit}`), `/burdel: "${label}" is ${have} / ${of} ${unit}`);
+  }
+  const signals = projects.flatMap((p) => p.signals);
+  for (const rule of RULES) {
+    const of = (status: string) => n(signals, (s) => s.ruleId === rule.id && s.status === status);
+    const line = `${norm(RULE_TITLES[rule.id] ?? rule.id)} ${of("FIRED")} ${of("NOT_FIRED")} ${of("NOT_COMPUTABLE")}`;
+    check(res.text.includes(line), `/burdel: ${rule.id} is ${of("FIRED")} fired, ${of("NOT_FIRED")} not fired, ${of("NOT_COMPUTABLE")} not computable`);
+  }
+}
+
+async function checkKhorooMap(base: string, projects: ProjectRow[]): Promise<void> {
+  const res = await page(`${base}/gazriin-zurag`);
+  check(res.status === 200, "/gazriin-zurag returns 200");
+  const perKhoroo = new Map<number, number>();
+  let placed = 0;
+  for (const p of projects) {
+    const numbers = khoroosFromName(p.name);
+    if (numbers.length > 0) placed += 1;
+    for (const k of numbers) perKhoroo.set(k, (perKhoroo.get(k) ?? 0) + 1);
+  }
+  check(res.text.includes(`(${placed} / ${projects.length} төсөл)`), `/gazriin-zurag places ${placed} of ${projects.length} projects`);
+  for (let k = 1; k <= KHOROO_COUNT; k++) {
+    const count = perKhoroo.get(k) ?? 0;
+    check(res.html.includes(`id="khoroo-${k}"`), `/gazriin-zurag lists khoroo ${k}`);
+    check(new RegExp(`(?<!\\d)${k}-р хороо ${count} төсөл`).test(res.text), `/gazriin-zurag: khoroo ${k} has ${count} project(s)`);
+  }
+  for (const p of projects) check(hasLink(res.html, `/tusul/${p.slug}`), `/gazriin-zurag links to /tusul/${p.slug}`);
+}
+
+/** True when the HTML has a link to exactly this path, written plainly or percent-encoded. */
+function hasLink(html: string, pathname: string): boolean {
+  return html.includes(`href="${pathname}"`) || html.includes(`href="${encodeURI(pathname)}"`);
+}
+
+function sameList(a: unknown, b: string[]): boolean {
+  return Array.isArray(a) && a.length === b.length && [...a].map(String).sort().join("\n") === [...b].sort().join("\n");
 }
 
 /** Hand-written expectations for data/sample, independent of the code above. */

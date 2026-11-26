@@ -258,6 +258,15 @@ against the database:
   reason and the "баталгаажаагүй өгөгдөл дээр суурилсан" marker;
 - that no document cited only by `REJECTED` rows and no `REJECTED` budget
   amount appears;
+- the supplier list and every supplier page (grouped again from the rows):
+  the supplier count, contract count and total, links to the projects and
+  back from them, the repeat-winner signal, and 404 for a supplier named
+  only by `REJECTED` rows;
+- every project's `data.json`: headers, format, as-of date, row counts,
+  contract amounts, signals, no `REJECTED` row, every cited source listed;
+- the methodology page (an entry, title and formula per rule), a sample of
+  the data coverage counts with the whole signal table, and the khoroo map's
+  per-khoroo project counts and links;
 - for `data/sample`, hand-written expectations (the 99.3 % formula, the
   unresolved budget, the extension, the hidden rejected rows).
 
