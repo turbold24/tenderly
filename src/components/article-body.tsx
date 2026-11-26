@@ -1,8 +1,19 @@
 /** An article's Portable Text body in the site's type scale. Links inside the site use next/link. */
 import { PortableText, type PortableTextBlock, type PortableTextComponents } from "@portabletext/react";
+import { ArticleImage } from "@/components/article-image";
 import { Link } from "@/components/link";
+import type { ArticleImage as Image } from "@/lib/articles";
 
 const COMPONENTS: PortableTextComponents = {
+  types: {
+    image: ({ value }: { value: Image & { caption: string | null } }) =>
+      value.asset ? (
+        <figure className="m-0 my-2 grid gap-2">
+          <ArticleImage image={value} sizes="(min-width: 768px) 70ch, 100vw" className="rounded-xl border border-line" />
+          {value.caption ? <figcaption className="text-small text-fg-muted">{value.caption}</figcaption> : null}
+        </figure>
+      ) : null,
+  },
   block: {
     normal: ({ children }) => <p className="m-0">{children}</p>,
     h2: ({ children }) => <h2 className="m-0 mt-4 text-h2">{children}</h2>,
