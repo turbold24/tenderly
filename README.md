@@ -74,6 +74,11 @@ re-import to appear):
 The 7-day threshold is a default that has not been agreed with the PM or
 checked against the procurement law.
 
+Every **fired** signal card has an "Энэ талаар лавлах" disclosure: a
+request-for-information letter built from the signal's wording, inputs and
+sources (`src/lib/signals/inquiry.ts`), with a copy button. Nothing is sent;
+the reader fills in the addressee and their own name and sends it themselves.
+
 ## Importing data
 
 ```bash

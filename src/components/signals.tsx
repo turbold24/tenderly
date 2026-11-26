@@ -2,11 +2,15 @@
 import type { SourceDocumentData } from "@/lib/data/queries";
 import { DISCLAIMER } from "@/lib/labels";
 import { SIGNAL_CATEGORIES, STATES } from "@/lib/states";
-import { type Signal, SignalCard } from "./signal-card";
+import { type Signal, SignalCard, type SignalContext } from "./signal-card";
 
 const STATUS_ORDER = { FIRED: 0, NOT_FIRED: 1, NOT_COMPUTABLE: 2 } as const;
 
-export function Signals({ signals, sources }: { signals: Signal[]; sources: Map<string, SourceDocumentData> }) {
+export function Signals({ signals, sources, context }: {
+  signals: Signal[];
+  sources: Map<string, SourceDocumentData>;
+  context?: SignalContext;
+}) {
   return (
     <section aria-labelledby="signals" className="grid gap-4">
       <div className="grid gap-1">
@@ -24,7 +28,7 @@ export function Signals({ signals, sources }: { signals: Signal[]; sources: Map<
           <div key={category} className="grid gap-3">
             <h3 className="m-0 text-h4">{STATES[category].label}</h3>
             {group.map((s) => (
-              <SignalCard key={s.id} signal={s} sources={sources} />
+              <SignalCard key={s.id} signal={s} sources={sources} context={context} />
             ))}
           </div>
         );

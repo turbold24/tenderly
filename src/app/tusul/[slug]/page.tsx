@@ -6,7 +6,8 @@ import { Signals } from "@/components/signals";
 import { SourceLink, SourceList } from "@/components/source-list";
 import { ProjectSteps, ProjectTrail } from "@/components/timeline";
 import { physicalMilestones } from "@/lib/data/physical-milestones";
-import { getProjectPage } from "@/lib/data/queries";
+import { getLatestImportRun, getProjectPage } from "@/lib/data/queries";
+import { formatDate } from "@/lib/format";
 import { UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -20,6 +21,7 @@ export default async function ProjectPage({ params }: Props) {
   const data = await getProjectPage((await params).slug);
   if (!data) notFound();
   const { project, sources } = data;
+  const asOf = formatDate((await getLatestImportRun())?.asOfDate);
   const milestone = physicalMilestones[project.id];
   const documents = [...sources.values()];
   if (milestone) documents.push(milestone.source);
@@ -71,7 +73,11 @@ export default async function ProjectPage({ params }: Props) {
         </section>
       ) : null}
 
-      <Signals signals={project.signals} sources={sources} />
+      <Signals
+        signals={project.signals}
+        sources={sources}
+        context={{ subject: { kind: "project", name: project.name, id: project.id }, asOf }}
+      />
 
       <SourceList id="sources" title="Эх сурвалж" documents={documents} />
     </div>

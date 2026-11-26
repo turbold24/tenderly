@@ -7,9 +7,11 @@ import { CircleDashed } from "lucide-react";
 import type { ProjectPageData, SourceDocumentData } from "@/lib/data/queries";
 import { cx } from "@/lib/cx";
 import { UNVERIFIED_BASIS } from "@/lib/labels";
+import { type InquirySubject, buildInquiry } from "@/lib/signals/inquiry";
 import { describeSignal, signalSourceIds } from "@/lib/signals/messages";
 import type { Json } from "@/lib/signals/types";
 import { Badge, BadgeList } from "./badge";
+import { InquiryBox } from "./inquiry-box";
 import { Link } from "./link";
 import { CARD } from "./card";
 
@@ -20,10 +22,28 @@ export type Signal = Pick<
 > & { id: number | string; inputs: unknown };
 type Sources = Map<string, SourceDocumentData>;
 
-export function SignalCard({ signal, sources }: { signal: Signal; sources: Sources }) {
+/** Who a card's signal is about and the data date: what the inquiry text needs. */
+export type SignalContext = { subject: InquirySubject; asOf: string | null };
+
+export function SignalCard({ signal, sources, context }: { signal: Signal; sources: Sources; context?: SignalContext }) {
   const inputs = signal.inputs as Json;
   const text = describeSignal({ ruleId: signal.ruleId, status: signal.status, inputs });
   const sourceIds = signalSourceIds(inputs);
+  // Only a fired signal is something to ask about.
+  const inquiry =
+    context && signal.status === "FIRED"
+      ? buildInquiry({
+          subject: context.subject,
+          ruleId: signal.ruleId,
+          title: text.title,
+          lines: text.lines,
+          sources: sourceIds.flatMap((id) => {
+            const doc = sources.get(id);
+            return doc ? [{ title: doc.title, url: doc.url }] : [];
+          }),
+          asOf: context.asOf,
+        })
+      : null;
   const badges = signal.status === "FIRED" ? [signal.category, signal.status] : [signal.status];
   return (
     <article
@@ -56,6 +76,7 @@ export function SignalCard({ signal, sources }: { signal: Signal; sources: Sourc
           </li>
         </ul>
       ) : null}
+      {inquiry ? <InquiryBox text={inquiry} /> : null}
     </article>
   );
 }

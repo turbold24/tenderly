@@ -8,7 +8,7 @@ import { Link } from "@/components/link";
 import { Signals } from "@/components/signals";
 import { SourceLink, SourceList } from "@/components/source-list";
 import { BlockTitle, Facts, FactsFoot } from "@/components/step-card";
-import { getSupplierRows } from "@/lib/data/queries";
+import { getLatestImportRun, getSupplierRows } from "@/lib/data/queries";
 import { type Supplier, type SupplierBid, buildSuppliers, supplierSources } from "@/lib/data/suppliers";
 import { formatDate } from "@/lib/format";
 import { EVALUATION_STATUS, MISSING, NO_REGISTER } from "@/lib/labels";
@@ -39,6 +39,7 @@ export default async function SupplierPage({ params }: Props) {
   if (!supplier) notFound();
   const sources = supplierSources(supplier);
   const { signal } = supplier;
+  const asOf = formatDate((await getLatestImportRun())?.asOfDate);
 
   return (
     <div className="grid gap-8">
@@ -136,6 +137,7 @@ export default async function SupplierPage({ params }: Props) {
           },
         ]}
         sources={sources}
+        context={{ subject: { kind: "supplier", name: supplier.name, id: supplier.identity.register }, asOf }}
       />
 
       {supplier.similar.length > 0 ? (
