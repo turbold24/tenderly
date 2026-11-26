@@ -23,6 +23,7 @@ import path from "node:path";
 import { budgetTotals, resolveBudgets } from "@/lib/budget/effective";
 import { createPrismaClient } from "@/lib/db";
 import { formatIsoDate, parseIsoDate } from "@/lib/dates";
+import { DISTRICTS, districtPath, getDistrict } from "@/lib/districts";
 import { formatMnt } from "@/lib/format";
 import { EXIT, runImportCli } from "@/lib/import/cli";
 import { KHOROO_COUNT, khoroosFromName } from "@/lib/khoroo";
@@ -35,6 +36,8 @@ import { supplierIdentity } from "@/lib/suppliers";
 import { STATES } from "@/lib/states";
 import type { Json } from "@/lib/signals/types";
 import { assertSafeTestDatabase } from "./test-database";
+
+const BZD = getDistrict("BZD")!;
 
 const AS_OF = "2026-11-14";
 const NEXT_BIN = path.join("node_modules", "next", "dist", "bin", "next");
@@ -117,19 +120,47 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
     for (const p of projects) {
       check(list.html.includes(`href="/tusul/${p.slug}"`), `/tusul links to /tusul/${p.slug}`);
     }
+
+    // The city home lists all nine districts; only those with projects link to their pages.
+    const withData = new Set(projects.map((p) => p.districtCode));
+    check(home.text.includes(`Өгөгдөлтэй дүүрэг ${withData.size} / ${DISTRICTS.length}`), `home counts ${withData.size} of ${DISTRICTS.length} districts with data`);
+    for (const d of DISTRICTS) {
+      check(home.text.includes(`${d.name} дүүрэг`), `home names ${d.name} district`);
+      check(hasLink(home.html, districtPath(d)) === withData.has(d.code), `home links to ${districtPath(d)} only if it has projects`);
+      if (!withData.has(d.code)) check((await page(`${base}${districtPath(d)}`)).status === 404, `${districtPath(d)} returns 404 while it has no projects`);
+    }
+    check((await page(`${base}/duureg/BZD`)).status === 404, "a district slug in upper case returns 404");
+    check((await page(`${base}/duureg/does-not-exist`)).status === 404, "an unknown district returns 404");
+
+    // Both datasets are all Баянзүрх, so its pages show every project.
+    check(withData.size === 1 && withData.has(BZD.code), "every project is in Баянзүрх");
+    const districtHome = districtPath(BZD);
+    const home2 = await page(`${base}${districtHome}`);
+    check(home2.status === 200, `${districtHome} returns 200`);
+    const districtList = await page(`${base}${districtPath(BZD, "/tusul")}`);
+    check(districtList.status === 200, `${districtPath(BZD, "/tusul")} returns 200`);
+    for (const p of projects) {
+      check(districtList.html.includes(`href="/tusul/${p.slug}"`), `${districtPath(BZD, "/tusul")} links to /tusul/${p.slug}`);
+    }
+    for (const path of ["", "/tusul", "/gazriin-zurag", "/niiluulegch", "/burdel"]) {
+      check(home2.html.includes(`href="${districtPath(BZD, path)}"`), `the header inside the district links to ${districtPath(BZD, path)}`);
+    }
+    for (const path of ["/niiluulegch", "/burdel"]) {
+      check((await page(`${base}${districtPath(BZD, path)}`)).status === 200, `${districtPath(BZD, path)} returns 200`);
+    }
     const totals = budgetTotals(projects.map((p) => resolveBudgets(p.budgetLines)), "TOTAL_COST");
-    for (const t of totals) check(home.text.includes(formatMnt(t.totalMnt)), `home shows the ${t.level} total ${formatMnt(t.totalMnt)}`);
+    for (const t of totals) check(home2.text.includes(formatMnt(t.totalMnt)), `${districtHome} shows the ${t.level} total ${formatMnt(t.totalMnt)}`);
     const attention = projects.filter((p) => p.signals.some((s) => s.category === "ATTENTION" && s.status === "FIRED")).length;
     // The count sits in its own element, so the text has a space before the full stop.
     check(
-      new RegExp(`${STATES.ATTENTION.label} дохиотой төсөл: ${attention}(?!\\d)`).test(home.text),
-      `home counts ${attention} project(s) with a fired attention signal`,
+      new RegExp(`${STATES.ATTENTION.label} дохиотой төсөл: ${attention}(?!\\d)`).test(home2.text),
+      `${districtHome} counts ${attention} project(s) with a fired attention signal`,
     );
     const contracts = projects.flatMap((p) => kept(p.contracts));
     if (contracts.length > 0) {
       const contractTotal = formatMnt(contracts.reduce((sum, c) => sum + c.amountMnt, 0n));
-      check(home.text.includes(contractTotal), `home shows the recorded contract total ${contractTotal}`);
-      check(home.text.includes(`${contracts.length} гэрээ`), `home counts ${contracts.length} contract(s)`);
+      check(home2.text.includes(contractTotal), `${districtHome} shows the recorded contract total ${contractTotal}`);
+      check(home2.text.includes(`${contracts.length} гэрээ`), `${districtHome} counts ${contracts.length} contract(s)`);
     }
 
     // Project pages.
@@ -390,8 +421,12 @@ async function checkCoverage(base: string, projects: ProjectRow[]): Promise<void
 }
 
 async function checkKhorooMap(base: string, projects: ProjectRow[]): Promise<void> {
-  const res = await page(`${base}/gazriin-zurag`);
-  check(res.status === 200, "/gazriin-zurag returns 200");
+  const city = await page(`${base}/gazriin-zurag`);
+  check(city.status === 200, "/gazriin-zurag returns 200");
+  const where = districtPath(BZD, "/gazriin-zurag");
+  check(hasLink(city.html, where), `/gazriin-zurag links to ${where}`);
+  const res = await page(`${base}${where}`);
+  check(res.status === 200, `${where} returns 200`);
   const perKhoroo = new Map<number, number>();
   let placed = 0;
   for (const p of projects) {
@@ -399,13 +434,13 @@ async function checkKhorooMap(base: string, projects: ProjectRow[]): Promise<voi
     if (numbers.length > 0) placed += 1;
     for (const k of numbers) perKhoroo.set(k, (perKhoroo.get(k) ?? 0) + 1);
   }
-  check(res.text.includes(`(${placed} / ${projects.length} төсөл)`), `/gazriin-zurag places ${placed} of ${projects.length} projects`);
+  check(res.text.includes(`(${placed} / ${projects.length} төсөл)`), `${where} places ${placed} of ${projects.length} projects`);
   for (let k = 1; k <= KHOROO_COUNT; k++) {
     const count = perKhoroo.get(k) ?? 0;
-    check(res.html.includes(`id="khoroo-${k}"`), `/gazriin-zurag lists khoroo ${k}`);
-    check(new RegExp(`(?<!\\d)${k}-р хороо ${count} төсөл`).test(res.text), `/gazriin-zurag: khoroo ${k} has ${count} project(s)`);
+    check(res.html.includes(`id="khoroo-${k}"`), `${where} lists khoroo ${k}`);
+    check(new RegExp(`(?<!\\d)${k}-р хороо ${count} төсөл`).test(res.text), `${where}: khoroo ${k} has ${count} project(s)`);
   }
-  for (const p of projects) check(hasLink(res.html, `/tusul/${p.slug}`), `/gazriin-zurag links to /tusul/${p.slug}`);
+  for (const p of projects) check(hasLink(res.html, `/tusul/${p.slug}`), `${where} links to /tusul/${p.slug}`);
 }
 
 /** True when the HTML has a link to exactly this path, written plainly or percent-encoded. */
@@ -419,7 +454,7 @@ function sameList(a: unknown, b: string[]): boolean {
 
 /** Hand-written expectations for data/sample, independent of the code above. */
 async function checkSampleExpectations(base: string): Promise<void> {
-  const home = await page(`${base}/`);
+  const home = await page(`${base}${districtPath(BZD)}`);
   check(home.text.includes("720,000,000 ₮"), "sample: total cost 300 M + 420 M");
   check(home.text.includes("дүн нь тодорхойгүй 1 төсөл ороогүй"), "sample: P002's unresolved budget is left out and counted");
 

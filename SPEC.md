@@ -288,12 +288,17 @@ the PM. Changing a threshold needs a re-import for stored rules.
 
 ## Pages (Step 3)
 
-- `/` : one-sentence explanation; totals (projects, total effective
+Scope: the site covers Ulaanbaatar. List pages exist city-wide and per
+district under `/duureg/[slug]/…`; a district has pages once it has projects.
+
+- `/` : city home. One-sentence explanation; the nine districts, those with
+  data linking to their overview; the four money-trail steps.
+- `/duureg/[slug]` : district overview. Totals (projects, total effective
   TOTAL_COST budget, total of non-rejected contracts, projects with a FIRED
   ATTENTION signal); per-step
   counts of projects with data; a preview of the khoroo map; the largest
-  projects and suppliers. The map is its own page (`/gazriin-zurag`).
-- `/tusul` : project list with a khoroo filter and a sort by number or
+  projects and suppliers. The map is its own page.
+- `/tusul`, `/duureg/[slug]/tusul` : project list with a district filter (city-wide) or a khoroo filter (in a district) and a sort by number or
   total cost. A project's khoroo is its adminUnitCode; while the sheet has
   none, the khoroo numbers read from its name (as on the map), and the page
   says so. Projects with neither are listed under "Тодорхойгүй".
@@ -326,7 +331,8 @@ the PM. Changing a threshold needs a re-import for stored rules.
   contract total first. `/niiluulegch/[slug]` : one supplier's contracts and
   bids with their sources, the repeat-winner signal, and look-alike names.
   Supplier names on a project page link here.
-- `/gazriin-zurag` : the district's 43 khoroos drawn as inline SVG, shaded by
+- `/gazriin-zurag` : the nine districts as a schematic grid; no district outlines yet.
+- `/duureg/[slug]/gazriin-zurag` : the district's khoroos drawn as inline SVG, shaded by
   the number of projects naming them, each linking to its project list on the
   same page. While the sheet has no khoroo codes or coordinates, a project's
   khoroo is read from its name; this is the one place a value is read from

@@ -30,6 +30,12 @@ export const getSiteCounts = cache(async () => {
   return { projects, tenders, contracts };
 });
 
+/** How many projects each district has; a district with none has no pages yet. */
+export const getDistrictProjectCounts = cache(async () => {
+  const rows = await getPrisma().project.groupBy({ by: ["districtCode"], _count: { _all: true } });
+  return new Map(rows.map((r) => [r.districtCode, r._count._all]));
+});
+
 const projectPageInclude = {
   adminUnit: true,
   sourceDocument: true,

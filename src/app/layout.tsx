@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: { default: "Tenderly", template: "%s · Tenderly" },
-  description: "Баянзүрх дүүргийн төсвийн хөрөнгө оруулалт: төсөв, тендер, гэрээ, санхүүжилт, эх сурвалжтай нь.",
+  description: "Улаанбаатарын дүүргүүдийн төсвийн хөрөнгө оруулалт: төсөв, тендер, гэрээ, санхүүжилт, эх сурвалжтай нь.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };

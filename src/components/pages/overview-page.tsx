@@ -1,0 +1,315 @@
+import { Amount } from "@/components/amount";
+import { buttonLinkClass } from "@/components/button";
+import { CARD } from "@/components/card";
+import { KhorooMapLegend, KhorooMapSvg } from "@/components/khoroo-map";
+import { Link } from "@/components/link";
+import { STEP_PARAM } from "@/components/project-list";
+import type { SearchStatus } from "@/generated/prisma/enums";
+import { budgetTotals } from "@/lib/budget/effective";
+import { projectListItems } from "@/lib/data/project-items";
+import { getProjectList, getSupplierRows } from "@/lib/data/queries";
+import { buildSuppliers } from "@/lib/data/suppliers";
+import { type District, districtPath } from "@/lib/districts";
+import { MAPPED_DISTRICT, OUTER_KHOROOS, khorooMap, khoroosFromName } from "@/lib/khoroo";
+import { AMOUNT_SCOPE, BUDGET_LEVEL, DISCLAIMER, STEP_LABELS } from "@/lib/labels";
+import { SEARCH_STATES, STATES } from "@/lib/states";
+import { NO_INFO, STEPS } from "@/lib/steps";
+import { cx } from "@/lib/cx";
+import { ArrowRight } from "lucide-react";
+import NextLink from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+
+/** How many rows each "largest" list shows. */
+const TOP = 5;
+
+/** A card title that is also the card's link: the whole card is the target. */
+const CARD_LINK =
+  "rounded-[2px] text-fg underline decoration-line-strong decoration-1 underline-offset-[3px] after:absolute after:inset-0 after:rounded-lg after:content-[''] hover:decoration-link hover:decoration-2";
+
+type Ranked = { href: string; name: string; meta: string; amountMnt: bigint };
+
+/** One district's overview: its totals, the four steps, the khoroo map and the largest projects and suppliers. */
+export async function OverviewPage({ district }: { district: District }) {
+  const [projects, supplierRows] = await Promise.all([getProjectList(district.code), getSupplierRows(district.code)]);
+  const to = (path: string) => districtPath(district, path);
+  const mapped = district.code === MAPPED_DISTRICT;
+  const { resolved, items } = projectListItems(projects);
+
+  const totals = budgetTotals(resolved.map((r) => r.budgets), "TOTAL_COST");
+  const withoutTotalCost = resolved.filter((r) => !r.budgets.some((b) => b.scope === "TOTAL_COST")).length;
+  const withAttention = projects.filter((p) => p.signals.some((s) => s.category === "ATTENTION")).length;
+  // Every non-rejected contract, as on the suppliers page.
+  const contractTotal = supplierRows.contracts.reduce((sum, c) => sum + c.amountMnt, 0n);
+
+  // Per step: how many projects are in each search state.
+  const steps = STEPS.map((step, i) => {
+    const counts: Record<SearchStatus | "NONE", number> = { FOUND: 0, SEARCHED_NOT_FOUND: 0, NOT_SEARCHED: 0, NONE: 0 };
+    for (const item of items) counts[item.steps[i] ?? "NONE"] += 1;
+    return { step, counts };
+  });
+
+  // Projects per khoroo, read from the project names as on the map page.
+  const khorooCounts = new Map<number, number>();
+  let placed = 0;
+  for (const p of projects) {
+    const numbers = khoroosFromName(p.name, district.khorooCount);
+    if (numbers.length > 0) placed += 1;
+    for (const n of numbers) khorooCounts.set(n, (khorooCounts.get(n) ?? 0) + 1);
+  }
+  const centre = new Set(Array.from({ length: district.khorooCount }, (_, i) => i + 1).filter((n) => !OUTER_KHOROOS.has(n)));
+
+  const largestProjects: Ranked[] = items
+    .flatMap((item) =>
+      item.headline.amountMnt === null
+        ? []
+        : [{ href: `/tusul/${item.slug}`, name: item.name, meta: item.id, amountMnt: BigInt(item.headline.amountMnt) }],
+    )
+    .sort(byAmount)
+    .slice(0, TOP);
+
+  const largestSuppliers: Ranked[] = buildSuppliers(supplierRows)
+    .filter((s) => s.contracts.length > 0)
+    .map((s) => ({
+      href: `/niiluulegch/${s.identity.slug}`,
+      name: s.name,
+      meta: `Гэрээ: ${s.contracts.length} · Гэрээтэй төсөл: ${s.projectCount}`,
+      amountMnt: s.contractAmountMnt,
+    }))
+    .sort(byAmount)
+    .slice(0, TOP);
+
+  return (
+    <div className="grid gap-10 sm:gap-14">
+      <div className="grid gap-6 sm:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center lg:gap-10">
+        <div className="td-rise grid gap-4 sm:gap-5">
+          <h1 className="m-0 text-h1 sm:text-display">{district.name} дүүргийн төсвийн мөр</h1>
+          <p className="m-0 max-w-[60ch] text-fg-muted sm:text-[18px] sm:leading-7">
+            Дүүргийн төсвөөр санхүүжих төсөл бүрийн мөнгийг төсөв, тендер, гэрээ, санхүүжилт хүртэл эх сурвалжтай нь
+            мөрдөж, шалгах шаардлагатай зүйлсийг дохиогоор тэмдэглэнэ.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <NextLink href={to("/tusul")} className={buttonLinkClass("primary")}>
+              Төслүүдийг үзэх
+              <ArrowRight aria-hidden="true" size={20} />
+            </NextLink>
+            <NextLink href="/argachlal" className={buttonLinkClass("secondary")}>
+              Аргачлал
+            </NextLink>
+          </div>
+        </div>
+
+        <section aria-labelledby="totals" className="td-rise grid gap-3" style={{ "--i": 1 } as CSSProperties}>
+          <h2 id="totals" className="sr-only">
+            Нийт дүн
+          </h2>
+          <div className="grid overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+            <dl className="m-0 grid gap-6 p-4 sm:p-6">
+              {totals.map((t) => (
+                <Stat
+                  key={t.level}
+                  label={`${AMOUNT_SCOPE.TOTAL_COST}, ${BUDGET_LEVEL[t.level].toLowerCase()}`}
+                  value={<Amount value={t.totalMnt} size="xl" />}
+                  note={[
+                    `${t.projectCount} төслийн хүчин төгөлдөр дүнгийн нийлбэр`,
+                    t.unresolvedCount > 0 ? `дүн нь тодорхойгүй ${t.unresolvedCount} төсөл ороогүй` : null,
+                    t.includesUnverified ? "баталгаажаагүй мөр орсон" : null,
+                  ]}
+                />
+              ))}
+            </dl>
+            <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] border-t border-line sm:grid-cols-2">
+              <Stat
+                className="p-4 sm:p-6"
+                label="Төсөл"
+                value={<span className="text-amount-lg tabular-nums">{projects.length}</span>}
+              />
+              <Stat
+                className="border-l border-line p-4 sm:p-6"
+                label="Бүртгэгдсэн гэрээний дүн"
+                value={
+                  supplierRows.contracts.length > 0 ? (
+                    <Amount value={contractTotal} size="lg" compact />
+                  ) : (
+                    <span className="text-small text-fg-muted">Гэрээ бүртгэгдээгүй</span>
+                  )
+                }
+                note={supplierRows.contracts.length > 0 ? [`${supplierRows.contracts.length} гэрээ`] : []}
+              />
+            </dl>
+          </div>
+          <p className="m-0 text-small text-fg-muted">
+            {STATES.ATTENTION.label} дохиотой төсөл:{" "}
+            <span className={cx("tabular-nums", withAttention > 0 && "font-semibold text-fg")}>{withAttention}</span>.{" "}
+            {[
+              DISCLAIMER,
+              withoutTotalCost > 0 ? `${withoutTotalCost} төсөлд нийт төсөвт өртгийн мөр алга.` : null,
+              totals.length > 1 ? "Өөр өөр түвшний төсвийг хооронд нь нэмээгүй." : null,
+            ]
+              .filter((line) => line !== null)
+              .join(" ")}
+          </p>
+        </section>
+      </div>
+
+      <section aria-labelledby="trail" className="td-rise grid gap-4" style={{ "--i": 2 } as CSSProperties}>
+        <SectionHead id="trail" title="Мөнгөний мөр">
+          Төсөл бүрийн мөнгийг дөрвөн алхмаар мөрддөг. Алхам тус бүрд хэдэн төслийн мэдээлэл олдсоныг харуулав; алхам
+          дээр дарж тэр төслүүдийг үзнэ үү. Дэлгэрэнгүйг <Link href={to("/burdel")}>Өгөгдлийн бүрдэл</Link> хуудаснаас.
+        </SectionHead>
+        <ol className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4">
+          {steps.map(({ step, counts }, i) => {
+            const rest = ([...SEARCH_STATES, "NONE"] as const).filter((k) => k !== "FOUND" && counts[k] > 0);
+            return (
+              <li key={step.key} className={cx(CARD, "relative grid content-start gap-3 hover:border-line-strong")}>
+                <h3 className="m-0 flex items-baseline gap-2 text-h4 lg:min-h-11">
+                  <span className="text-fg-muted tabular-nums">{step.number}</span>
+                  <NextLink href={`${to("/tusul")}?${STEP_PARAM}=${step.key}`} className={CARD_LINK}>
+                    {STEP_LABELS[step.key]}
+                  </NextLink>
+                </h3>
+                <p className="m-0 flex items-baseline gap-2">
+                  <span className="text-[40px] leading-[44px] font-bold tracking-[-0.02em] tabular-nums">{counts.FOUND}</span>
+                  <span className="text-small text-fg-muted">/ {items.length} төсөлд олдсон</span>
+                </p>
+                <Bar share={items.length === 0 ? 0 : (counts.FOUND / items.length) * 100} index={i} />
+                <p className="m-0 text-small text-fg-muted tabular-nums">
+                  {rest.length === 0
+                    ? "Бүх төсөлд олдсон"
+                    : rest.map((k) => `${k === "NONE" ? NO_INFO.label : STATES[k].label}: ${counts[k]}`).join(" · ")}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <div className="grid gap-10 lg:grid-cols-2 lg:items-start lg:gap-8">
+        <section aria-labelledby="map" className="grid gap-4">
+          <SectionHead id="map" title="Хороогоор">
+            Төслийн нэрээс уншсан хороогоор нь будсан ({placed} / {projects.length} төсөл). Хороон дээр дарж төслүүдийг
+            нь үзнэ үү.
+          </SectionHead>
+          {mapped ? (
+            <figure className={cx(CARD, "m-0 grid gap-4")}>
+              <KhorooMapSvg
+                map={khorooMap(1000, centre)}
+                counts={khorooCounts}
+                label={`${district.name} дүүргийн төвийн хороод, төслийн тоогоор будсан`}
+                fontSize={17}
+                hrefBase={to("/gazriin-zurag")}
+              />
+              <figcaption className="grid gap-3">
+                <KhorooMapLegend />
+                <span className="text-small text-fg-muted">
+                  Төвийн {centre.size} хороо. Захын {OUTER_KHOROOS.size} том хороо бүтэн зурагт бий.
+                </span>
+              </figcaption>
+            </figure>
+          ) : (
+            <p className={cx(CARD, "m-0 text-small text-fg-muted")}>Энэ дүүргийн хорооны хилийн зураг хараахан алга.</p>
+          )}
+          <MoreLink href={to("/gazriin-zurag")}>Газрын зураг нээх</MoreLink>
+        </section>
+
+        <div className="grid gap-10">
+          <section aria-labelledby="largest-projects" className="grid gap-4">
+            <SectionHead id="largest-projects" title="Хамгийн их өртөгтэй төслүүд">
+              {AMOUNT_SCOPE.TOTAL_COST}, хүчин төгөлдөр дүнгээр.
+            </SectionHead>
+            <RankList rows={largestProjects} empty="Дүн нь тодорхой төсөл алга." />
+            <MoreLink href={to("/tusul")}>Бүх {projects.length} төслийг үзэх</MoreLink>
+          </section>
+
+          <section aria-labelledby="largest-suppliers" className="grid gap-4">
+            <SectionHead id="largest-suppliers" title="Хамгийн их гэрээний дүнтэй нийлүүлэгчид">
+              Бүртгэгдсэн гэрээний нийт дүнгээр.
+            </SectionHead>
+            <RankList rows={largestSuppliers} empty="Гэрээ бүртгэгдээгүй." />
+            <MoreLink href={to("/niiluulegch")}>Бүх нийлүүлэгчийг үзэх</MoreLink>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function byAmount(a: Ranked, b: Ranked) {
+  return a.amountMnt === b.amountMnt ? 0 : a.amountMnt > b.amountMnt ? -1 : 1;
+}
+
+function SectionHead({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1">
+      <h2 id={id} className="m-0 text-h2">
+        {title}
+      </h2>
+      <p className="m-0 max-w-[65ch] text-small text-fg-muted">{children}</p>
+    </div>
+  );
+}
+
+function MoreLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <p className="m-0">
+      <Link href={href} block>
+        {children}
+        <ArrowRight aria-hidden="true" size={16} className="ml-1" />
+      </Link>
+    </p>
+  );
+}
+
+/** A share of the whole as a bar. Decoration: the number beside it carries the meaning. */
+function Bar({ share, index = 0 }: { share: number; index?: number }) {
+  return (
+    <span aria-hidden="true" className="block h-2 overflow-hidden rounded-[2px] bg-surface-muted">
+      <span
+        className="td-grow block h-full rounded-[2px] bg-brand"
+        style={{ width: `${share}%`, "--i": index } as CSSProperties}
+      />
+    </span>
+  );
+}
+
+/** A ranked list: each row's bar is its amount as a share of the largest one. */
+function RankList({ rows, empty }: { rows: Ranked[]; empty: string }) {
+  const max = rows[0]?.amountMnt ?? 0n;
+  if (rows.length === 0) return <p className={cx(CARD, "m-0 text-small text-fg-muted")}>{empty}</p>;
+  return (
+    <ol className={cx(CARD, "m-0 grid list-none gap-4")}>
+      {rows.map((row, i) => (
+        <li key={row.href} className="relative grid gap-1.5 border-t border-line pt-4 first:border-t-0 first:pt-0">
+          <div className="flex items-baseline justify-between gap-4">
+            <NextLink
+              href={row.href}
+              className={cx(CARD_LINK, "line-clamp-2 min-w-0 break-words font-semibold after:rounded-none")}
+            >
+              {row.name}
+            </NextLink>
+            <span className="shrink-0 text-right">
+              <Amount value={row.amountMnt} compact />
+            </span>
+          </div>
+          <Bar share={max === 0n ? 0 : Number((row.amountMnt * 1000n) / max) / 10} index={i} />
+          <span className="text-small text-fg-muted">{row.meta}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Stat({ label, value, note = [], className }: {
+  label: string;
+  value: ReactNode;
+  note?: (string | null)[];
+  className?: string;
+}) {
+  const notes = note.filter((n): n is string => n !== null);
+  return (
+    <div className={cx("grid content-start gap-1", className)}>
+      <dt className="text-small text-fg-muted">{label}</dt>
+      <dd className="m-0">{value}</dd>
+      {notes.length > 0 ? <dd className="m-0 text-[13px] leading-[18px] text-fg-muted">{notes.join(" · ")}</dd> : null}
+    </div>
+  );
+}

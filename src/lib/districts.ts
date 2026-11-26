@@ -4,21 +4,33 @@
  * here. `code` is the prefix of that district's project IDs (BZD-2026-001)
  * and the value of the Projects sheet's district_code column; `slug` is the
  * code in lower case, for addresses.
+ *
+ * khorooCount: the district table on Mongolian Wikipedia
+ * (mn.wikipedia.org/wiki/Дүүрэг, read 2026-11-26). The nine add up to 204,
+ * the city's reported total, and split 189 central / 15 outlying as the
+ * city reports. Not from an official per-district list; replace when one is
+ * at hand.
  */
-export type District = { code: string; slug: string; name: string; short: string };
+export type District = { code: string; slug: string; name: string; short: string; khorooCount: number };
 
-const district = (code: string, name: string, short: string): District => ({ code, slug: code.toLowerCase(), name, short });
+const district = (code: string, name: string, short: string, khorooCount: number): District => ({
+  code,
+  slug: code.toLowerCase(),
+  name,
+  short,
+  khorooCount,
+});
 
 export const DISTRICTS: readonly District[] = [
-  district("BZD", "Баянзүрх", "БЗД"),
-  district("SBD", "Сүхбаатар", "СБД"),
-  district("CHD", "Чингэлтэй", "ЧД"),
-  district("BGD", "Баянгол", "БГД"),
-  district("HUD", "Хан-Уул", "ХУД"),
-  district("SHD", "Сонгинохайрхан", "СХД"),
-  district("ND", "Налайх", "НД"),
-  district("BND", "Багануур", "БНД"),
-  district("BHD", "Багахангай", "БХД"),
+  district("BZD", "Баянзүрх", "БЗД", 43),
+  district("SBD", "Сүхбаатар", "СБД", 20),
+  district("CHD", "Чингэлтэй", "ЧД", 24),
+  district("BGD", "Баянгол", "БГД", 34),
+  district("HUD", "Хан-Уул", "ХУД", 25),
+  district("SHD", "Сонгинохайрхан", "СХД", 43),
+  district("ND", "Налайх", "НД", 8),
+  district("BND", "Багануур", "БНД", 5),
+  district("BHD", "Багахангай", "БХД", 2),
 ];
 
 export const DISTRICT_CODES: readonly string[] = DISTRICTS.map((d) => d.code);
@@ -38,4 +50,20 @@ export function districtFromProjectId(id: string): District | undefined {
 /** "Баянзүрх дүүрэг", or the city's name when no district is given. */
 export function scopeLabel(d?: District): string {
   return d ? `${d.name} дүүрэг` : "Улаанбаатар хот";
+}
+
+/** Where a district's pages live. */
+export function districtPath(d: District, path = ""): string {
+  return `/duureg/${d.slug}${path}`;
+}
+
+/** The address of a page at the given scope: the district's own, or the city-wide one. */
+export function scopePath(d: District | undefined, path: string): string {
+  return d ? districtPath(d, path) : path;
+}
+
+/** The district a pathname is inside ("/duureg/bzd/tusul" → Баянзүрх), if any. */
+export function districtFromPath(pathname: string): District | undefined {
+  const slug = /^\/duureg\/([^/]+)/.exec(pathname)?.[1];
+  return slug ? getDistrict(slug) : undefined;
 }

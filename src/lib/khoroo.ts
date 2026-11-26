@@ -13,18 +13,21 @@ import boundaries from "./geo/bayanzurkh-khoroos.json";
 
 export const KHOROO_COUNT = boundaries.khoroos.length;
 
+/** The only district whose khoroo outlines are in lib/geo so far. */
+export const MAPPED_DISTRICT = "BZD";
+
 /** Khoroos far larger than the rest; leaving them out lets the dense centre be drawn large. */
 export const OUTER_KHOROOS: ReadonlySet<number> = new Set([11, 20, 33, 35]);
 
 /** The khoroo numbers written before "хороо" in a name, ascending, without duplicates. */
-export function khoroosFromName(name: string): number[] {
+export function khoroosFromName(name: string, khorooCount: number = KHOROO_COUNT): number[] {
   const found = new Set<number>();
   // One or more numbers ("20, 33", "19 болон 21"), an optional ordinal word, then "хороо".
   const pattern = /((?:\d{1,2}\s*(?:,|болон|ба|-)?\s*)+)(?:-?\s*(?:дугаар|дүгээр|р))?\s*хороо/giu;
   for (const match of name.matchAll(pattern)) {
     for (const digits of match[1]!.match(/\d{1,2}/g) ?? []) {
       const n = Number(digits);
-      if (n >= 1 && n <= KHOROO_COUNT) found.add(n);
+      if (n >= 1 && n <= khorooCount) found.add(n);
     }
   }
   return [...found].sort((a, b) => a - b);

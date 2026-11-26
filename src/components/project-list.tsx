@@ -26,6 +26,7 @@ export type ProjectListItem = {
   id: string;
   name: string;
   fiscalYear: number;
+  district: { code: string; name: string };
   /** The project's khoroo(s); empty when none is known. */
   khoroos: KhorooOption[];
   /** True when the khoroos were read from the project's name, not recorded. */
@@ -60,9 +61,22 @@ function byAmount(direction: 1 | -1) {
   };
 }
 
-export function ProjectList({ items, khoroos }: { items: ProjectListItem[]; khoroos: KhorooOption[] }) {
+export function ProjectList({
+  items,
+  khoroos,
+  districts,
+  scope,
+}: {
+  items: ProjectListItem[];
+  khoroos: KhorooOption[];
+  /** City-wide list only: the districts to filter by, in place of the khoroo filter. */
+  districts?: { code: string; name: string; disabled: boolean }[];
+  /** "Баянзүрх дүүрэг" or "Улаанбаатар хот", shown above the heading. */
+  scope: string;
+}) {
   const [query, setQuery] = useState("");
   const [khoroo, setKhoroo] = useState(ALL);
+  const [district, setDistrict] = useState(ALL);
   const [signal, setSignal] = useState(ALL);
   const [search, setSearch] = useState(ALL);
   const [step, setStep] = useState(ALL);
@@ -79,6 +93,7 @@ export function ProjectList({ items, khoroos }: { items: ProjectListItem[]; khor
   const filtered = items.filter(
     (p) =>
       (q === "" || p.name.toLocaleLowerCase("mn").includes(q) || p.id.toLocaleLowerCase("mn").includes(q)) &&
+      (district === ALL || p.district.code === district) &&
       (khoroo === ALL || (khoroo === "" ? p.khoroos.length === 0 : p.khoroos.some((k) => k.code === khoroo))) &&
       (signal === ALL || p.categories.includes(signal as SignalCategory)) &&
       (search === ALL || p.steps.includes(search as SearchStatus)) &&
@@ -86,13 +101,16 @@ export function ProjectList({ items, khoroos }: { items: ProjectListItem[]; khor
   );
   // The items arrive in project-number order.
   const shown = sort === "id" ? filtered : [...filtered].sort(byAmount(sort === "amount-asc" ? 1 : -1));
-  const fromName = items.some((p) => p.khorooFromName && p.khoroos.length > 0);
+  const fromName = !districts && items.some((p) => p.khorooFromName && p.khoroos.length > 0);
 
   return (
     <section aria-labelledby="projects" className="grid gap-4">
-      <h1 id="projects" className="m-0 text-h1">
-        Төслүүд
-      </h1>
+      <div className="grid gap-1">
+        <p className="m-0 text-caption tracking-wider text-link uppercase">{scope}</p>
+        <h1 id="projects" className="m-0 text-h1">
+          Төслүүд
+        </h1>
+      </div>
       <form
         role="search"
         aria-label="Төслийн хайлт ба шүүлтүүр"
@@ -109,13 +127,26 @@ export function ProjectList({ items, khoroos }: { items: ProjectListItem[]; khor
           onChange={(value) => setSort(value as Sort)}
           options={SORTS.map((s) => ({ value: s.value, label: s.label }))}
         />
-        <SelectField
-          id="khoroo"
-          label="Хороо"
-          value={khoroo}
-          onChange={setKhoroo}
-          options={[{ value: ALL, label: "Бүгд" }, ...khoroos.map((k) => ({ value: k.code, label: k.name }))]}
-        />
+        {districts ? (
+          <SelectField
+            id="district"
+            label="Дүүрэг"
+            value={district}
+            onChange={setDistrict}
+            options={[
+              { value: ALL, label: "Бүгд" },
+              ...districts.map((d) => ({ value: d.code, label: d.disabled ? `${d.name} (өгөгдөл ороогүй)` : d.name, disabled: d.disabled })),
+            ]}
+          />
+        ) : (
+          <SelectField
+            id="khoroo"
+            label="Хороо"
+            value={khoroo}
+            onChange={setKhoroo}
+            options={[{ value: ALL, label: "Бүгд" }, ...khoroos.map((k) => ({ value: k.code, label: k.name }))]}
+          />
+        )}
         <SelectField
           id="signal"
           label="Дохио"
@@ -152,7 +183,7 @@ export function ProjectList({ items, khoroos }: { items: ProjectListItem[]; khor
       {shown.length > 0 ? (
         <ul className="m-0 list-none overflow-hidden rounded-xl border border-line bg-surface shadow-card p-0">
           {shown.map((p) => (
-            <ProjectRow key={p.slug} project={p} />
+            <ProjectRow key={p.slug} project={p} showDistrict={districts !== undefined} />
           ))}
         </ul>
       ) : (
@@ -164,7 +195,7 @@ export function ProjectList({ items, khoroos }: { items: ProjectListItem[]; khor
   );
 }
 
-function ProjectRow({ project: p }: { project: ProjectListItem }) {
+function ProjectRow({ project: p, showDistrict }: { project: ProjectListItem; showDistrict: boolean }) {
   const khoroo =
     p.khoroos.length === 0
       ? `Хороо: ${UNKNOWN_ADMIN_UNIT}`
@@ -189,7 +220,8 @@ function ProjectRow({ project: p }: { project: ProjectListItem }) {
         </h2>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="m-0 text-small text-fg-muted">
-            {p.id} · {khoroo} · {p.fiscalYear} он
+            {p.id} · {showDistrict ? `${p.district.name} · ` : ""}
+            {khoroo} · {p.fiscalYear} он
           </p>
           {p.categories.length > 0 ? (
             <BadgeList>{p.categories.map((c) => <Badge key={c} state={c} />)}</BadgeList>

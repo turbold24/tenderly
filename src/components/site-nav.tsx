@@ -2,31 +2,53 @@
 
 /**
  * Main navigation: inline links from 768px, one menu button below it. The
- * menu also lists `menuFirst`, which the header shows as a button from 640px. Escape
+ * links follow the scope: inside a district (/duureg/<slug>/…) they point at
+ * that district's pages and start with its overview; elsewhere they are the
+ * city-wide pages. The project list is a button from 640px and the first
+ * menu item below it. Escape
  * or a click outside closes the menu; Escape returns focus to the button.
  */
-import { Menu } from "lucide-react";
+import { ArrowRight, Menu } from "lucide-react";
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/cx";
+import { type District, districtFromPath, districtPath, scopePath } from "@/lib/districts";
 import { Button } from "./button";
 
 /** `also`: other pages this item stands for, so it reads as current there too. */
-type NavItem = { href: string; label: string; also?: string[] };
+type NavItem = { href: string; label: string; also?: string[]; exact?: boolean };
 
 const LINK =
   "inline-flex min-h-10 items-center rounded-md px-3 text-small font-medium text-fg-muted no-underline hover:bg-surface-muted hover:text-fg " +
   "aria-[current]:bg-brand-soft aria-[current]:font-semibold aria-[current]:text-link";
 
 function isCurrent(pathname: string, item: NavItem) {
-  return [item.href, ...(item.also ?? [])].some((href) =>
-    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`),
-  );
+  return [item.href, ...(item.also ?? [])].some((href) => pathname === href || (!item.exact && pathname.startsWith(`${href}/`)));
 }
 
-export function SiteNav({ items, menuFirst }: { items: NavItem[]; menuFirst: NavItem }) {
+/**
+ * Only pages that exist. City-wide, "Өгөгдлийн тухай" opens the methodology and is current on the
+ * coverage page too; inside a district it opens that district's coverage page.
+ */
+function navItems(district: District | undefined): { projects: NavItem; items: NavItem[] } {
+  const to = (path: string) => scopePath(district, path);
+  return {
+    projects: { href: to("/tusul"), label: "Төслүүд" },
+    items: [
+      ...(district ? [{ href: districtPath(district), label: `${district.name} дүүрэг`, exact: true }] : []),
+      { href: to("/gazriin-zurag"), label: "Газрын зураг" },
+      { href: to("/niiluulegch"), label: "Нийлүүлэгчид" },
+      district
+        ? { href: to("/burdel"), label: "Өгөгдлийн тухай" }
+        : { href: "/argachlal", label: "Өгөгдлийн тухай", also: ["/burdel"] },
+    ],
+  };
+}
+
+export function SiteNav() {
   const pathname = usePathname();
+  const { projects, items } = navItems(districtFromPath(pathname));
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLElement>(null);
@@ -67,6 +89,12 @@ export function SiteNav({ items, menuFirst }: { items: NavItem[]; menuFirst: Nav
       <nav aria-label="Үндсэн цэс" className="hidden md:block">
         <ul className="m-0 flex list-none gap-1 p-0">{links(items, LINK)}</ul>
       </nav>
+      <NextLink
+        href={projects.href}
+        className="hidden min-h-10 items-center gap-2 rounded-lg bg-brand px-4 text-small font-semibold text-on-brand no-underline shadow-card hover:bg-brand-hover sm:inline-flex"
+      >
+        Төслүүд үзэх <ArrowRight aria-hidden="true" size={16} />
+      </NextLink>
       <div className="md:hidden">
         <Button
           ref={button}
@@ -86,7 +114,7 @@ export function SiteNav({ items, menuFirst }: { items: NavItem[]; menuFirst: Nav
           hidden={!open}
           className="absolute inset-x-0 top-full z-10 border-b border-line bg-surface shadow-md"
         >
-          <ul className="m-0 grid list-none gap-1 px-4 py-2">{links([menuFirst, ...items], cx(LINK, "min-h-11 w-full"))}</ul>
+          <ul className="m-0 grid list-none gap-1 px-4 py-2">{links([projects, ...items], cx(LINK, "min-h-11 w-full"))}</ul>
         </nav>
       </div>
     </>

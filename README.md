@@ -34,11 +34,22 @@ Production: `pnpm build` (needs no database) then `pnpm start`, with
 
 Pages (UI copy in Mongolian):
 
-- `/` — the overview: what the site is, totals (projects, effective
+The site covers Ulaanbaatar. Every list page exists at two scopes: city-wide
+(`/tusul`, `/gazriin-zurag`, `/niiluulegch`, `/burdel`) and per district under
+`/duureg/<slug>/…` (`bzd` for Баянзүрх; the nine districts are in
+`src/lib/districts.ts`). The page bodies live in `src/components/pages/` and
+take an optional district. A district has pages once projects are imported
+for it; until then its address is a 404 and the city pages show it as
+"Өгөгдөл ороогүй". The header's links follow the scope.
+
+- `/` — the city home: what the site is, the nine districts (those with
+  data link to their overview, with project count and total budgeted cost)
+  and the four steps of the money trail.
+- `/duureg/<slug>` — one district's overview: totals (projects, effective
   total-cost budget per budget level, the recorded contract total, projects
   with a fired "Анхаарал шаардсан" signal), how many projects have data at each of the four steps,
   a preview of the khoroo map, and the largest projects and suppliers.
-- `/tusul` — the project list with search, filters (khoroo, signal,
+- `/tusul`, `/duureg/<slug>/tusul` — the project list with search, filters (district city-wide, khoroo inside a district; signal,
   search status, step with data) and a sort by number or total cost. Until
   the sheet has khoroo codes, the khoroo filter uses the numbers read from
   project names, as the map does. `/tusul?alkham=<budget|tender|contract|funding>`
@@ -111,7 +122,9 @@ The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachla
   source documents. No REJECTED row is in it. Amounts are whole tögrög as
   strings; dates are `YYYY-MM-DD`. The project page links to it.
 
-- `/gazriin-zurag` — khoroo map: Bayanzurkh's 43 khoroos shaded by the number
+- `/gazriin-zurag` — the nine districts laid out roughly by position (a
+  schematic, not a map), each with data linking to its khoroo map.
+- `/duureg/<slug>/gazriin-zurag` — khoroo map: the district's khoroos shaded by the number
   of projects naming them, with each khoroo's projects listed below. No
   project has a khoroo code or coordinates yet, so the khoroo is read from
   the project's name (`khoroosFromName` in `src/lib/khoroo.ts`); projects
