@@ -7,7 +7,7 @@ import { cx } from "@/lib/cx";
 import { formatMnt, formatMntCompact } from "@/lib/format";
 import { UNKNOWN_AMOUNT } from "@/lib/labels";
 
-const SIZE = { lg: "text-amount-lg", md: "text-amount", sm: "text-amount-sm" } as const;
+const SIZE = { xl: "text-amount-lg sm:text-amount-xl", lg: "text-amount-lg", md: "text-amount", sm: "text-amount-sm" } as const;
 
 export function Amount({ value, size = "md", compact = false, className }: {
   value: bigint | null;

@@ -8,9 +8,22 @@ import { cx } from "@/lib/cx";
 const VARIANT = {
   primary: "border-brand bg-brand text-on-brand enabled:hover:border-brand-hover enabled:hover:bg-brand-hover",
   secondary: "border-line-strong bg-surface text-fg enabled:hover:bg-surface-muted",
-  ghost: "text-link enabled:hover:bg-surface-muted",
-  plain: "",
+  ghost: "border-transparent bg-transparent text-link enabled:hover:bg-surface-muted",
+  plain: "border-transparent bg-transparent",
 } as const;
+
+const BASE =
+  "box-border inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 font-[inherit] text-[15px] leading-5 font-semibold text-fg no-underline";
+
+/** The button look for a link that acts as a call to action (the home page's hero). */
+const LINK_VARIANT = {
+  primary: "border-brand bg-brand text-on-brand hover:border-brand-hover hover:bg-brand-hover",
+  secondary: "border-line-strong bg-surface text-fg hover:bg-surface-muted",
+} as const;
+
+export function buttonLinkClass(variant: keyof typeof LINK_VARIANT) {
+  return cx(BASE, LINK_VARIANT[variant]);
+}
 
 export function Button({ variant = "secondary", iconOnly = false, className, type = "button", ...props }: ComponentProps<"button"> & {
   variant?: keyof typeof VARIANT;
@@ -21,7 +34,7 @@ export function Button({ variant = "secondary", iconOnly = false, className, typ
     <button
       type={type}
       className={cx(
-        "box-border inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent bg-transparent px-4 font-[inherit] text-[15px] leading-5 font-semibold text-fg no-underline",
+        BASE,
         VARIANT[variant],
         iconOnly && "w-11 px-0",
         "disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-muted disabled:text-fg-muted",
