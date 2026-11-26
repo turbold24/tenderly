@@ -96,6 +96,15 @@ the reader fills in the addressee and their own name and sends it themselves.
   source documents. No REJECTED row is in it. Amounts are whole tögrög as
   strings; dates are `YYYY-MM-DD`. The project page links to it.
 
+- `/gazriin-zurag` — khoroo map: Bayanzurkh's 43 khoroos shaded by the number
+  of projects naming them, with each khoroo's projects listed below. No
+  project has a khoroo code or coordinates yet, so the khoroo is read from
+  the project's name (`khoroosFromName` in `src/lib/khoroo.ts`); projects
+  whose name has no khoroo are listed separately, and a project naming
+  several khoroos counts in each. The outlines are unofficial
+  (`src/lib/geo/README.md`). The map is a display aid only: no signal or
+  total uses it.
+
 ## Importing data
 
 ```bash

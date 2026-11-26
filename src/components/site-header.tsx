@@ -10,6 +10,7 @@ import { SiteNav } from "./site-nav";
  */
 const NAV_ITEMS = [
   { href: "/", label: "Төслүүд" },
+  { href: "/gazriin-zurag", label: "Газрын зураг" },
   { href: "/niiluulegch", label: "Нийлүүлэгчид" },
   { href: "/argachlal", label: "Аргачлал" },
   { href: "/burdel", label: "Өгөгдлийн бүрдэл" },
