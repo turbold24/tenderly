@@ -1,19 +1,34 @@
 import type { Metadata } from "next";
 import NextLink from "next/link";
+import type { CSSProperties } from "react";
 import { Amount } from "@/components/amount";
 import { Badge, BadgeList } from "@/components/badge";
-import { CARD } from "@/components/card";
 import { getSupplierRows } from "@/lib/data/queries";
-import { buildSuppliers } from "@/lib/data/suppliers";
-import { cx } from "@/lib/cx";
+import { type Supplier, buildSuppliers } from "@/lib/data/suppliers";
+import { formatPercent } from "@/lib/format";
 import { DISCLAIMER, NO_REGISTER_SHORT } from "@/lib/labels";
 
 export const metadata: Metadata = { title: "Нийлүүлэгчид" };
 
+const ROW = "relative grid gap-x-6 gap-y-2 border-t border-line px-4 py-3 first:border-t-0 hover:bg-surface-muted sm:px-6";
+const ROW_LINK =
+  "rounded-[2px] text-fg underline decoration-line-strong decoration-1 underline-offset-[3px] after:absolute after:inset-0 after:content-[''] hover:decoration-link hover:decoration-2";
+const LIST = "m-0 list-none overflow-hidden rounded-lg border border-line bg-surface p-0";
+
+/** Tenths of a percent of `whole`, from whole tögrög. */
+function shareOf(part: bigint, whole: bigint): number {
+  return whole === 0n ? 0 : Number((part * 1000n) / whole) / 10;
+}
+
 export default async function SuppliersPage() {
+  // Largest contract total first (buildSuppliers), so the contracted ones lead.
   const suppliers = buildSuppliers(await getSupplierRows());
-  const withContract = suppliers.filter((s) => s.contracts.length > 0).length;
+  const contracted = suppliers.filter((s) => s.contracts.length > 0);
+  const biddersOnly = suppliers.filter((s) => s.contracts.length === 0);
   const fired = suppliers.filter((s) => s.signal.status === "FIRED").length;
+  const total = contracted.reduce((sum, s) => sum + s.contractAmountMnt, 0n);
+  const largest = contracted[0]?.contractAmountMnt ?? 0n;
+  const contractCount = contracted.reduce((sum, s) => sum + s.contracts.length, 0);
 
   return (
     <div className="grid gap-8">
@@ -24,44 +39,104 @@ export default async function SuppliersPage() {
           тендерийг эх сурвалжтай нь харуулна.
         </p>
         <p className="m-0 text-small text-fg-muted">
-          {suppliers.length} нийлүүлэгч · {withContract} нь гэрээтэй · «Анхаарал шаардсан» дохиотой: {fired}. {DISCLAIMER}
+          {suppliers.length} нийлүүлэгч · {contracted.length} нь гэрээтэй · «Анхаарал шаардсан» дохиотой: {fired}. {DISCLAIMER}
         </p>
       </div>
 
-      <ul className="m-0 grid list-none gap-3 p-0">
-        {suppliers.map((s) => (
-          <li
-            key={s.identity.key}
-            className={cx(CARD, "relative grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-start sm:gap-x-6")}
-          >
-            <div className="grid gap-2">
-              <h2 className="m-0 text-h4">
-                <NextLink
-                  href={`/niiluulegch/${s.identity.slug}`}
-                  className="rounded-[2px] text-fg underline decoration-line-strong decoration-1 underline-offset-[3px] after:absolute after:inset-0 after:rounded-lg after:content-[''] hover:decoration-link hover:decoration-2"
-                >
-                  {s.name}
-                </NextLink>
-              </h2>
-              <p className="m-0 text-small text-fg-muted">
-                {s.identity.register ? `РД ${s.identity.register}` : NO_REGISTER_SHORT} · Гэрээ: {s.contracts.length} ·
-                Гэрээтэй төсөл: {s.projectCount} · Үнийн санал: {s.bids.length}
-              </p>
-              {s.signal.status === "FIRED" ? (
-                <BadgeList>{[<Badge key="category" state={s.signal.category} />]}</BadgeList>
-              ) : null}
-            </div>
-            <div className="grid text-left sm:text-right">
-              <span className="text-[12px] leading-4 text-fg-muted">Гэрээний нийт дүн</span>
-              {s.contracts.length > 0 ? (
-                <Amount value={s.contractAmountMnt} compact />
-              ) : (
-                <span className="text-small text-fg-muted">Гэрээ бүртгэгдээгүй</span>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      <section aria-labelledby="contracted" className="grid gap-4">
+        <div className="grid gap-1">
+          <h2 id="contracted" className="m-0 text-h2">
+            Гэрээтэй нийлүүлэгчид
+          </h2>
+          <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+            Бүртгэгдсэн гэрээний нийт дүнгээр эрэмбэлсэн. Хувь нь бүртгэгдсэн {contractCount} гэрээний нийт дүнд эзлэх
+            хэсэг; бүх гэрээ бүртгэгдээгүй тул зах зээлийн хувь биш.
+          </p>
+        </div>
+        {contracted.length > 0 ? (
+          <>
+            <dl className="m-0 grid">
+              <dt className="text-small text-fg-muted">Бүртгэгдсэн гэрээний нийт дүн</dt>
+              <dd className="m-0">
+                <Amount value={total} size="lg" />
+              </dd>
+            </dl>
+            <ol className={LIST}>
+              {contracted.map((s, i) => (
+                <li key={s.identity.key} className={`${ROW} grid-cols-[1.75rem_minmax(0,1fr)]`}>
+                  <span className="pt-0.5 text-small font-semibold text-fg-muted tabular-nums">{i + 1}</span>
+                  <div className="grid gap-2">
+                    <div className="grid gap-x-6 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline">
+                      <SupplierName supplier={s} />
+                      <p className="m-0 flex items-baseline gap-3 sm:justify-end">
+                        <Amount value={s.contractAmountMnt} compact />
+                        <span className="w-14 text-right text-small text-fg-muted tabular-nums">
+                          {formatPercent(shareOf(s.contractAmountMnt, total))}
+                        </span>
+                      </p>
+                    </div>
+                    <span aria-hidden="true" className="block h-2 overflow-hidden rounded-[2px] bg-surface-muted">
+                      <span
+                        className="td-grow block h-full rounded-[2px] bg-brand"
+                        style={{ width: `${shareOf(s.contractAmountMnt, largest)}%`, "--i": Math.min(i, 8) } as CSSProperties}
+                      />
+                    </span>
+                    <SupplierMeta supplier={s} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          <p className="m-0 rounded-lg border border-line bg-surface p-4 text-fg-muted sm:p-6">Гэрээ бүртгэгдээгүй.</p>
+        )}
+      </section>
+
+      {biddersOnly.length > 0 ? (
+        <section aria-labelledby="bidders" className="grid gap-4">
+          <div className="grid gap-1">
+            <h2 id="bidders" className="m-0 text-h2">
+              Зөвхөн үнийн санал өгсөн
+            </h2>
+            <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+              Үнийн саналд нэр нь гарсан боловч гэрээ нь бүртгэгдээгүй {biddersOnly.length} компани. Гэрээ аваагүй гэсэн үг
+              биш, гэрээ нь бүртгэгдээгүй байна.
+            </p>
+          </div>
+          <ul className={LIST}>
+            {biddersOnly.map((s) => (
+              <li key={s.identity.key} className={`${ROW} gap-y-1`}>
+                <SupplierName supplier={s} />
+                <SupplierMeta supplier={s} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function SupplierName({ supplier: s }: { supplier: Supplier }) {
+  return (
+    <h3 className="m-0 text-body font-semibold">
+      <NextLink href={`/niiluulegch/${s.identity.slug}`} className={ROW_LINK}>
+        {s.name}
+      </NextLink>
+    </h3>
+  );
+}
+
+function SupplierMeta({ supplier: s }: { supplier: Supplier }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p className="m-0 text-small text-fg-muted">
+        {s.identity.register ? `РД ${s.identity.register}` : NO_REGISTER_SHORT} · Гэрээ: {s.contracts.length} · Гэрээтэй
+        төсөл: {s.projectCount} · Үнийн санал: {s.bids.length}
+      </p>
+      {s.signal.status === "FIRED" ? (
+        <BadgeList>{[<Badge key="category" state={s.signal.category} />]}</BadgeList>
+      ) : null}
     </div>
   );
 }

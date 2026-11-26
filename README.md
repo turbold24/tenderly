@@ -35,8 +35,8 @@ Production: `pnpm build` (needs no database) then `pnpm start`, with
 Pages (UI copy in Mongolian):
 
 - `/` — the overview: what the site is, totals (projects, effective
-  total-cost budget per budget level, projects with a fired "Анхаарал
-  шаардсан" signal), how many projects have data at each of the four steps,
+  total-cost budget per budget level, the recorded contract total, projects
+  with a fired "Анхаарал шаардсан" signal), how many projects have data at each of the four steps,
   a preview of the khoroo map, and the largest projects and suppliers.
 - `/tusul` — the project list with search, filters (khoroo, signal,
   search status, step with data) and a sort by number or total cost. Until
@@ -45,10 +45,14 @@ Pages (UI copy in Mongolian):
   preselects the step filter; the home page's step cards link this way.
 - `/tusul/<project_id in lower case>` — one project: budget, tender,
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
-  then its signals.
+  then its signals. From 1024px a summary card with jump links stays beside
+  the content; below that the same links are a bar pinned to the top
+  (`src/components/project-nav.tsx`). Signals that did not fire are folded
+  under one line per category and stay in the HTML.
 
-- `/niiluulegch` — every supplier named in a contract or a bid, largest
-  contract total first.
+- `/niiluulegch` — every supplier named in a contract or a bid: those with
+  a contract ranked by contract total, each with its share of the recorded
+  total, then those named only in bids.
 - `/niiluulegch/<slug>` — one supplier: its contracts and bids with their
   sources, and the **repeat-winner** signal. Supplier names on a project page
   link here.

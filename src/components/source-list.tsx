@@ -30,7 +30,7 @@ export function SourceLink({ document, page, label = "Эх сурвалж" }: {
 export function SourceList({ id, title, documents }: { id: string; title: string; documents: SourceDocumentData[] }) {
   return (
     <section aria-labelledby={id} className="grid gap-4">
-      <h2 id={id} className="m-0 text-h2">
+      <h2 id={id} className="m-0 scroll-mt-16 text-h2 lg:scroll-mt-4">
         {title}
       </h2>
       <ul aria-labelledby={id} className={`${CARD} m-0 grid list-none py-1 sm:py-2`}>

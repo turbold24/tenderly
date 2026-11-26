@@ -289,7 +289,8 @@ the PM. Changing a threshold needs a re-import for stored rules.
 ## Pages (Step 3)
 
 - `/` : one-sentence explanation; totals (projects, total effective
-  TOTAL_COST budget, projects with a FIRED ATTENTION signal); per-step
+  TOTAL_COST budget, total of non-rejected contracts, projects with a FIRED
+  ATTENTION signal); per-step
   counts of projects with data; a preview of the khoroo map; the largest
   projects and suppliers. The map is its own page (`/gazriin-zurag`).
 - `/tusul` : project list with a khoroo filter and a sort by number or
