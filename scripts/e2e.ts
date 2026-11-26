@@ -225,6 +225,7 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
     }
     await checkSuppliers(base, projects);
     await checkDownloads(base, projects, formatIsoDate(run.asOfDate));
+    await checkSearch(base, projects);
     await checkMethodology(base);
     await checkCoverage(base, projects);
     await checkKhorooMap(base, projects);
@@ -242,6 +243,7 @@ type ProjectRow = {
   budgetLines: { verificationStatus: string; amountMnt: bigint | null }[];
   tenders: {
     id: string;
+    tenderCode: string | null;
     verificationStatus: string;
     bidListStatus: string;
     bids: { supplierName: string; supplierRegister: string | null; priceMnt: bigint | null }[];
@@ -322,6 +324,49 @@ async function checkSuppliers(base: string, projects: ProjectRow[]): Promise<voi
   }
   const missing = await page(`${base}/niiluulegch/does-not-exist`);
   check(missing.status === 404, "an unknown supplier returns 404");
+}
+
+/** The header search's index, compared with the database rows. */
+async function checkSearch(base: string, projects: ProjectRow[]): Promise<void> {
+  const where = "/khailt.json";
+  const res = await fetch(`${base}${where}`);
+  check(res.status === 200, `${where} returns 200`);
+  check((res.headers.get("content-type") ?? "").startsWith("application/json"), `${where} is served as JSON`);
+  let entries: { kind: string; label: string; href: string }[];
+  try {
+    entries = (await res.json()).entries;
+  } catch {
+    failures.push(`${where} is not valid JSON`);
+    return;
+  }
+  const has = (kind: string, label: string, href: string) => entries.some((e) => e.kind === kind && e.label === label && e.href === href);
+  const ofKind = (kind: string) => entries.filter((e) => e.kind === kind);
+  check(ofKind("project").length === projects.length, `${where} lists ${projects.length} projects`);
+  for (const p of projects) check(has("project", p.name, `/tusul/${p.slug}`), `${where} finds ${p.id} by name`);
+
+  const codes = new Set<string>();
+  const rejectedOnly = new Set<string>();
+  for (const p of projects) {
+    for (const t of p.tenders) {
+      const code = t.tenderCode?.trim();
+      if (!code) continue;
+      const key = `${code}\n${p.slug}`;
+      if (kept([t]).length > 0) {
+        codes.add(key);
+        check(has("tender", code, `/tusul/${p.slug}#tender`), `${where} finds tender ${code} of ${p.id}`);
+      } else rejectedOnly.add(key);
+    }
+  }
+  for (const key of rejectedOnly) {
+    if (codes.has(key)) continue;
+    const [code, slug] = key.split("\n");
+    check(!has("tender", code ?? "", `/tusul/${slug}#tender`), `${where} leaves out tender ${code}, named only by a REJECTED row`);
+  }
+
+  const suppliers = ofKind("supplier");
+  check(new Set(suppliers.map((e) => e.href)).size === suppliers.length, `${where} lists each supplier once`);
+  const list = await page(`${base}/niiluulegch`);
+  check(suppliers.every((e) => hasLink(list.html, e.href)), `${where} links only to suppliers listed on /niiluulegch`);
 }
 
 /** Each project's JSON download, compared with the database rows. */

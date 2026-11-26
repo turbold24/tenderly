@@ -11,6 +11,8 @@
  * city reports. Not from an official per-district list; replace when one is
  * at hand.
  */
+import { STEP_PARAM } from "./steps";
+
 export type District = { code: string; slug: string; name: string; short: string; khorooCount: number };
 
 const district = (code: string, name: string, short: string, khorooCount: number): District => ({
@@ -76,12 +78,15 @@ const SCOPED_PAGES: readonly string[] = ["/tusul", "/gazriin-zurag", "/niiluuleg
  * page at the new scope, else that scope's overview. The methodology page is
  * city-wide only, so from it a district opens its data-coverage page, as the
  * header's "Өгөгдлийн тухай" does. Choosing the scope one is already in
- * changes nothing.
+ * changes nothing. `search` is the current query string: between two project
+ * lists its step filter (`?alkham=`) is carried over.
  */
-export function switchScopePath(pathname: string, to: District | undefined): string {
+export function switchScopePath(pathname: string, to: District | undefined, search = ""): string {
   const from = districtFromPath(pathname);
   if (from?.code === to?.code) return pathname;
   const rest = from ? pathname.slice(districtPath(from).length) : pathname;
   const page = rest === "/argachlal" ? "/burdel" : rest;
-  return SCOPED_PAGES.includes(page) ? scopePath(to, page) : to ? districtPath(to) : "/";
+  if (!SCOPED_PAGES.includes(page)) return to ? districtPath(to) : "/";
+  const step = page === "/tusul" ? new URLSearchParams(search).get(STEP_PARAM) : null;
+  return scopePath(to, page) + (step ? `?${STEP_PARAM}=${encodeURIComponent(step)}` : "");
 }

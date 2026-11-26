@@ -3,7 +3,7 @@ import { buttonLinkClass } from "@/components/button";
 import { CARD } from "@/components/card";
 import { KhorooMapLegend, KhorooMapSvg } from "@/components/khoroo-map";
 import { Link } from "@/components/link";
-import { STEP_PARAM } from "@/components/project-list";
+import { STEP_PARAM } from "@/lib/steps";
 import type { SearchStatus } from "@/generated/prisma/enums";
 import { budgetTotals } from "@/lib/budget/effective";
 import { projectListItems } from "@/lib/data/project-items";

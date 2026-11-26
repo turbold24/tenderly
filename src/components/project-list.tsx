@@ -14,7 +14,7 @@ import type { SearchStatus, SignalCategory } from "@/generated/prisma/enums";
 import { cx } from "@/lib/cx";
 import { STEP_LABELS, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 import { SEARCH_STATES, SIGNAL_CATEGORIES, STATES } from "@/lib/states";
-import { STEPS } from "@/lib/steps";
+import { STEP_PARAM, STEPS } from "@/lib/steps";
 import { Amount } from "./amount";
 import { Badge, BadgeList } from "./badge";
 import { SearchField, SelectField } from "./field";
@@ -42,8 +42,6 @@ export type ProjectListItem = {
 };
 
 const ALL = "*";
-/** The query parameter a link uses to preselect the step filter. */
-export const STEP_PARAM = "alkham";
 
 const SORTS = [
   { value: "id", label: "Төслийн дугаараар" },

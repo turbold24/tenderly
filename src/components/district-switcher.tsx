@@ -22,6 +22,8 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
   const pathname = usePathname();
   const current = districtFromPath(pathname);
   const [open, setOpen] = useState(false);
+  // The query string, read when the menu opens: the server-rendered links must not depend on it.
+  const [search, setSearch] = useState("");
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -39,7 +41,7 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
   const row = (district: (typeof DISTRICTS)[number] | undefined, label: string) => {
     const isCurrent = district?.code === current?.code;
     return (
-      <NextLink href={switchScopePath(pathname, district)} className={ROW_LINK} aria-current={isCurrent ? "true" : undefined} onClick={() => setOpen(false)}>
+      <NextLink href={switchScopePath(pathname, district, search)} className={ROW_LINK} aria-current={isCurrent ? "true" : undefined} onClick={() => setOpen(false)}>
         {label}
         {isCurrent && <Check aria-hidden="true" size={16} className="flex-none" />}
       </NextLink>
@@ -54,8 +56,11 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
         aria-label={`Хамрах хүрээ: ${scopeLabel(current)}. Солих`}
         aria-expanded={open}
         aria-controls="scope-menu"
-        onClick={() => setOpen((v) => !v)}
-        className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-md border border-line bg-surface px-2.5 font-[inherit] text-small font-semibold text-fg hover:bg-surface-muted sm:px-3"
+        onClick={() => {
+          setSearch(window.location.search);
+          setOpen((v) => !v);
+        }}
+        className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-line bg-surface px-2.5 font-[inherit] text-small font-semibold text-fg hover:bg-surface-muted sm:px-3"
       >
         <span className="sm:hidden">{current?.short ?? "УБ"}</span>
         <span className="hidden max-w-36 truncate sm:inline">{current?.name ?? "Улаанбаатар"}</span>
