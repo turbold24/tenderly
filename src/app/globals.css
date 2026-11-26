@@ -1,10 +1,8 @@
-/* Tailwind v4 theme from design/tenderly/tailwind-v4.css, then the tokens from design/tenderly/tokens.css (unchanged, outside any @layer), then the app layers. */
+/* Tailwind v4 theme from design/tenderly/tailwind-v4.css, then the tokens from design/tenderly/tokens.css (light values only, outside any @layer), then the app layers. */
 @import "tailwindcss";
 
 /* The design handoff holds reference HTML; keep it out of the class scan. */
 @source not "../../design";
-
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   --color-brand: var(--brand);
@@ -115,12 +113,10 @@
 
 /* Tenderly design tokens.
    Paste into the global stylesheet after the Tailwind block, outside any @layer.
-   Light is the default. data-theme="dark" on <html>, or on any element, switches to dark.
-   With no data-theme attribute the operating system's setting is followed (last block).
+   Light only: there is no dark theme.
    --font-manrope comes from next/font/google: see docs/css-variables.md. */
 
-:root,
-[data-theme="light"] {
+:root {
   --brand: #0B7A85;
   --brand-hover: #075961;
   --on-brand: #FFFFFF;
@@ -190,76 +186,6 @@
   --shadow-md: 0 8px 24px rgba(14, 21, 22, 0.14);
 }
 
-[data-theme="dark"] {
-  --brand: #5CC6D0;
-  --brand-hover: #86D8E0;
-  --on-brand: #0E1516;
-  --brand-soft: #0F2F33;
-  --brand-border: #1F5A61;
-  --link: #5CC6D0;
-  --bg: #0E1516;
-  --surface: #162022;
-  --surface-muted: #1E2A2D;
-  --text: #F2F5F5;
-  --text-muted: #A9B6B8;
-  --border: #2C3A3D;
-  --border-strong: #6F8083;
-  --focus: var(--brand);
-  --tone-confirm-bg: #0F2F33;
-  --tone-confirm-border: #1F5A61;
-  --tone-confirm-text: #7FD3DB;
-  --tone-neutral-bg: #1E2A2D;
-  --tone-neutral-border: #3A4A4D;
-  --tone-neutral-text: #A9B6B8;
-  --tone-strong-bg: #27363A;
-  --tone-strong-border: #6F8083;
-  --tone-strong-text: #F2F5F5;
-  --tone-gap-bg: #1C2331;
-  --tone-gap-border: #6C7A99;
-  --tone-gap-text: #B7C1D8;
-  --tone-attention-bg: #2C2613;
-  --tone-attention-border: #6B5B25;
-  --tone-attention-text: #E3CC86;
-  --tone-rejected-bg: #311B18;
-  --tone-rejected-border: #70372E;
-  --tone-rejected-text: #F1AA9E;
-  --verified-bg: var(--tone-confirm-bg);
-  --verified-border: var(--tone-confirm-border);
-  --verified-text: var(--tone-confirm-text);
-  --unverified-bg: var(--tone-neutral-bg);
-  --unverified-border: var(--tone-neutral-border);
-  --unverified-text: var(--tone-neutral-text);
-  --rejected-bg: var(--tone-rejected-bg);
-  --rejected-border: var(--tone-rejected-border);
-  --rejected-text: var(--tone-rejected-text);
-  --fired-bg: var(--tone-strong-bg);
-  --fired-border: var(--tone-strong-border);
-  --fired-text: var(--tone-strong-text);
-  --not-fired-bg: var(--tone-neutral-bg);
-  --not-fired-border: var(--tone-neutral-border);
-  --not-fired-text: var(--tone-neutral-text);
-  --not-computable-bg: var(--tone-gap-bg);
-  --not-computable-border: var(--tone-gap-border);
-  --not-computable-text: var(--tone-gap-text);
-  --attention-bg: var(--tone-attention-bg);
-  --attention-border: var(--tone-attention-border);
-  --attention-text: var(--tone-attention-text);
-  --data-gap-bg: var(--tone-gap-bg);
-  --data-gap-border: var(--tone-gap-border);
-  --data-gap-text: var(--tone-gap-text);
-  --found-bg: var(--tone-confirm-bg);
-  --found-border: var(--tone-confirm-border);
-  --found-text: var(--tone-confirm-text);
-  --searched-not-found-bg: var(--tone-gap-bg);
-  --searched-not-found-border: var(--tone-gap-border);
-  --searched-not-found-text: var(--tone-gap-text);
-  --not-searched-bg: var(--surface);
-  --not-searched-border: var(--border-strong);
-  --not-searched-text: var(--text-muted);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.6);
-}
-
 :root {
   --font-sans: var(--font-manrope), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --space-1: 4px;
@@ -282,100 +208,12 @@
   --container-max: 1120px;
 }
 
-/* Follow the operating system when no theme is set. Same values as [data-theme="dark"]. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --brand: #5CC6D0;
-    --brand-hover: #86D8E0;
-    --on-brand: #0E1516;
-    --brand-soft: #0F2F33;
-    --brand-border: #1F5A61;
-    --link: #5CC6D0;
-    --bg: #0E1516;
-    --surface: #162022;
-    --surface-muted: #1E2A2D;
-    --text: #F2F5F5;
-    --text-muted: #A9B6B8;
-    --border: #2C3A3D;
-    --border-strong: #6F8083;
-    --focus: var(--brand);
-    --tone-confirm-bg: #0F2F33;
-    --tone-confirm-border: #1F5A61;
-    --tone-confirm-text: #7FD3DB;
-    --tone-neutral-bg: #1E2A2D;
-    --tone-neutral-border: #3A4A4D;
-    --tone-neutral-text: #A9B6B8;
-    --tone-strong-bg: #27363A;
-    --tone-strong-border: #6F8083;
-    --tone-strong-text: #F2F5F5;
-    --tone-gap-bg: #1C2331;
-    --tone-gap-border: #6C7A99;
-    --tone-gap-text: #B7C1D8;
-    --tone-attention-bg: #2C2613;
-    --tone-attention-border: #6B5B25;
-    --tone-attention-text: #E3CC86;
-    --tone-rejected-bg: #311B18;
-    --tone-rejected-border: #70372E;
-    --tone-rejected-text: #F1AA9E;
-    --verified-bg: var(--tone-confirm-bg);
-    --verified-border: var(--tone-confirm-border);
-    --verified-text: var(--tone-confirm-text);
-    --unverified-bg: var(--tone-neutral-bg);
-    --unverified-border: var(--tone-neutral-border);
-    --unverified-text: var(--tone-neutral-text);
-    --rejected-bg: var(--tone-rejected-bg);
-    --rejected-border: var(--tone-rejected-border);
-    --rejected-text: var(--tone-rejected-text);
-    --fired-bg: var(--tone-strong-bg);
-    --fired-border: var(--tone-strong-border);
-    --fired-text: var(--tone-strong-text);
-    --not-fired-bg: var(--tone-neutral-bg);
-    --not-fired-border: var(--tone-neutral-border);
-    --not-fired-text: var(--tone-neutral-text);
-    --not-computable-bg: var(--tone-gap-bg);
-    --not-computable-border: var(--tone-gap-border);
-    --not-computable-text: var(--tone-gap-text);
-    --attention-bg: var(--tone-attention-bg);
-    --attention-border: var(--tone-attention-border);
-    --attention-text: var(--tone-attention-text);
-    --data-gap-bg: var(--tone-gap-bg);
-    --data-gap-border: var(--tone-gap-border);
-    --data-gap-text: var(--tone-gap-text);
-    --found-bg: var(--tone-confirm-bg);
-    --found-border: var(--tone-confirm-border);
-    --found-text: var(--tone-confirm-text);
-    --searched-not-found-bg: var(--tone-gap-bg);
-    --searched-not-found-border: var(--tone-gap-border);
-    --searched-not-found-text: var(--tone-gap-text);
-    --not-searched-bg: var(--surface);
-    --not-searched-border: var(--border-strong);
-    --not-searched-text: var(--text-muted);
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.6);
-  }
-}
-
 /* Added with the redesign, not in design/tenderly/tokens.css: the dark footer
-   surface and the soft card shadow. The footer stays dark in both themes. */
-:root,
-[data-theme="light"] {
+   surface and the soft card shadow. */
+:root {
   --ink: #13262A;
   --on-ink: #F2F5F5;
   --shadow-card: 0 1px 2px rgba(14, 21, 22, 0.04), 0 4px 16px -8px rgba(14, 21, 22, 0.1);
-}
-
-[data-theme="dark"] {
-  --ink: #0A1011;
-  --on-ink: #F2F5F5;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ink: #0A1011;
-    --on-ink: #F2F5F5;
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
-  }
 }
 
 /* ------------------------------------------------------------------------
@@ -383,17 +221,9 @@
    ------------------------------------------------------------------------ */
 
 @layer base {
-  /* Native controls (scrollbars, select popups) follow the active theme. */
+  /* Native controls (scrollbars, select popups) stay light. */
   :root {
     color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      color-scheme: dark;
-    }
-  }
-  [data-theme="dark"] {
-    color-scheme: dark;
   }
 
   html {

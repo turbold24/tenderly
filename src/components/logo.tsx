@@ -1,8 +1,8 @@
 /**
  * The Tenderly wordmark: "Tenderly" with a full stop in brand. The two paths
  * are copied exactly from design/tenderly/logo/tenderly-wordmark.svg; the name
- * fills with var(--text) and the stop with var(--brand), so one SVG serves
- * both themes. Never retype the name as live text.
+ * fills with var(--text) and the stop with var(--brand), so the SVG follows
+ * the tokens. Never retype the name as live text.
  */
 import { cx } from "@/lib/cx";
 

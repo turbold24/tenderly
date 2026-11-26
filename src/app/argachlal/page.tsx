@@ -6,8 +6,9 @@ import { CARD } from "@/components/card";
 import { DataTabs } from "@/components/data-tabs";
 import { Link } from "@/components/link";
 import { PageHead } from "@/components/page-head";
+import { chatEnabled } from "@/lib/chat/client";
 import { cx } from "@/lib/cx";
-import { DISCLAIMER } from "@/lib/labels";
+import { CHAT, DISCLAIMER } from "@/lib/labels";
 import { RULE_TITLES } from "@/lib/signals/messages";
 import { METHODOLOGY } from "@/lib/signals/methodology";
 import { RULES } from "@/lib/signals/rules";
@@ -36,6 +37,8 @@ const CATEGORY_NOTE = {
 } as const;
 
 export default function MethodologyPage() {
+  // Described only where the assistant is on (lib/chat/client.ts).
+  const assistant = chatEnabled();
   const byCategory = SIGNAL_CATEGORIES.map((category) => ({
     category,
     entries: METHODOLOGY.filter((m) => CATEGORY.get(m.ruleId) === category),
@@ -116,6 +119,20 @@ export default function MethodologyPage() {
             );
           })}
 
+          {assistant ? (
+            <section aria-labelledby="assistant" className={`${CARD} grid gap-3`}>
+              <h2 id="assistant" className="m-0 scroll-mt-4 text-h3">
+                «{CHAT.title}» туслах
+              </h2>
+              <ul className="m-0 grid max-w-[75ch] list-disc gap-2 pl-5">
+                <li>Туслах нь хиймэл оюун. Асуулт бүрд сайтын өгөгдлийн сангаас хайлт хийж, олдсон бүртгэлээс хариулт бэлтгэнэ; өөр мэдээлэл ашиглахгүй.</li>
+                <li>Тоо, нийлбэр, эрэмбийг програм тооцдог, хиймэл оюун зөвхөн үгээр илэрхийлнэ. Хариултын доорх холбоос нь хайлтад уншсан бүртгэл юм.</li>
+                <li>Хариулт алдаатай байж болно. Холбоосоор орж эх сурвалжаас нь шалгаарай. {DISCLAIMER}</li>
+                <li>Таны асуулт, тухайн харилцан яриа Anthropic компанийн үйлчилгээнд илгээгдэнэ. Сайт өөрөө яриаг хадгалахгүй; хуудсыг дахин ачаалахад арилна.</li>
+              </ul>
+            </section>
+          ) : null}
+
           <section aria-labelledby="reference" className="grid gap-2 rounded-xl border border-brand-border bg-brand-soft p-4 sm:p-6">
             <h2 id="reference" className="m-0 scroll-mt-4 text-h4">
               Харьцуулсан эх сурвалж
@@ -155,6 +172,11 @@ export default function MethodologyPage() {
               </ul>
             </div>
           ))}
+          {assistant ? (
+            <a href="#assistant" className={cx(TOC_LINK, "border-t border-line pt-3")}>
+              «{CHAT.title}» туслах
+            </a>
+          ) : null}
           <a href="#reference" className={cx(TOC_LINK, "border-t border-line pt-3")}>
             Харьцуулсан эх сурвалж
           </a>

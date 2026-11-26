@@ -11,8 +11,9 @@ Signals are prompts to check, never proof of wrongdoing.
 Beyond the two pages of Steps 1–4, the site now has supplier pages, a khoroo
 map, a methodology page, a data-coverage page, a per-project JSON download
 and five more signals (see "Signals" and "Pages"). They follow every rule in
-this spec: sources on every fact, REJECTED rows nowhere, no AI, signals as
-prompts to check.
+this spec: sources on every fact, REJECTED rows nowhere, signals as prompts
+to check. The one AI feature is the assistant (see "Assistant"); nothing
+else on the site is generated.
 
 Before writing code: read this whole spec, propose a short plan, list any
 schema changes you would make and why, and ask me about anything ambiguous.
@@ -26,8 +27,9 @@ elegant.
 
 - Next.js (App Router, TypeScript strict), Tailwind, Prisma, PostgreSQL, zod,
   vitest, pnpm. One app, no separate backend.
-- No auth, no user tables, no admin UI, no cron/queues, no AI features, no
-  map or chart library.
+- No auth, no user tables, no admin UI, no cron/queues, no map or chart
+  library. No AI features other than the assistant (see "Assistant"), which
+  uses the Anthropic SDK and is off unless `ANTHROPIC_API_KEY` is set.
 - Rendering: dynamic server rendering for now. `pnpm build` must succeed with
   no reachable PostgreSQL database; verify this and document the actual
   rendering behaviour in README.md.
@@ -354,11 +356,42 @@ district under `/duureg/[slug]/…`; a district has pages once it has projects.
 - Shared header/footer; the footer shows the data as-of date and the same
   disclaimer. Clean, readable, mobile-first; no component library needed.
 
+## Assistant
+
+A panel on every page ("Өгөгдлөөс асуух") where a reader asks about the data
+in plain Mongolian. `POST /asuult` (`src/app/asuult/route.ts`,
+`src/lib/chat/`). It follows every rule above, and these:
+
+- It answers only from the database, through six fixed read-only lookups
+  that wrap the queries the pages use (`src/lib/data/queries.ts`), so
+  REJECTED rows are never in an answer and a new import is in the next one.
+  The model gets no query language and no write access.
+- Every count, total and ranking is computed in code
+  (`src/lib/chat/answers.ts`); the model words the result and never adds up
+  amounts itself.
+- The links under an answer are the pages and source documents the lookups
+  read. They are produced from database rows, never written by the model,
+  and the answer text is shown as plain text.
+- Its instructions (`src/lib/chat/prompt.ts`) restate the site's rules: a
+  blank is never a negative finding; signals are prompts to check, with the
+  disclaimer whenever one is mentioned; the financing percentage is never
+  progress; UNVERIFIED data is named as such; budget levels are never added
+  together. It declines questions that are not about the site's data.
+- Nothing about a reader is stored: the browser holds the conversation and
+  sends it with each question, and the server logs token counts only.
+- The panel says the answer is AI-generated and may be wrong.
+- Bounded cost: a question of at most 500 characters, 12 earlier messages,
+  6 requests to the model per question, 20 rows per lookup. The spending
+  limit itself is set on the API key, outside the code.
+- Off by default: without `ANTHROPIC_API_KEY` the panel is not rendered and
+  the route answers 404.
+
 ## Out of scope (do not build)
 
 Signals list page, CSV export, a map library or street tiles, document
 archiving script, tender API fetcher, Telegram bot, sending anything on a
-reader's behalf, chatbots or AI-generated scores.
+reader's behalf, AI-generated scores, rankings or summaries stored in the
+data, and any assistant beyond the one described under "Assistant".
 
 (The methodology page and a khoroo map were out of scope for Steps 1–4 and
 were added afterwards; see "Pages".)
