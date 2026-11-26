@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Main navigation: inline links from 640px, one menu button below it. Escape
+ * Main navigation: inline links from 768px, one menu button below it. The
+ * menu also lists `menuFirst`, which the header shows as a button from 640px. Escape
  * or a click outside closes the menu; Escape returns focus to the button.
  */
 import { Menu } from "lucide-react";
@@ -15,8 +16,8 @@ import { Button } from "./button";
 type NavItem = { href: string; label: string; also?: string[] };
 
 const LINK =
-  "inline-flex min-h-11 items-center rounded-md px-3 text-[15px] leading-5 font-medium text-fg no-underline hover:bg-surface-muted " +
-  "aria-[current]:font-bold aria-[current]:underline aria-[current]:decoration-brand aria-[current]:decoration-2 aria-[current]:underline-offset-[6px]";
+  "inline-flex min-h-10 items-center rounded-md px-3 text-small font-medium text-fg-muted no-underline hover:bg-surface-muted hover:text-fg " +
+  "aria-[current]:bg-brand-soft aria-[current]:font-semibold aria-[current]:text-link";
 
 function isCurrent(pathname: string, item: NavItem) {
   return [item.href, ...(item.also ?? [])].some((href) =>
@@ -24,7 +25,7 @@ function isCurrent(pathname: string, item: NavItem) {
   );
 }
 
-export function SiteNav({ items }: { items: NavItem[] }) {
+export function SiteNav({ items, menuFirst }: { items: NavItem[]; menuFirst: NavItem }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -52,8 +53,8 @@ export function SiteNav({ items }: { items: NavItem[] }) {
     };
   }, [open]);
 
-  const links = (className: string) =>
-    items.map((item) => (
+  const links = (list: NavItem[], className: string) =>
+    list.map((item) => (
       <li key={item.href}>
         <NextLink href={item.href} className={className} aria-current={isCurrent(pathname, item) ? (pathname === item.href ? "page" : "true") : undefined}>
           {item.label}
@@ -63,10 +64,10 @@ export function SiteNav({ items }: { items: NavItem[] }) {
 
   return (
     <>
-      <nav aria-label="Үндсэн цэс" className="hidden sm:block">
-        <ul className="m-0 flex list-none gap-2 p-0">{links(LINK)}</ul>
+      <nav aria-label="Үндсэн цэс" className="hidden md:block">
+        <ul className="m-0 flex list-none gap-1 p-0">{links(items, LINK)}</ul>
       </nav>
-      <div className="sm:hidden">
+      <div className="md:hidden">
         <Button
           ref={button}
           variant="plain"
@@ -85,7 +86,7 @@ export function SiteNav({ items }: { items: NavItem[] }) {
           hidden={!open}
           className="absolute inset-x-0 top-full z-10 border-b border-line bg-surface shadow-md"
         >
-          <ul className="m-0 grid list-none gap-1 px-4 py-2">{links(cx(LINK, "w-full"))}</ul>
+          <ul className="m-0 grid list-none gap-1 px-4 py-2">{links([menuFirst, ...items], cx(LINK, "min-h-11 w-full"))}</ul>
         </nav>
       </div>
     </>

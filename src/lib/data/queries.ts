@@ -13,6 +13,17 @@ export const getLatestImportRun = cache(async () =>
   getPrisma().importRun.findFirst({ orderBy: { ranAt: "desc" } }),
 );
 
+/** The footer's data-status line: how much is recorded, rejected rows left out. */
+export const getSiteCounts = cache(async () => {
+  const prisma = getPrisma();
+  const [projects, tenders, contracts] = await Promise.all([
+    prisma.project.count(),
+    prisma.tender.count({ where: notRejected }),
+    prisma.contract.count({ where: notRejected }),
+  ]);
+  return { projects, tenders, contracts };
+});
+
 const projectPageInclude = {
   adminUnit: true,
   sourceDocument: true,

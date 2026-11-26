@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { NoticeBar } from "@/components/notice-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { getLatestImportRun } from "@/lib/data/queries";
+import { getLatestImportRun, getSiteCounts } from "@/lib/data/queries";
 import { formatDate } from "@/lib/format";
 import "./globals.css";
 
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const run = await getLatestImportRun();
+  const [run, counts] = await Promise.all([getLatestImportRun(), getSiteCounts()]);
   return (
     <html lang="mn" className={manrope.variable}>
       <body className="min-h-screen font-sans antialiased">
@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <main className="mx-auto max-w-page px-4 py-6 sm:px-6 sm:py-8">
           <div className="max-w-4xl">{children}</div>
         </main>
-        <SiteFooter asOf={run ? formatDate(run.asOfDate) : null} />
+        <SiteFooter asOf={run ? formatDate(run.asOfDate) : null} counts={counts} year={(run?.asOfDate ?? new Date()).getUTCFullYear()} />
       </body>
     </html>
   );

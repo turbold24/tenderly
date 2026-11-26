@@ -23,7 +23,7 @@ export function ProjectNavBar({ steps, links }: { steps: TrailStep[]; links: Pro
   return (
     <nav
       aria-label="Энэ хуудсанд"
-      className="sticky top-0 z-10 -mx-4 overflow-x-auto border-b border-line bg-bg px-1 sm:-mx-6 sm:px-3 lg:hidden"
+      className="sticky top-16 z-10 -mx-4 overflow-x-auto border-b border-line bg-bg px-1 sm:-mx-6 sm:px-3 lg:hidden"
     >
       <ul className="m-0 flex list-none p-0">
         {steps.map((step) => (
@@ -50,7 +50,7 @@ export function ProjectNavBar({ steps, links }: { steps: TrailStep[]; links: Pro
 /** From 1024px: the same links as a card that stays in view, with each step's fact or state. */
 export function ProjectNavCard({ steps, links }: { steps: TrailStep[]; links: ProjectNavLink[] }) {
   return (
-    <nav aria-label="Энэ хуудсанд" className={`${CARD} sticky top-6 hidden gap-4 lg:grid lg:p-5`}>
+    <nav aria-label="Энэ хуудсанд" className={`${CARD} sticky top-22 hidden gap-4 lg:grid lg:p-5`}>
       <h2 className="m-0 text-h4">Энэ хуудсанд</h2>
       <ol className="m-0 grid list-none gap-3 p-0">
         {steps.map((step, i) => {

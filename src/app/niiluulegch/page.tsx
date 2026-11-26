@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Нийлүүлэгчид" };
 const ROW = "relative grid gap-x-6 gap-y-2 border-t border-line px-4 py-3 first:border-t-0 hover:bg-surface-muted sm:px-6";
 const ROW_LINK =
   "rounded-[2px] text-fg underline decoration-line-strong decoration-1 underline-offset-[3px] after:absolute after:inset-0 after:content-[''] hover:decoration-link hover:decoration-2";
-const LIST = "m-0 list-none overflow-hidden rounded-lg border border-line bg-surface p-0";
+const LIST = "m-0 list-none overflow-hidden rounded-xl border border-line bg-surface shadow-card p-0";
 
 /** Tenths of a percent of `whole`, from whole tögrög. */
 function shareOf(part: bigint, whole: bigint): number {
@@ -88,7 +88,7 @@ export default async function SuppliersPage() {
             </ol>
           </>
         ) : (
-          <p className="m-0 rounded-lg border border-line bg-surface p-4 text-fg-muted sm:p-6">Гэрээ бүртгэгдээгүй.</p>
+          <p className="m-0 rounded-xl border border-line bg-surface shadow-card p-4 text-fg-muted sm:p-6">Гэрээ бүртгэгдээгүй.</p>
         )}
       </section>
 
