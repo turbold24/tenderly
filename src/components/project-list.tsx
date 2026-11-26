@@ -150,13 +150,13 @@ export function ProjectList({ items, khoroos }: { items: ProjectListItem[]; khor
         ) : null}
       </div>
       {shown.length > 0 ? (
-        <ul className="m-0 list-none overflow-hidden rounded-lg border border-line bg-surface p-0">
+        <ul className="m-0 list-none overflow-hidden rounded-xl border border-line bg-surface shadow-card p-0">
           {shown.map((p) => (
             <ProjectRow key={p.slug} project={p} />
           ))}
         </ul>
       ) : (
-        <p className="m-0 rounded-lg border border-line bg-surface p-4 text-fg-muted sm:p-6">
+        <p className="m-0 rounded-xl border border-line bg-surface shadow-card p-4 text-fg-muted sm:p-6">
           Энэ шүүлтэд тохирох төсөл алга.
         </p>
       )}

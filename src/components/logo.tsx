@@ -14,9 +14,9 @@ const STOP_PATH = "M167.28 28.8V23.36H172.72V28.8Z";
 /**
  * 26px high in the header, 20px (size="sm") in the footer. Decorative by
  * default (the link around it carries the name); pass label to expose it as
- * an image.
+ * an image. onInk: the name in the light colour, for the dark footer.
  */
-export function Logo({ size = "md", label, className }: { size?: "md" | "sm"; label?: string; className?: string }) {
+export function Logo({ size = "md", label, onInk = false, className }: { size?: "md" | "sm"; label?: string; onInk?: boolean; className?: string }) {
   const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
   return (
     <svg
@@ -24,7 +24,7 @@ export function Logo({ size = "md", label, className }: { size?: "md" | "sm"; la
       className={cx("block flex-none aspect-[174.72/41]", size === "sm" ? "h-5" : "h-[26px]", className)}
       {...a11y}
     >
-      <path className="fill-fg" d={NAME_PATH} />
+      <path className={onInk ? "fill-on-ink" : "fill-fg"} d={NAME_PATH} />
       <path className="fill-brand" d={STOP_PATH} />
     </svg>
   );

@@ -13,7 +13,7 @@ const VARIANT = {
 } as const;
 
 const BASE =
-  "box-border inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 font-[inherit] text-[15px] leading-5 font-semibold text-fg no-underline";
+  "box-border inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 font-[inherit] text-[15px] leading-5 font-semibold text-fg no-underline";
 
 /** The button look for a link that acts as a call to action (the home page's hero). */
 const LINK_VARIANT = {

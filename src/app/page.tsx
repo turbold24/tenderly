@@ -98,7 +98,7 @@ export default async function HomePage() {
           <h2 id="totals" className="sr-only">
             Нийт дүн
           </h2>
-          <div className="grid overflow-hidden rounded-lg border border-line bg-surface">
+          <div className="grid overflow-hidden rounded-xl border border-line bg-surface shadow-card">
             <dl className="m-0 grid gap-6 p-4 sm:p-6">
               {totals.map((t) => (
                 <Stat
