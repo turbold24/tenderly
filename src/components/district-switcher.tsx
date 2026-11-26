@@ -61,7 +61,7 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
           setSearch(window.location.search);
           setOpen((v) => !v);
         }}
-        className="inline-flex min-h-11 flex-none cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 font-[inherit] text-small font-semibold text-fg hover:bg-surface/70"
+        className="inline-flex min-h-11 flex-none cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 font-[inherit] text-small font-semibold text-fg hover:text-link"
       >
         <span className="sm:hidden">{current?.short ?? "УБ"}</span>
         <span className="hidden max-w-36 truncate sm:inline">{current?.name ?? "Улаанбаатар"}</span>
