@@ -123,6 +123,15 @@ The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachla
   need, and per rule how many projects fired, did not fire or could not be
   computed (`src/lib/data/coverage.ts`). REJECTED rows are not counted.
 
+- `/khailt.json` — the index behind the header search (`src/lib/search.ts`):
+  every project (name, number), supplier (every spelling, register number)
+  and tender code. Fetched once when the search opens; matching happens in
+  the browser. REJECTED rows are left out.
+- The header also carries the district switcher
+  (`src/components/district-switcher.tsx`): the city or one district. It
+  keeps the list page when switching; a district with no projects is listed
+  but is not a link.
+
 - `/tusul/<slug>/data.json` — the project page's data as a JSON download
   (`src/lib/data/export.ts`): budget lines, tenders with bids, contracts,
   financing reports, signals with their wording and raw inputs, and the

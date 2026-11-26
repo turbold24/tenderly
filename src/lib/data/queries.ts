@@ -90,6 +90,20 @@ export async function getProjectList(districtCode?: string) {
   });
 }
 
+/** The projects and tender codes the header search finds (lib/search.ts); suppliers come from getSupplierRows. */
+export async function getSearchRows() {
+  const prisma = getPrisma();
+  const [projects, tenders] = await Promise.all([
+    prisma.project.findMany({ select: { slug: true, id: true, name: true, districtCode: true }, orderBy: { id: "asc" } }),
+    prisma.tender.findMany({
+      where: { ...notRejected, tenderCode: { not: null } },
+      select: { tenderCode: true, project: { select: { slug: true, name: true } } },
+      orderBy: { id: "asc" },
+    }),
+  ]);
+  return { projects, tenders };
+}
+
 /**
  * Every non-rejected contract and every bid of a non-rejected tender, with
  * the project each belongs to: the rows the supplier pages are built from
