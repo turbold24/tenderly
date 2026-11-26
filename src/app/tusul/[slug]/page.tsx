@@ -63,10 +63,13 @@ export default async function ProjectPage({ params }: Props) {
             </Link>
           )}
         </p>
-        <h1 className="m-0 text-h1 break-words">{project.name}</h1>
-        <p className="m-0 text-small text-fg-muted">
-          {project.id} · {district ? `${district.name} дүүрэг · ` : ""}Хороо: {project.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT} · {project.fiscalYear} он
-        </p>
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0 text-caption font-medium text-fg-muted">
+          <li className="rounded-md bg-surface-muted px-2 py-1 text-fg">{project.id}</li>
+          {district ? <li className="rounded-md bg-surface-muted px-2 py-1">{district.name} дүүрэг</li> : null}
+          <li className="rounded-md bg-surface-muted px-2 py-1">Хороо: {project.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT}</li>
+          <li className="rounded-md bg-surface-muted px-2 py-1">{project.fiscalYear} он</li>
+        </ul>
+        <h1 className="m-0 text-h1 break-words sm:text-[32px] sm:leading-10">{project.name}</h1>
         {project.lat !== null && project.lng !== null ? (
           <p className="m-0 text-small text-fg-muted">
             Байршил: {project.lat}, {project.lng}

@@ -2,7 +2,8 @@
 
 You are building "Tenderly" (repo: `tenderly`), a public, read-only civic
 web app for an anti-corruption hackathon in Mongolia. For each project funded
-by the Bayanzurkh district budget (Ulaanbaatar), it shows one page tracing the
+by a district budget of Ulaanbaatar (Bayanzurkh first; the other eight districts
+as their data arrives), it shows one page tracing the
 money: budget approved → tender → contract → progress. Every fact links to its
 source document, and rule-based signals point out things worth checking.
 Signals are prompts to check, never proof of wrongdoing.
@@ -327,14 +328,15 @@ district under `/duureg/[slug]/…`; a district has pages once it has projects.
   linked from the page. Same rules as the page: no REJECTED row, UNVERIFIED
   rows keep their status. Amounts are whole tögrög as strings; financing is
   named as the share of the year's budget paid, never progress.
-- `/niiluulegch` : every supplier named in a contract or a bid, largest
-  contract total first. `/niiluulegch/[slug]` : one supplier's contracts and
+- `/niiluulegch`, `/duureg/[slug]/niiluulegch` : every supplier named in a contract or a bid, largest
+  contract total first, those named only in bids on a second tab. `/niiluulegch/[slug]` : one supplier's contracts and
   bids with their sources, the repeat-winner signal, and look-alike names.
   Supplier names on a project page link here.
 - `/gazriin-zurag` : the nine districts as a schematic grid; no district outlines yet.
 - `/duureg/[slug]/gazriin-zurag` : the district's khoroos drawn as inline SVG, shaded by
-  the number of projects naming them, each linking to its project list on the
-  same page. While the sheet has no khoroo codes or coordinates, a project's
+  the number of projects naming them, or as a grid of numbered tiles (a switch
+  chooses); selecting one lists its projects beside the picker, and every
+  khoroo's list is also further down the page. While the sheet has no khoroo codes or coordinates, a project's
   khoroo is read from its name; this is the one place a value is read from
   free text, the page says so, and no signal, total or filter uses it.
   Projects whose name has no khoroo are listed separately. The outlines are an

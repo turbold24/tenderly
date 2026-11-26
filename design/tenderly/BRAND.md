@@ -1,6 +1,6 @@
 # Tenderly brand book
 
-Tenderly follows public money for each district project along four steps: Төсөв → Тендер → Гэрээ → Санхүүжилтийн гүйцэтгэл. Every fact links to its source document and carries a verification status. The interface is Mongolian, read-only and built for phones first.
+Tenderly follows public money for each district project in Ulaanbaatar along four steps: Төсөв → Тендер → Гэрээ → Санхүүжилтийн гүйцэтгэл. Every fact links to its source document and carries a verification status. The interface is Mongolian, read-only and built for phones first.
 
 ## Voice
 
@@ -69,7 +69,8 @@ Rules:
 - `brand` is for the logo, the primary button, money-trail segments that have data, and the focus ring. For teal text use `link`: it holds 4.5:1 on every surface, `brand` does not on tints.
 - On a `brand` fill use `on-brand`. It is white in the light theme and ink in the dark theme, where `brand` is the lighter `#5CC6D0`.
 - Body copy is `text`; secondary copy is `text-muted`. Both hold 4.5:1 on `bg`, `surface` and `surface-muted` in both themes.
-- Separate surfaces with `border`, not with shadow. `shadow-sm` and `shadow-md` are for the sticky header and overlays only.
+- Every surface has a `border`. Cards also carry `shadow-card`, a soft shadow that lifts them off `bg`; it never replaces the border. `shadow-sm` and `shadow-md` are for overlays only.
+- `ink` is the dark footer surface, with `on-ink` text. It stays dark in both themes. Inside a page it is used once at most, for the headline total on a district overview.
 - Reach state colours through the state tokens and the Badge component. Do not pick a tone directly.
 
 ## States
@@ -106,8 +107,8 @@ Every state is an icon plus a label plus a colour. Colour alone never carries a 
 ## Layout
 
 - Mobile first: design at 375px, then widen at `screen-sm` 640px, `screen-md` 768px, `screen-lg` 1024px.
-- Page gutter is `space-4` on phones and `space-6` from 640px. Content is at most `container-max` wide.
-- Use only `space-1` to `space-12`. Radius: `radius-sm` badges, `radius-md` controls, `radius-lg` cards, `radius-full` filter chips only.
+- Page gutter is `space-4` on phones and `space-6` from 640px. Content is at most 1280px wide; running text keeps a measure of about 65 characters.
+- Use only `space-1` to `space-12`. Radius: `radius-sm` badges, `radius-md` controls, `radius-lg` buttons and icon tiles, `radius-xl` cards, `radius-full` filter chips only.
 - Anything tappable is at least `tap-min` (44px) high and wide.
 - Focus is a solid 2px `focus` ring, 2px away from the element, on every interactive element. Never remove it.
 
@@ -118,7 +119,13 @@ Every state is an icon plus a label plus a colour. Colour alone never carries a 
 - Where the name cannot fit (site icon, app icon, avatar) use the "T." monogram: the `tenderly-monogram` files. `logo/icon.svg` is the site icon; it follows the browser's theme.
 - Keep clear space of half the cap height on every side. Smallest wordmark: 16px high. Smallest monogram: 16px.
 - The full stop is the only coloured part. Do not colour a letter, recolour the stop, outline, rotate or add effects. Do not retype the name in live text: it is outlined artwork.
-- The header shows the wordmark and the tagline "Төсвөөс санхүүжилт хүртэлх мөнгөний мөр".
+- The header shows the wordmark alone and stays at the top of the page. The tagline "Төсвөөс санхүүжилт хүртэлх мөнгөний мөр" sits under the wordmark in the footer.
+
+## Scope
+
+- Every list page exists city-wide and per district. Above the `h1` a line in small capitals names the scope: "Улаанбаатар хот" or "Баянзүрх дүүрэг".
+- A district without data is shown with a dashed border and "Өгөгдөл ороогүй". Do not promise a date and do not write "удахгүй".
+- A count beside a step is "79 / 119", never a percentage of completion.
 
 ## The fold
 

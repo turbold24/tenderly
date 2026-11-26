@@ -29,7 +29,7 @@ const PRINCIPLES = [
 
 export default function MethodologyPage() {
   return (
-    <div className="grid gap-8">
+    <div className="grid max-w-4xl gap-8">
       <DataTabs current="/argachlal" />
       <div className="grid gap-2">
         <h1 className="m-0 text-h1">Аргачлал</h1>

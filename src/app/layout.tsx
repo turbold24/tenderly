@@ -36,7 +36,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <NoticeBar />
         <SiteHeader />
         <main className="mx-auto max-w-page px-4 py-6 sm:px-6 sm:py-8">
-          <div className="max-w-4xl">{children}</div>
+          {children}
         </main>
         <SiteFooter asOf={run ? formatDate(run.asOfDate) : null} counts={counts} year={(run?.asOfDate ?? new Date()).getUTCFullYear()} />
       </body>

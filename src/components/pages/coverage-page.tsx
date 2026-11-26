@@ -1,6 +1,7 @@
 import { CARD } from "@/components/card";
 import { DataTabs } from "@/components/data-tabs";
 import { Link } from "@/components/link";
+import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { type CoverageItem, computeCoverage, coveragePercent } from "@/lib/data/coverage";
 import { getCoverageRows } from "@/lib/data/queries";
 import { type District, scopeLabel } from "@/lib/districts";
@@ -9,14 +10,13 @@ import { STATES } from "@/lib/states";
 
 /** What is recorded and what is missing, for one district or the whole city. */
 export async function CoveragePage({ district }: { district?: District }) {
-  const { groups, signals } = computeCoverage(await getCoverageRows(district?.code));
+  const rows = await getCoverageRows(district?.code);
+  const { groups, signals } = computeCoverage(rows);
 
   return (
     <div className="grid gap-8">
       <DataTabs current="/burdel" district={district} />
-      <div className="grid gap-2">
-        <p className="m-0 text-caption tracking-wider text-link uppercase">{scopeLabel(district)}</p>
-        <h1 className="m-0 text-h1">Өгөгдлийн бүрдэл</h1>
+      <PageHead scope={scopeLabel(district)} title="Өгөгдлийн бүрдэл">
         <p className="m-0 max-w-[65ch]">
           Tenderly-д юу бүртгэгдсэн, юу дутуу байгааг энд тоогоор харуулав. Дохио зөвхөн бүртгэгдсэн өгөгдөл дээр
           тооцогддог тул дутуу талбар нь «Тооцох боломжгүй» дохио болж харагдана.
@@ -25,8 +25,16 @@ export async function CoveragePage({ district }: { district?: District }) {
           Хоосон талбар нь «мэдээлэл олдоогүй, эсвэл хараахан оруулаагүй» гэсэн үг. Ямар нэг зүйл болоогүй гэсэн
           нотолгоо биш. «Татгалзсан» мөрийг тоолоогүй.
         </p>
-      </div>
+      </PageHead>
 
+      <StatTiles className="sm:grid-cols-4">
+        <StatTile label="Төсөл" value={rows.projects.length} />
+        <StatTile label="Тендер" value={rows.tenders.length} />
+        <StatTile label="Гэрээ" value={rows.contracts.length} />
+        <StatTile label="Үнийн санал" value={rows.bids.length} />
+      </StatTiles>
+
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
       {groups.map((group) => (
         <section key={group.id} aria-labelledby={`coverage-${group.id}`} className="grid gap-4">
           <div className="grid gap-1">
@@ -42,6 +50,7 @@ export async function CoveragePage({ district }: { district?: District }) {
           </ul>
         </section>
       ))}
+      </div>
 
       <section aria-labelledby="coverage-signals" className="grid gap-4">
         <div className="grid gap-1">

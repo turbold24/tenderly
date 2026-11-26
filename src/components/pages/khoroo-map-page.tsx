@@ -1,7 +1,8 @@
 import { Badge, BadgeList } from "@/components/badge";
 import { CARD } from "@/components/card";
-import { KhorooMapLegend, KhorooMapSvg } from "@/components/khoroo-map";
+import { KhorooExplorer } from "@/components/khoroo-explorer";
 import { Link } from "@/components/link";
+import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { getProjectList } from "@/lib/data/queries";
 import type { District } from "@/lib/districts";
 import { MAPPED_DISTRICT, OUTER_KHOROOS as OUTER, khorooMap, khoroosFromName } from "@/lib/khoroo";
@@ -9,7 +10,7 @@ import { SIGNAL_CATEGORIES } from "@/lib/states";
 
 type Row = Awaited<ReturnType<typeof getProjectList>>[number];
 
-/** One district's projects by khoroo: the map where its outlines exist, then a list per khoroo. */
+/** One district's projects by khoroo: a picker (map or grid of tiles), then a list per khoroo. */
 export async function KhorooMapPage({ district }: { district: District }) {
   const projects = await getProjectList(district.code);
   const mapped = district.code === MAPPED_DISTRICT;
@@ -22,16 +23,13 @@ export async function KhorooMapPage({ district }: { district: District }) {
     if (numbers.length > 1) severalKhoroos += 1;
     for (const n of numbers) byKhoroo.set(n, [...(byKhoroo.get(n) ?? []), p]);
   }
-  const counts = new Map([...byKhoroo].map(([n, rows]) => [n, rows.length]));
   const numbers = Array.from({ length: district.khorooCount }, (_, i) => i + 1);
   const centre = new Set(numbers.filter((n) => !OUTER.has(n)));
   const placed = projects.length - unplaced.length;
 
   return (
     <div className="grid gap-8">
-      <div className="grid gap-2">
-        <p className="m-0 text-caption tracking-wider text-link uppercase">{district.name} дүүрэг</p>
-        <h1 className="m-0 text-h1">Хорооны газрын зураг</h1>
+      <PageHead scope={`${district.name} дүүрэг`} title="Хорооны газрын зураг">
         <p className="m-0 max-w-[65ch]">
           {district.name} дүүргийн {district.khorooCount} хороонд төслүүд хэрхэн хуваарилагдсаныг харуулна. Хороон дээр дарж тухайн
           хорооны төслүүдийг үзнэ үү.
@@ -50,36 +48,26 @@ export async function KhorooMapPage({ district }: { district: District }) {
             , 0BSD). Хорооны байршлыг ойролцоогоор харуулах зорилготой.
           </li>
         </ul>
-      </div>
+      </PageHead>
 
-      {mapped ? (
-        <section aria-labelledby="map" className="grid gap-4">
-          <h2 id="map" className="sr-only">
-            Газрын зураг
-          </h2>
-          <KhorooMapLegend />
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
-            <figure className={`${CARD} m-0 grid gap-3`}>
-              <figcaption className="text-small text-fg-muted">
-                Төвийн хэсэг, томруулсан ({centre.size} хороо). Захын {OUTER.size} том хороог хажуугийн зурагт харуулав.
-              </figcaption>
-              <KhorooMapSvg map={khorooMap(1000, centre)} counts={counts} label={`${district.name} дүүргийн төвийн хороод, төслийн тоогоор будсан`} fontSize={17} />
-            </figure>
-            <figure className={`${CARD} m-0 grid gap-3`}>
-              <figcaption className="text-small text-fg-muted">Дүүрэг бүхэлдээ</figcaption>
-              <KhorooMapSvg map={khorooMap(1000)} counts={counts} label={`${district.name} дүүргийн бүх хороо, төслийн тоогоор будсан`} fontSize={44} labelOnly={OUTER} />
-            </figure>
-          </div>
-        </section>
-      ) : (
-        <p className={`${CARD} m-0 text-small text-fg-muted`}>Энэ дүүргийн хорооны хилийн зураг хараахан алга. Төслүүдийг хороогоор нь доор жагсаав.</p>
-      )}
+      <StatTiles>
+        <StatTile label="Хороо нь нэрэндээ бичигдсэн төсөл" value={`${placed} / ${projects.length}`} />
+        <StatTile label="Төсөлтэй хороо" value={`${byKhoroo.size} / ${district.khorooCount}`} />
+        <StatTile label="Хороо тодорхойгүй төсөл" value={unplaced.length} />
+      </StatTiles>
+
+      <KhorooExplorer
+        districtName={district.name}
+        numbers={numbers}
+        projects={Object.fromEntries([...byKhoroo].map(([n, rows]) => [n, rows.map((p) => ({ slug: p.slug, id: p.id, name: p.name }))]))}
+        maps={mapped ? { centre: khorooMap(1000, centre), all: khorooMap(1000), outer: [...OUTER] } : null}
+      />
 
       <section aria-labelledby="khoroos" className="grid gap-4">
         <h2 id="khoroos" className="m-0 text-h2">
           Хороо тус бүрийн төсөл
         </h2>
-        <ul className="m-0 grid list-none gap-3 p-0">
+        <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2 md:items-start">
           {numbers.map((n) => {
             const rows = byKhoroo.get(n) ?? [];
             return (
