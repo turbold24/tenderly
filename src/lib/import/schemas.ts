@@ -24,6 +24,7 @@ import {
   TenderStatus,
   VerificationStatus,
 } from "@/generated/prisma/enums";
+import { DISTRICT_CODES, districtFromProjectId, getDistrict } from "@/lib/districts";
 import { type AmountText, toMnt } from "./amount";
 import {
   amountField,
@@ -145,6 +146,8 @@ export const projectColumns = z.object({
   project_name: requiredText(),
   // Blank until the PM has the official khoroo codes (AdminUnits is empty).
   admin_unit_code: optionalIdField(),
+  // May be missing from the sheet (OPTIONAL_COLUMNS) or blank: the ID's prefix is used then.
+  district_code: optionalText(),
   fiscal_year: yearField(),
   latitude: optionalDecimalField(),
   longitude: optionalDecimalField(),
@@ -174,11 +177,25 @@ export const projectRow = projectColumns.transform((r, ctx): Prisma.ProjectCreat
       issue(ctx, "location_note", "is required when latitude/longitude are filled in: say how the point was found");
     }
   }
+  const codes = DISTRICT_CODES.join(", ");
+  const district = r.district_code === null ? districtFromProjectId(r.project_id) : getDistrict(r.district_code);
+  if (!district) {
+    if (r.district_code !== null) {
+      issue(ctx, "district_code", `must be one of: ${codes} (got "${r.district_code}")`);
+    } else {
+      issue(
+        ctx,
+        "district_code",
+        `is blank and project_id does not start with a district code (e.g. BZD-2026-001); fill in one of: ${codes}`,
+      );
+    }
+  }
   return {
     id: r.project_id,
     slug: r.project_id.toLowerCase(),
     name: r.project_name,
     adminUnitCode: r.admin_unit_code,
+    districtCode: district?.code ?? "",
     fiscalYear: r.fiscal_year,
     lat,
     lng,
@@ -484,6 +501,14 @@ export const COLUMNS: Record<TableName, readonly string[]> = {
   bids: Object.keys(bidColumns.shape),
   contracts: Object.keys(contractColumns.shape),
   progress_reports: Object.keys(progressReportColumns.shape),
+};
+
+/**
+ * Columns a sheet may not have yet. A missing one reads as blank in every
+ * row; all other columns must be on row 5.
+ */
+export const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
+  projects: ["district_code"],
 };
 
 export type RowOutput<T extends TableName> = z.output<(typeof ROW_SCHEMAS)[T]>;

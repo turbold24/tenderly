@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatIssue } from "@/lib/import/errors";
 import { validateDatasetDir } from "@/lib/import/read";
+import { ROW_SCHEMAS } from "@/lib/import/schemas";
 import { EXAMPLE_PREFIX } from "@/lib/import/tables";
 import { type Dataset, validateDataset } from "@/lib/import/validate";
 import {
@@ -538,5 +539,32 @@ describe("progress reports", () => {
 
   it("allows a REJECTED report on the same date as a valid one", async () => {
     expect(issuesOf(validateDataset(await sampleRaw()))).toEqual([]); // rows 11 and 12
+  });
+});
+
+describe("district", () => {
+  it("takes the district from district_code, in any letter case", async () => {
+    const raw = setCell(await sampleRaw(), "projects", 8, "district_code", "sbd");
+    const result = validateDataset(raw);
+    expect(issuesOf(result)).toEqual([]);
+    expect(result.ok && result.dataset.projects[0]!.districtCode).toBe("SBD");
+  });
+
+  it("reads the district from the project ID when district_code is blank", async () => {
+    const cells = { ...(await sampleRaw()).projects.rows[0]!.cells, project_id: "HUD-2026-001", district_code: "" };
+    const parsed = ROW_SCHEMAS.projects.safeParse(cells);
+    expect(parsed.success && parsed.data.districtCode).toBe("HUD");
+  });
+
+  it("rejects a blank district_code when the ID names no district", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "projects", 8, "district_code", ""), {
+      file: "projects.csv", row: 8, field: "district_code", message: /does not start with a district code.*BZD, SBD/,
+    });
+  });
+
+  it("rejects a district_code that is not a district", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "projects", 8, "district_code", "XYZ"), {
+      file: "projects.csv", row: 8, field: "district_code", message: /must be one of: BZD.*got "XYZ"/,
+    });
   });
 });

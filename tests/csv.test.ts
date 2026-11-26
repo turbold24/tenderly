@@ -135,3 +135,15 @@ describe("columnLetter", () => {
     expect([0, 1, 25, 26, 27, 51, 52].map(columnLetter)).toEqual(["A", "B", "Z", "AA", "AB", "AZ", "BA"]);
   });
 });
+
+describe("parseCsvText: optional columns", () => {
+  it("reads a missing optional column as blank and still requires the others", () => {
+    const text = sheetCsv(["id", "name"], [["ЖИШЭЭ-1", "ЖИШЭЭ нэр"], ["A", "Alpha"]]);
+    const optional = parseCsvText("things.csv", text, COLUMNS, "id", ["amount"]);
+    expect(optional.issues).toEqual([]);
+    expect(optional.table!.rows[0]!.cells).toEqual({ id: "A", name: "Alpha", amount: "" });
+    expect(parseCsvText("things.csv", text, COLUMNS, "id", ["name"]).issues.map((i) => i.message)).toEqual([
+      'missing column "amount"',
+    ]);
+  });
+});

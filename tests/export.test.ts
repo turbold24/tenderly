@@ -11,6 +11,7 @@ const project = {
   slug: "bzd-2026-001",
   name: "Цэцэрлэгийн өргөтгөл",
   fiscalYear: 2026,
+  districtCode: "BZD",
   adminUnit: { code: "BZD-01", name: "1-р хороо" },
   lat: null,
   lng: null,
