@@ -120,7 +120,11 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
     const totals = budgetTotals(projects.map((p) => resolveBudgets(p.budgetLines)), "TOTAL_COST");
     for (const t of totals) check(home.text.includes(formatMnt(t.totalMnt)), `home shows the ${t.level} total ${formatMnt(t.totalMnt)}`);
     const attention = projects.filter((p) => p.signals.some((s) => s.category === "ATTENTION" && s.status === "FIRED")).length;
-    check(home.text.includes(`${STATES.ATTENTION.label} дохиотой төсөл: ${attention}.`), `home counts ${attention} project(s) with a fired attention signal`);
+    // The count sits in its own element, so the text has a space before the full stop.
+    check(
+      new RegExp(`${STATES.ATTENTION.label} дохиотой төсөл: ${attention}(?!\\d)`).test(home.text),
+      `home counts ${attention} project(s) with a fired attention signal`,
+    );
     const contracts = projects.flatMap((p) => kept(p.contracts));
     if (contracts.length > 0) {
       const contractTotal = formatMnt(contracts.reduce((sum, c) => sum + c.amountMnt, 0n));
