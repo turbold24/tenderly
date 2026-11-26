@@ -50,8 +50,9 @@ Pages (UI copy in Mongolian):
   (`src/components/project-nav.tsx`). Signals that did not fire are folded
   under one line per category and stay in the HTML.
 
-- `/niiluulegch` — every supplier named in a contract or a bid, largest
-  contract total first.
+- `/niiluulegch` — every supplier named in a contract or a bid: those with
+  a contract ranked by contract total, each with its share of the recorded
+  total, then those named only in bids.
 - `/niiluulegch/<slug>` — one supplier: its contracts and bids with their
   sources, and the **repeat-winner** signal. Supplier names on a project page
   link here.
