@@ -39,6 +39,27 @@ Pages (UI copy in Mongolian):
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
   then its signals.
 
+- `/niiluulegch` — every supplier named in a contract or a bid, largest
+  contract total first.
+- `/niiluulegch/<slug>` — one supplier: its contracts and bids with their
+  sources, and the **repeat-winner** signal. Supplier names on a project page
+  link here.
+
+  A supplier is the rows sharing a register number (`rd-<register>`), or,
+  where no row gives one, the rows spelling the name the same way, case and
+  spacing aside (`n-<hash>`; the page says the match is by name only). Names
+  that differ only by legal form ("… ХХК") are listed as look-alikes and
+  never merged.
+
+  repeat-winner (`src/lib/signals/supplier-rules.ts`, thresholds in
+  `config.ts`) fires when the supplier holds contracts on at least 2 projects
+  and they are at least 10% of the amount of all recorded contracts. It is
+  not computed while fewer than 10 contracts are recorded, or when look-alike
+  names would turn a "not fired" into "fired". The share is of the contracts
+  recorded here, not of every contract the district signed, and the card says
+  so. It is computed when the page renders, not stored as a `Signal` row, so
+  the home page's signal totals and filters do not include it.
+
 ## Importing data
 
 ```bash

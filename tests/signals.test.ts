@@ -409,7 +409,13 @@ describe("possibly-overdue", () => {
 
 describe("signal engine", () => {
   it("uses one config for thresholds", () => {
-    expect(SIGNAL_CONFIG).toEqual({ progressStaleDays: 90, nearBudgetPercent: 98 });
+    expect(SIGNAL_CONFIG).toEqual({
+      progressStaleDays: 90,
+      nearBudgetPercent: 98,
+      repeatWinnerMinProjects: 2,
+      repeatWinnerSharePercent: 10,
+      repeatWinnerMinContracts: 10,
+    });
   });
 
   it("returns one result per rule, in order, using asOfDate (not the clock)", () => {

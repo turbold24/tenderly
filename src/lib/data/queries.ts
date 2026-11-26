@@ -65,3 +65,28 @@ export async function getProjectList() {
     },
   });
 }
+
+/**
+ * Every non-rejected contract and every bid of a non-rejected tender, with
+ * the project each belongs to: the rows the supplier pages are built from
+ * (lib/data/suppliers.ts).
+ */
+export const getSupplierRows = cache(async () => {
+  const prisma = getPrisma();
+  const project = { select: { id: true, slug: true, name: true } } as const;
+  const [contracts, bids] = await Promise.all([
+    prisma.contract.findMany({
+      where: notRejected,
+      include: { project, sourceDocument: true },
+      orderBy: [{ projectId: "asc" }, { id: "asc" }],
+    }),
+    prisma.bid.findMany({
+      where: { tender: notRejected },
+      include: { sourceDocument: true, tender: { select: { id: true, tenderCode: true, verificationStatus: true, project } } },
+      orderBy: [{ tenderId: "asc" }, { id: "asc" }],
+    }),
+  ]);
+  return { contracts, bids };
+});
+
+export type SupplierRows = Awaited<ReturnType<typeof getSupplierRows>>;

@@ -13,7 +13,11 @@ import { Badge, BadgeList } from "./badge";
 import { Link } from "./link";
 import { CARD } from "./card";
 
-export type Signal = ProjectPageData["signals"][number];
+/** A stored project signal, or one computed for a page (the supplier's repeat-winner). */
+export type Signal = Pick<
+  ProjectPageData["signals"][number],
+  "ruleId" | "status" | "category" | "basedOnUnverified" | "unverifiedSourceIds"
+> & { id: number | string; inputs: unknown };
 type Sources = Map<string, SourceDocumentData>;
 
 export function SignalCard({ signal, sources }: { signal: Signal; sources: Sources }) {

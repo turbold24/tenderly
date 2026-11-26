@@ -9,6 +9,7 @@
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { formatIsoDate } from "@/lib/dates";
+import { foldName } from "@/lib/suppliers";
 import type { RawTable } from "./csv";
 import type { ImportIssue } from "./errors";
 import { ROW_SCHEMAS, type RowOutput } from "./schemas";
@@ -398,11 +399,6 @@ export function validateRowsOnly(tables: Partial<RawDataset>): ImportIssue[] {
     const rawTable = tables[table];
     return rawTable ? parseRows(table, rawTable).issues : [];
   });
-}
-
-/** Case- and spacing-insensitive company name, for duplicate checks only. */
-function foldName(name: string): string {
-  return name.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {

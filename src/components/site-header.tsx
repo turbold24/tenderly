@@ -8,7 +8,10 @@ import { SiteNav } from "./site-nav";
  * Only pages that exist. The design's Аргачлал and Тухай links point at pages
  * this site does not have yet.
  */
-const NAV_ITEMS = [{ href: "/", label: "Төслүүд" }];
+const NAV_ITEMS = [
+  { href: "/", label: "Төслүүд" },
+  { href: "/niiluulegch", label: "Нийлүүлэгчид" },
+];
 
 export function SiteHeader() {
   return (

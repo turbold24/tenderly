@@ -24,6 +24,7 @@ export const RULE_TITLES: Record<string, string> = {
   "progress-stale": "Санхүүжилтийн гүйцэтгэлийн сүүлийн тайлан хуучирсан эсвэл байхгүй",
   "weak-competition-near-budget": "Ганц хүчинтэй санал, гэрээний дүн тендерийн төсөвт ойр",
   "possibly-overdue": POSSIBLY_OVERDUE_TEXT.fired,
+  "repeat-winner": "Хэд хэдэн төслийн гэрээ авсан, бүртгэгдсэн гэрээний дүнд эзлэх хувь өндөр",
 };
 
 export const REASONS: Record<string, string> = {
@@ -36,6 +37,10 @@ export const REASONS: Record<string, string> = {
   ambiguous_contract_link: "Тендерт холбогдоогүй гэрээ байгаа тул аль тендерийнх нь тодорхойгүй.",
   no_tender_budget: "Тендерийн төсөвт өртөг байхгүй.",
   no_end_date: "Гэрээний дуусах огноо байхгүй.",
+  too_few_contracts: "Бүртгэгдсэн гэрээ цөөн тул эзлэх хувийг тооцоогүй.",
+  no_contract_amount: "Бүртгэгдсэн гэрээний нийт дүн тодорхойгүй.",
+  supplier_identity_ambiguous:
+    "Төстэй нэртэй нийлүүлэгчийн гэрээ бүртгэгдсэн. Нэг компани мөн эсэх нь тодорхойгүй тул тооцоогүй.",
 };
 
 export type SignalText = {
@@ -129,6 +134,30 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
         .filter((d): d is string => d !== null);
       if (reportDates.length > 0) lines.push(prefix + POSSIBLY_OVERDUE_TEXT.fundedAfterEnd(reportDates));
     }
+    return lines;
+  },
+
+  "repeat-winner"(inputs) {
+    const projects = numberField(inputs, "projectCount") ?? 0;
+    const minProjects = numberField(inputs, "minProjects") ?? 0;
+    const threshold = numberField(inputs, "thresholdPercent") ?? 0;
+    const share = numberField(inputs, "sharePercent");
+    const amount = stringField(inputs, "amountMnt");
+    const total = stringField(inputs, "totalAmountMnt");
+    const lines = [`Гэрээтэй төсөл: ${projects} ${projects >= minProjects ? "≥" : "<"} ${minProjects}`];
+    if (share !== null && amount !== null && total !== null) {
+      // The rule compares exact integers; the shown share is rounded down.
+      const reached = BigInt(amount) * 100n >= BigInt(total) * BigInt(threshold);
+      lines.push(
+        `${formatMntText(amount)} / ${formatMntText(total)} = ${share}% ${reached ? "≥" : "<"} ${threshold}%`,
+        `Хуваарь нь Tenderly-д бүртгэгдсэн ${numberField(inputs, "totalContractCount")} гэрээний нийт дүн, дүүргийн бүх гэрээ биш.`,
+      );
+    }
+    if (isObject(inputs) && inputs.identityByName === true) {
+      lines.push("Регистрийн дугаар бүртгэгдээгүй тул гэрээнүүдийг нийлүүлэгчийн нэрээр нэгтгэсэн.");
+    }
+    const similar = numberField(inputs, "similarNameContractCount") ?? 0;
+    if (similar > 0) lines.push(`Төстэй нэртэй нийлүүлэгчийн гэрээ: ${similar} (энэ тооцоонд ороогүй)`);
     return lines;
   },
 };

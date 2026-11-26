@@ -7,4 +7,10 @@ export const SIGNAL_CONFIG = {
   progressStaleDays: 90,
   /** weak-competition-near-budget: contract / tender budget at or above this percentage. */
   nearBudgetPercent: 98,
+  /** repeat-winner: the supplier holds contracts on at least this many projects. */
+  repeatWinnerMinProjects: 2,
+  /** repeat-winner: and those contracts are at least this percentage of all recorded contract amounts. */
+  repeatWinnerSharePercent: 10,
+  /** repeat-winner: not computed while fewer contracts than this are recorded. */
+  repeatWinnerMinContracts: 10,
 } as const;
