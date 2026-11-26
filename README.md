@@ -45,7 +45,10 @@ Pages (UI copy in Mongolian):
   preselects the step filter; the home page's step cards link this way.
 - `/tusul/<project_id in lower case>` — one project: budget, tender,
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
-  then its signals.
+  then its signals. From 1024px a summary card with jump links stays beside
+  the content; below that the same links are a bar pinned to the top
+  (`src/components/project-nav.tsx`). Signals that did not fire are folded
+  under one line per category and stay in the HTML.
 
 - `/niiluulegch` — every supplier named in a contract or a bid, largest
   contract total first.

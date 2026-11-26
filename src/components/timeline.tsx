@@ -79,12 +79,16 @@ function trailFact(project: ProjectPageData, key: StepKey): ReactNode {
   }
 }
 
-export function ProjectTrail({ project }: { project: ProjectPageData }) {
-  const steps: TrailStep[] = STEPS.map((s) => {
+/** The four steps as the stepper and the page's own navigation show them. */
+export function projectTrailSteps(project: ProjectPageData): TrailStep[] {
+  return STEPS.map((s) => {
     const { count, search } = rowsOf(project, s.key);
     return { label: STEP_LABELS[s.key], anchor: s.anchor, state: stepState(count, search), fact: trailFact(project, s.key) };
   });
-  return <MoneyTrailStepper steps={steps} />;
+}
+
+export function ProjectTrail({ project }: { project: ProjectPageData }) {
+  return <MoneyTrailStepper steps={projectTrailSteps(project)} />;
 }
 
 export function ProjectSteps({ project }: { project: ProjectPageData }) {
