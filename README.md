@@ -10,7 +10,9 @@ check, never proof of wrongdoing.
 
 Status: **Step 4 of 4** done: data model, import, signals, the two pages,
 an end-to-end check (`pnpm e2e`) and deployment notes (below). Static
-generation is still off, pending approval.
+generation is still off, pending approval. Added since: supplier pages, a
+khoroo map, methodology and data-coverage pages, a per-project JSON download,
+an inquiry letter on fired signals, and five more signals (SPEC.md).
 
 ## Requirements
 
