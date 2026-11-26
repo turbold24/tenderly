@@ -9,6 +9,12 @@ import { RULES } from "@/lib/signals/rules";
 
 const notRejected = { verificationStatus: { not: "REJECTED" } } as const;
 
+/**
+ * Narrows the list, supplier and coverage reads to one district's projects
+ * (a code from lib/districts.ts); with no code they cover the whole city.
+ */
+const inDistrict = (districtCode?: string) => (districtCode ? { districtCode } : {});
+
 export const getLatestImportRun = cache(async () =>
   getPrisma().importRun.findFirst({ orderBy: { ranAt: "desc" } }),
 );
@@ -63,8 +69,9 @@ export const getProjectPage = cache(async (slug: string) => {
   return { project, sources: new Map(documents.map((d) => [d.id, d])) };
 });
 
-export async function getProjectList() {
+export async function getProjectList(districtCode?: string) {
   return getPrisma().project.findMany({
+    where: inDistrict(districtCode),
     orderBy: { id: "asc" },
     include: {
       adminUnit: true,
@@ -82,17 +89,18 @@ export async function getProjectList() {
  * the project each belongs to: the rows the supplier pages are built from
  * (lib/data/suppliers.ts).
  */
-export const getSupplierRows = cache(async () => {
+export const getSupplierRows = cache(async (districtCode?: string) => {
   const prisma = getPrisma();
-  const project = { select: { id: true, slug: true, name: true } } as const;
+  const project = { select: { id: true, slug: true, name: true, districtCode: true } } as const;
+  const scope = inDistrict(districtCode);
   const [contracts, bids] = await Promise.all([
     prisma.contract.findMany({
-      where: notRejected,
+      where: { ...notRejected, project: scope },
       include: { project, sourceDocument: true },
       orderBy: [{ projectId: "asc" }, { id: "asc" }],
     }),
     prisma.bid.findMany({
-      where: { tender: notRejected },
+      where: { tender: { ...notRejected, project: scope } },
       include: { sourceDocument: true, tender: { select: { id: true, tenderCode: true, verificationStatus: true, project } } },
       orderBy: [{ tenderId: "asc" }, { id: "asc" }],
     }),
@@ -103,10 +111,12 @@ export const getSupplierRows = cache(async () => {
 export type SupplierRows = Awaited<ReturnType<typeof getSupplierRows>>;
 
 /** The rows the data-coverage page counts (lib/data/coverage.ts). REJECTED rows are left out, as everywhere. */
-export const getCoverageRows = cache(async () => {
+export const getCoverageRows = cache(async (districtCode?: string) => {
   const prisma = getPrisma();
+  const scope = inDistrict(districtCode);
   const [projects, tenders, contracts, bids, signals] = await Promise.all([
     prisma.project.findMany({
+      where: scope,
       select: {
         id: true,
         tenderSearchStatus: true,
@@ -117,7 +127,7 @@ export const getCoverageRows = cache(async () => {
       },
     }),
     prisma.tender.findMany({
-      where: notRejected,
+      where: { ...notRejected, project: scope },
       select: {
         projectId: true,
         publishedAt: true,
@@ -129,7 +139,7 @@ export const getCoverageRows = cache(async () => {
       },
     }),
     prisma.contract.findMany({
-      where: notRejected,
+      where: { ...notRejected, project: scope },
       select: {
         projectId: true,
         tenderId: true,
@@ -142,10 +152,10 @@ export const getCoverageRows = cache(async () => {
       },
     }),
     prisma.bid.findMany({
-      where: { tender: notRejected },
+      where: { tender: { ...notRejected, project: scope } },
       select: { supplierRegister: true, priceMnt: true, evaluationStatus: true },
     }),
-    prisma.signal.groupBy({ by: ["ruleId", "status"], _count: { _all: true } }),
+    prisma.signal.groupBy({ by: ["ruleId", "status"], where: { project: scope }, _count: { _all: true } }),
   ]);
   return { projects, tenders, contracts, bids, signals: signals.map((s) => ({ ruleId: s.ruleId, status: s.status, count: s._count._all })) };
 });

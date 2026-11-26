@@ -44,5 +44,9 @@ changes on 2026-11-14 (its row-5 headers were checked against these files):
    `Contracts` columns use the *Plain text* number format from row 7 down, so
    decimals are not rounded on download and page numbers are not turned into
    dates; the `Заавар` tab text was updated to match docs/sheets.md.
+4. `Projects` gained `district_code` after `admin_unit_code` (2026-11-26), for
+   the city-wide scope. The importer accepts a `Projects` tab without it and
+   reads the district from the first part of `project_id`; the live Google
+   Sheet has not been changed yet.
 
 Column order does not matter to the importer, only the names on row 5.

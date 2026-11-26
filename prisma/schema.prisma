@@ -156,6 +156,9 @@ model Project {
   name                 String
   /// Blank until the official khoroo codes are entered in AdminUnits.
   adminUnitCode        String?
+  /// One of the district codes in src/lib/districts.ts (BZD, …). Set by the
+  /// import from the district_code column or, when blank, the ID's prefix.
+  districtCode         String
   fiscalYear           Int
   lat                  Float?
   lng                  Float?
@@ -177,6 +180,7 @@ model Project {
   signals         Signal[]
 
   @@index([adminUnitCode])
+  @@index([districtCode])
 }
 
 model BudgetLine {

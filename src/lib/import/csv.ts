@@ -57,7 +57,8 @@ export function columnLetter(index: number): string {
 
 /**
  * Parses one tab downloaded as CSV. Row 5 must hold every expected column
- * (any order, case-insensitive); columns starting with "_" are ignored so the
+ * (any order, case-insensitive) except those in `optionalColumns`, which read
+ * as blank when missing; columns starting with "_" are ignored so the
  * sheet can keep helper columns. Rows 1–4 and 6 are ignored. From row 7 on,
  * fully blank rows and ЖИШЭЭ example rows (by `exampleKeyColumn`) are
  * skipped; any other row on row 7 is an error, because row 7 is reserved for
@@ -68,6 +69,7 @@ export function parseCsvText(
   text: string,
   expectedColumns: readonly string[],
   exampleKeyColumn: string,
+  optionalColumns: readonly string[] = [],
 ): { table: RawTable | null; issues: ImportIssue[] } {
   const issues: ImportIssue[] = [];
   const fileIssue = (message: string, row: number | null = null, field: string | null = null) =>
@@ -127,7 +129,7 @@ export function parseCsvText(
   });
 
   for (const name of expectedColumns) {
-    if (!columnIndex.has(name)) fileIssue(`missing column "${name}"`, headerRow);
+    if (!columnIndex.has(name) && !optionalColumns.includes(name)) fileIssue(`missing column "${name}"`, headerRow);
   }
   if (issues.length > 0) return { table: null, issues };
 
@@ -145,7 +147,10 @@ export function parseCsvText(
     }
 
     const cells: Record<string, string> = {};
-    for (const [name, idx] of columnIndex) cells[name] = normalized[idx] ?? "";
+    for (const name of expectedColumns) {
+      const idx = columnIndex.get(name);
+      cells[name] = idx === undefined ? "" : (normalized[idx] ?? "");
+    }
 
     if ((cells[exampleKeyColumn] ?? "").startsWith(EXAMPLE_PREFIX)) {
       exampleRows.push(rowNumber);

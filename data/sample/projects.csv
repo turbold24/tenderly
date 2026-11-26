@@ -1,10 +1,10 @@
-,,,,,,,,,,,
-Төслүүд,,,,,,,,,,,
-Нэг төсөл = нэг мөр. Project ID-г бүх дараагийн tab-д яг ижил ашиглана.,,,,,,,,,,,
-,,,,,,,,,,,
-project_id,project_name,admin_unit_code,fiscal_year,latitude,longitude,location_note,tender_search_status,contract_search_status,progress_search_status,source_document_id,notes
-"Шаардлагатай, дахин давтагдахгүй ID","Шаардлагатай, албан ёсны нэр",AdminUnits дахь dropdown код,"Шаардлагатай, 4 оронтой он",Байвал аравтын тоо,Байвал аравтын тоо,Байршлын эх сурвалж/тайлбар,Dropdown,Dropdown,Dropdown,Төслийн нэрийг нотолсон баримт байвал,Тайлбар
-ЖИШЭЭ-P001,ЖИШЭЭ Сургуулийн зам тохижилт,ЖИШЭЭ-AU-001,2026,,,ЖИШЭЭ байршлын тэмдэглэл,FOUND,FOUND,FOUND,ЖИШЭЭ-SRC-001,Зохиомол жишээ — бодит өгөгдөл биш
-SAMPLE-P001,ЖИШЭЭ Цэцэрлэгийн барилгын өргөтгөл,SAMPLE-BZD-01,2026,47.9172,106.9581,ЖИШЭЭ: хөгжүүлэлтэд зориулсан зохиомол цэг,FOUND,FOUND,FOUND,,
-SAMPLE-P002,ЖИШЭЭ Гудамжны гэрэлтүүлэг,SAMPLE-BZD-02,2026,,,,SEARCHED_NOT_FOUND,SEARCHED_NOT_FOUND,,SAMPLE-SRC-001,ЖИШЭЭ: цорын ганц тендерийн нэр дэвшигч REJECTED
-SAMPLE-P003,ЖИШЭЭ Спорт талбайн засвар,SAMPLE-BZD-03,2026,47.9234,107.0102,ЖИШЭЭ: хөгжүүлэлтэд зориулсан зохиомол цэг,FOUND,FOUND,FOUND,,
+,,,,,,,,,,,,
+Төслүүд,,,,,,,,,,,,
+Нэг төсөл = нэг мөр. Project ID-г бүх дараагийн tab-д яг ижил ашиглана.,,,,,,,,,,,,
+,,,,,,,,,,,,
+project_id,project_name,admin_unit_code,district_code,fiscal_year,latitude,longitude,location_note,tender_search_status,contract_search_status,progress_search_status,source_document_id,notes
+"Шаардлагатай, дахин давтагдахгүй ID","Шаардлагатай, албан ёсны нэр",AdminUnits дахь dropdown код,"Дүүргийн код (BZD, SBD, CHD, BGD, HUD, SHD, ND, BND, BHD). Хоосон бол project_id-ийн эхний хэсгээс уншина","Шаардлагатай, 4 оронтой он",Байвал аравтын тоо,Байвал аравтын тоо,Байршлын эх сурвалж/тайлбар,Dropdown,Dropdown,Dropdown,Төслийн нэрийг нотолсон баримт байвал,Тайлбар
+ЖИШЭЭ-P001,ЖИШЭЭ Сургуулийн зам тохижилт,ЖИШЭЭ-AU-001,BZD,2026,,,ЖИШЭЭ байршлын тэмдэглэл,FOUND,FOUND,FOUND,ЖИШЭЭ-SRC-001,Зохиомол жишээ — бодит өгөгдөл биш
+SAMPLE-P001,ЖИШЭЭ Цэцэрлэгийн барилгын өргөтгөл,SAMPLE-BZD-01,BZD,2026,47.9172,106.9581,ЖИШЭЭ: хөгжүүлэлтэд зориулсан зохиомол цэг,FOUND,FOUND,FOUND,,
+SAMPLE-P002,ЖИШЭЭ Гудамжны гэрэлтүүлэг,SAMPLE-BZD-02,BZD,2026,,,,SEARCHED_NOT_FOUND,SEARCHED_NOT_FOUND,,SAMPLE-SRC-001,ЖИШЭЭ: цорын ганц тендерийн нэр дэвшигч REJECTED
+SAMPLE-P003,ЖИШЭЭ Спорт талбайн засвар,SAMPLE-BZD-03,BZD,2026,47.9234,107.0102,ЖИШЭЭ: хөгжүүлэлтэд зориулсан зохиомол цэг,FOUND,FOUND,FOUND,,

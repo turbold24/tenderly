@@ -9,6 +9,7 @@
  * inputs, so a reader can recompute them.
  */
 import { formatIsoDate } from "@/lib/dates";
+import { getDistrict } from "@/lib/districts";
 import { DISCLAIMER } from "@/lib/labels";
 import { describeSignal } from "@/lib/signals/messages";
 import type { Json } from "@/lib/signals/types";
@@ -34,6 +35,7 @@ export function projectExport(project: ProjectPageData, sources: Map<string, Sou
       slug: project.slug,
       name: project.name,
       fiscalYear: project.fiscalYear,
+      district: { code: project.districtCode, name: getDistrict(project.districtCode)?.name ?? null },
       adminUnit: project.adminUnit ? { code: project.adminUnit.code, name: project.adminUnit.name } : null,
       location: project.lat !== null && project.lng !== null ? { lat: project.lat, lng: project.lng, note: project.locationNote } : null,
       sourceDocumentId: project.sourceDocumentId,

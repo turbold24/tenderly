@@ -2,7 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { parseCsvText, type RawTable } from "./csv";
 import type { ImportIssue } from "./errors";
-import { COLUMNS } from "./schemas";
+import { COLUMNS, OPTIONAL_COLUMNS } from "./schemas";
 import { EXAMPLE_KEY_COLUMN, TABLE_NAMES, type TableName, fileNameOf } from "./tables";
 import {
   type RawDataset,
@@ -47,7 +47,7 @@ export async function readDatasetDir(dir: string): Promise<DirectoryRead> {
       });
       continue;
     }
-    const parsed = parseCsvText(file, text, COLUMNS[table], EXAMPLE_KEY_COLUMN[table]);
+    const parsed = parseCsvText(file, text, COLUMNS[table], EXAMPLE_KEY_COLUMN[table], OPTIONAL_COLUMNS[table]);
     issues.push(...parsed.issues);
     if (parsed.table) tables[table] = parsed.table;
   }
