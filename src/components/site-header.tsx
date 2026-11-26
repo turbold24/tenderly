@@ -9,7 +9,7 @@ import { SiteNav } from "./site-nav";
  * does not have yet.
  */
 const NAV_ITEMS = [
-  { href: "/", label: "Төслүүд" },
+  { href: "/tusul", label: "Төслүүд" },
   { href: "/gazriin-zurag", label: "Газрын зураг" },
   { href: "/niiluulegch", label: "Нийлүүлэгчид" },
   { href: "/argachlal", label: "Аргачлал" },

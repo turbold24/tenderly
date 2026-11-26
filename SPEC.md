@@ -281,9 +281,11 @@ the PM. Changing a threshold needs a re-import for stored rules.
 ## Pages (Step 3)
 
 - `/` : one-sentence explanation; totals (projects, total effective
-  TOTAL_COST budget, projects with a FIRED ATTENTION signal); project list
-  with a khoroo filter (projects without an adminUnitCode are listed under
-  "Тодорхойгүй"). The map is its own page (`/gazriin-zurag`).
+  TOTAL_COST budget, projects with a FIRED ATTENTION signal); per-step
+  counts of projects with data; a preview of the khoroo map; the largest
+  projects and suppliers. The map is its own page (`/gazriin-zurag`).
+- `/tusul` : project list with a khoroo filter (projects without an
+  adminUnitCode are listed under "Тодорхойгүй").
 - `/tusul/[slug]` : project header; a 4-step timeline (Төсөв, Тендер, Гэрээ,
   Санхүүжилтийн гүйцэтгэл). Each step shows its facts, source link,
   archived-copy link if any, retrievedAt, and a state badge: "Баталгаажсан",

@@ -34,9 +34,13 @@ Production: `pnpm build` (needs no database) then `pnpm start`, with
 
 Pages (UI copy in Mongolian):
 
-- `/` — what the site is, totals (projects, effective total-cost budget per
-  budget level, projects with a fired "Анхаарал шаардсан" signal) and the
-  project list with a khoroo filter.
+- `/` — the overview: what the site is, totals (projects, effective
+  total-cost budget per budget level, projects with a fired "Анхаарал
+  шаардсан" signal), how many projects have data at each of the four steps,
+  a preview of the khoroo map, and the largest projects and suppliers.
+- `/tusul` — the project list with search and filters (khoroo, signal,
+  search status, step with data). `/tusul?alkham=<budget|tender|contract|funding>`
+  preselects the step filter; the home page's step cards link this way.
 - `/tusul/<project_id in lower case>` — one project: budget, tender,
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
   then its signals.

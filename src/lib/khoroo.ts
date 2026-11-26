@@ -12,6 +12,9 @@ import boundaries from "./geo/bayanzurkh-khoroos.json";
 
 export const KHOROO_COUNT = boundaries.khoroos.length;
 
+/** Khoroos far larger than the rest; leaving them out lets the dense centre be drawn large. */
+export const OUTER_KHOROOS: ReadonlySet<number> = new Set([11, 20, 33, 35]);
+
 /** The khoroo numbers written before "хороо" in a name, ascending, without duplicates. */
 export function khoroosFromName(name: string): number[] {
   const found = new Set<number>();

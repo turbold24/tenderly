@@ -111,8 +111,11 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
     check(home.status === 200, "home page returns 200");
     check(home.text.includes(`Өгөгдлийн огноо: ${formatIsoDate(run.asOfDate)}`), "home footer shows the import's as-of date");
     check(home.text.includes(`Төсөл ${projects.length}`), `home shows ${projects.length} projects`);
+    const list = await page(`${base}/tusul`);
+    check(list.status === 200, "/tusul returns 200");
+    check(home.html.includes('href="/tusul"'), "home links to /tusul");
     for (const p of projects) {
-      check(home.html.includes(`href="/tusul/${p.slug}"`), `home links to /tusul/${p.slug}`);
+      check(list.html.includes(`href="/tusul/${p.slug}"`), `/tusul links to /tusul/${p.slug}`);
     }
     const totals = budgetTotals(projects.map((p) => resolveBudgets(p.budgetLines)), "TOTAL_COST");
     for (const t of totals) check(home.text.includes(formatMnt(t.totalMnt)), `home shows the ${t.level} total ${formatMnt(t.totalMnt)}`);
