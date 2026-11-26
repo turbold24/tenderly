@@ -127,9 +127,9 @@ The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachla
   every project (name, number), supplier (every spelling, register number)
   and tender code. Fetched once when the search opens; matching happens in
   the browser. REJECTED rows are left out.
-- The header also carries the district switcher
+- The notice bar above the header carries the district switcher
   (`src/components/district-switcher.tsx`): the city or one district. It
-  keeps the list page when switching; a district with no projects is listed
+  keeps the list page when switching; a district with no projects is named
   but is not a link.
 
 - `/tusul/<slug>/data.json` — the project page's data as a JSON download
