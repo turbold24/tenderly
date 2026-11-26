@@ -67,3 +67,21 @@ export function districtFromPath(pathname: string): District | undefined {
   const slug = /^\/duureg\/([^/]+)/.exec(pathname)?.[1];
   return slug ? getDistrict(slug) : undefined;
 }
+
+/** The list pages that exist at both scopes. */
+const SCOPED_PAGES: readonly string[] = ["/tusul", "/gazriin-zurag", "/niiluulegch", "/burdel"];
+
+/**
+ * Where the header's district switcher goes from `pathname`: the same list
+ * page at the new scope, else that scope's overview. The methodology page is
+ * city-wide only, so from it a district opens its data-coverage page, as the
+ * header's "Өгөгдлийн тухай" does. Choosing the scope one is already in
+ * changes nothing.
+ */
+export function switchScopePath(pathname: string, to: District | undefined): string {
+  const from = districtFromPath(pathname);
+  if (from?.code === to?.code) return pathname;
+  const rest = from ? pathname.slice(districtPath(from).length) : pathname;
+  const page = rest === "/argachlal" ? "/burdel" : rest;
+  return SCOPED_PAGES.includes(page) ? scopePath(to, page) : to ? districtPath(to) : "/";
+}

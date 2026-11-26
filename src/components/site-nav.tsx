@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Main navigation: inline links from 768px, one menu button below it. The
+ * Main navigation: inline links from 1024px, one menu button below it. The
  * links follow the scope: inside a district (/duureg/<slug>/…) they point at
  * that district's pages and start with its overview; elsewhere they are the
  * city-wide pages. The project list is a button from 640px and the first
@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/cx";
 import { type District, districtFromPath, districtPath, scopePath } from "@/lib/districts";
 import { Button } from "./button";
+import { SiteSearch } from "./site-search";
 
 /** `also`: other pages this item stands for, so it reads as current there too. */
 type NavItem = { href: string; label: string; also?: string[]; exact?: boolean };
@@ -86,36 +87,39 @@ export function SiteNav() {
 
   return (
     <>
-      <nav aria-label="Үндсэн цэс" className="hidden md:block">
+      <nav aria-label="Үндсэн цэс" className="hidden lg:block">
         <ul className="m-0 flex list-none gap-1 p-0">{links(items, LINK)}</ul>
       </nav>
-      <NextLink
-        href={projects.href}
-        className="hidden min-h-10 items-center gap-2 rounded-lg bg-brand px-4 text-small font-semibold text-on-brand no-underline shadow-card hover:bg-brand-hover sm:inline-flex"
-      >
-        Төслүүд үзэх <ArrowRight aria-hidden="true" size={16} />
-      </NextLink>
-      <div className="md:hidden">
-        <Button
-          ref={button}
-          variant="plain"
-          iconOnly
-          aria-label="Цэс нээх"
-          aria-expanded={open}
-          aria-controls="site-menu"
-          onClick={() => setOpen((v) => !v)}
+      <div className="flex items-center gap-1 sm:gap-2">
+        <SiteSearch />
+        <NextLink
+          href={projects.href}
+          className="hidden min-h-10 items-center gap-2 rounded-lg bg-brand px-4 text-small font-semibold text-on-brand no-underline shadow-card hover:bg-brand-hover sm:inline-flex"
         >
-          <Menu aria-hidden="true" size={20} />
-        </Button>
-        <nav
-          ref={menu}
-          id="site-menu"
-          aria-label="Үндсэн цэс"
-          hidden={!open}
-          className="absolute inset-x-0 top-full z-10 border-b border-line bg-surface shadow-md"
-        >
-          <ul className="m-0 grid list-none gap-1 px-4 py-2">{links([projects, ...items], cx(LINK, "min-h-11 w-full"))}</ul>
-        </nav>
+          Төслүүд үзэх <ArrowRight aria-hidden="true" size={16} />
+        </NextLink>
+        <div className="lg:hidden">
+          <Button
+            ref={button}
+            variant="plain"
+            iconOnly
+            aria-label="Цэс нээх"
+            aria-expanded={open}
+            aria-controls="site-menu"
+            onClick={() => setOpen((v) => !v)}
+          >
+            <Menu aria-hidden="true" size={20} />
+          </Button>
+          <nav
+            ref={menu}
+            id="site-menu"
+            aria-label="Үндсэн цэс"
+            hidden={!open}
+            className="absolute inset-x-0 top-full z-10 border-b border-line bg-surface shadow-md"
+          >
+            <ul className="m-0 grid list-none gap-1 px-4 py-2">{links([projects, ...items], cx(LINK, "min-h-11 w-full"))}</ul>
+          </nav>
+        </div>
       </div>
     </>
   );

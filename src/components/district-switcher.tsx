@@ -1,0 +1,92 @@
+"use client";
+
+/**
+ * The scope the reader is in, next to the wordmark: the whole city or one
+ * district, with a list to switch. Switching keeps the page (the supplier
+ * list of one district → the supplier list of another) where that page
+ * exists at both scopes. A district with no projects yet is listed but is
+ * not a link: it has no pages.
+ */
+import { Check, ChevronDown } from "lucide-react";
+import NextLink from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { cx } from "@/lib/cx";
+import { DISTRICTS, districtFromPath, scopeLabel, switchScopePath } from "@/lib/districts";
+import { useDismiss } from "@/lib/use-dismiss";
+
+const ROW = "flex min-h-11 items-center justify-between gap-3 rounded-md px-3 text-small";
+const ROW_LINK = cx(ROW, "font-medium text-fg no-underline hover:bg-surface-muted aria-[current]:bg-brand-soft aria-[current]:font-semibold aria-[current]:text-link");
+
+export function DistrictSwitcher({ withData }: { /** Codes of the districts that have projects. */ withData: string[] }) {
+  const pathname = usePathname();
+  const current = districtFromPath(pathname);
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setOpen(false), [pathname]);
+  useDismiss(
+    open,
+    (byKey) => {
+      setOpen(false);
+      if (byKey) button.current?.focus();
+    },
+    button,
+    panel,
+  );
+
+  const row = (district: (typeof DISTRICTS)[number] | undefined, label: string) => {
+    const isCurrent = district?.code === current?.code;
+    return (
+      <NextLink href={switchScopePath(pathname, district)} className={ROW_LINK} aria-current={isCurrent ? "true" : undefined} onClick={() => setOpen(false)}>
+        {label}
+        {isCurrent && <Check aria-hidden="true" size={16} className="flex-none" />}
+      </NextLink>
+    );
+  };
+
+  return (
+    <div className="sm:relative">
+      <button
+        ref={button}
+        type="button"
+        aria-label={`Хамрах хүрээ: ${scopeLabel(current)}. Солих`}
+        aria-expanded={open}
+        aria-controls="scope-menu"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-md border border-line bg-surface px-2.5 font-[inherit] text-small font-semibold text-fg hover:bg-surface-muted sm:px-3"
+      >
+        <span className="sm:hidden">{current?.short ?? "УБ"}</span>
+        <span className="hidden max-w-36 truncate sm:inline">{current?.name ?? "Улаанбаатар"}</span>
+        <ChevronDown aria-hidden="true" size={16} className={cx("flex-none text-fg-muted", open && "rotate-180")} />
+      </button>
+      <div
+        ref={panel}
+        id="scope-menu"
+        hidden={!open}
+        // Below 640px the panel spans the header (the positioned ancestor); from 640px it hangs under the button.
+        className="absolute inset-x-4 top-full z-20 mt-2 rounded-lg border border-line bg-surface p-1 shadow-md sm:inset-x-auto sm:left-0 sm:w-80"
+      >
+        <nav aria-label="Хамрах хүрээ">
+          <ul className="m-0 grid list-none gap-0.5 p-0">
+            <li>{row(undefined, "Улаанбаатар хот")}</li>
+            <li role="separator" className="my-1 border-t border-line" />
+            {DISTRICTS.map((d) => (
+              <li key={d.code}>
+                {withData.includes(d.code) ? (
+                  row(d, `${d.name} дүүрэг`)
+                ) : (
+                  <span className={cx(ROW, "text-fg-muted")}>
+                    {d.name} дүүрэг
+                    <span className="flex-none text-caption">Өгөгдөл ороогүй</span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </div>
+  );
+}
