@@ -325,41 +325,82 @@ export function fundingAfterEnd(reports: ProgressFact[], effectiveEnd: Date): Pr
 
 // ------------------------------------------------------------------- rule 5
 
+/** Case and spacing folded, so "…  Арга" and "… арга" name the same method. */
+const foldMethod = (method: string): string => method.toLowerCase().replace(/\s+/g, " ").trim();
+
+const MIN_WORKING_DAYS = new Map(
+  Object.entries(SIGNAL_CONFIG.minBiddingWorkingDays).map(([method, days]) => [foldMethod(method), days]),
+);
+
 /**
- * short-bidding-window (ATTENTION), per tender: fewer than minBiddingDays
- * whole days between publishedAt and openedAt. Not computable without both
- * dates, or when the opening is dated before the publication (a data error,
- * not a short window).
+ * Monday-to-Friday dates after `from`, up to and including `to` (UTC dates).
+ * Public holidays are not excluded: the sheet has no holiday calendar, so a
+ * window over a holiday counts a little long, never short.
+ */
+export function workingDaysBetween(from: Date, to: Date): number {
+  let count = 0;
+  for (let t = from.getTime() + DAY_MS; t <= to.getTime(); t += DAY_MS) {
+    const weekday = new Date(t).getUTCDay();
+    if (weekday !== 0 && weekday !== 6) count += 1;
+  }
+  return count;
+}
+
+/**
+ * short-bidding-window (ATTENTION), per tender: fewer working days from
+ * publishedAt to openedAt than the minimum for the tender's procurement
+ * method (config.ts). Not computable without both dates, when the opening
+ * is dated before the publication (a data error, not a short window), when
+ * the method is not recorded, or when no minimum is set for that method:
+ * one threshold for every method would be wrong, so none is guessed.
  */
 export const shortBiddingWindow: Rule = {
   id: "short-bidding-window",
-  version: 1,
+  version: 2,
   category: "ATTENTION",
   evaluate(facts) {
-    const minDays = SIGNAL_CONFIG.minBiddingDays;
-    if (facts.tenders.length === 0) return notComputable("no_tender", { minDays, tenders: [] }, []);
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
     const items = facts.tenders.map((t) => {
       let status: SignalStatus;
       let reason: string | null = null;
       let days: number | null = null;
+      let workingDays: number | null = null;
+      const minWorkingDays = t.method === null ? null : (MIN_WORKING_DAYS.get(foldMethod(t.method)) ?? null);
       if (t.publishedAt === null || t.openedAt === null) {
         status = "NOT_COMPUTABLE";
         reason = "no_tender_dates";
       } else if (t.openedAt.getTime() < t.publishedAt.getTime()) {
         status = "NOT_COMPUTABLE";
         reason = "tender_dates_inconsistent";
+      } else if (t.method === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_tender_method";
+      } else if (minWorkingDays === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_method_minimum";
       } else {
         days = Math.floor((t.openedAt.getTime() - t.publishedAt.getTime()) / DAY_MS);
-        status = days < minDays ? "FIRED" : "NOT_FIRED";
+        workingDays = workingDaysBetween(t.publishedAt, t.openedAt);
+        status = workingDays < minWorkingDays ? "FIRED" : "NOT_FIRED";
       }
       return {
         status,
         reason,
-        inputs: { tenderId: t.id, publishedAt: iso(t.publishedAt), openedAt: iso(t.openedAt), days, status, reason },
+        inputs: {
+          tenderId: t.id,
+          method: t.method,
+          publishedAt: iso(t.publishedAt),
+          openedAt: iso(t.openedAt),
+          days,
+          workingDays,
+          minWorkingDays,
+          status,
+          reason,
+        },
       };
     });
     const { status, reason } = combine(items);
-    return { status, reason, inputs: { minDays, tenders: items.map((i) => i.inputs) }, evidence: facts.tenders.map(tenderEvidence) };
+    return { status, reason, inputs: { tenders: items.map((i) => i.inputs) }, evidence: facts.tenders.map(tenderEvidence) };
   },
 };
 

@@ -234,10 +234,18 @@ system clock. Never infer the number of bidders from imported Bid rows alone.
 Rules 5–8 were added after Step 4. All are ATTENTION, per tender or per
 contract, combined per project like the others.
 
-5. **short-bidding-window**: fewer than `minBiddingDays` (7) whole days from
-   tender.publishedAt to tender.openedAt. NOT_COMPUTABLE if there is no
-   tender, a date is missing, or openedAt is before publishedAt (a data
-   error, not a short window).
+5. **short-bidding-window**: fewer working days (Monday to Friday; public
+   holidays are not excluded) from tender.publishedAt to tender.openedAt
+   than the minimum for the tender's procurement method,
+   `minBiddingWorkingDays`: 14 for "Нээлттэй тендер шалгаруулалтын арга",
+   20 for "Нээлттэй тендер шалгаруулалтын журам", 5 for "Харьцуулалтын
+   арга". Each sits one working day under what the law and the data show,
+   because sources differ on whether the day of publication counts.
+   NOT_COMPUTABLE if there is no tender, a date is missing, openedAt is
+   before publishedAt (a data error, not a short window), the method is
+   not recorded, or the method has no minimum (for example the exceptional
+   procedure). The legal minimums were taken from a secondary summary and
+   the data, not checked against the law's text.
 6. **contract-above-tender-budget**: contract.amountMnt >
    tender.budgetAmountMnt for the tender the contract names. Equal does not
    fire. NOT_COMPUTABLE if there is no contract, the contract has no usable

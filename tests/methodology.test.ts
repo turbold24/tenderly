@@ -17,7 +17,9 @@ describe("methodology", () => {
   it("states the thresholds the rules actually use", () => {
     expect(entry("progress-stale").formula).toContain(`${SIGNAL_CONFIG.progressStaleDays} хоног`);
     expect(entry("weak-competition-near-budget").formula).toContain(`≥ ${SIGNAL_CONFIG.nearBudgetPercent}%`);
-    expect(entry("short-bidding-window").formula).toContain(`${SIGNAL_CONFIG.minBiddingDays} хоногоос бага`);
+    for (const [method, days] of Object.entries(SIGNAL_CONFIG.minBiddingWorkingDays)) {
+      expect(entry("short-bidding-window").formula).toContain(`«${method}» ${days}`);
+    }
     expect(entry("repeat-winner").formula).toContain(`${SIGNAL_CONFIG.repeatWinnerSharePercent}%`);
     expect(entry("repeat-winner").notComputable).toContain(`${SIGNAL_CONFIG.repeatWinnerMinContracts}`);
   });

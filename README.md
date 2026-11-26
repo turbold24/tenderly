@@ -68,7 +68,7 @@ re-import to appear):
 
 | Rule | Fires when | Not computable when |
 | ---- | ---------- | ------------------- |
-| `short-bidding-window` | fewer than 7 days between a tender's `publishedAt` and `openedAt` | a date is missing, or the opening is dated before the publication |
+| `short-bidding-window` | fewer working days between a tender's `publishedAt` and `openedAt` than the minimum for its procurement method (14, 20 or 5; see `config.ts`) | a date is missing, the opening is dated before the publication, or the method is missing or has no minimum |
 | `contract-above-tender-budget` | a contract's amount is greater than the budget of the tender it names | no tender link, no tender budget, or several contracts on one tender |
 | `contract-before-tender-opening` | a contract's `signedAt` is before its tender's `openedAt` | no link, a missing date, or several contracts on one tender |
 | `winner-not-lowest-bid` | the bid list is `COMPLETE`, one bid is the winner and a `VALID` bid is priced below it | the list is not `COMPLETE`, no or several winners, or a `VALID` bid has no price |
