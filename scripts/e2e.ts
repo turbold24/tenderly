@@ -120,6 +120,13 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
       check(res.text.includes("Санхүүжилтийн гүйцэтгэл"), `${where} names the fourth step "Санхүүжилтийн гүйцэтгэл"`);
       check(!/\d%\s*дууссан/.test(res.text), `${where} never says "N% дууссан"`);
 
+      const hasMilestone = res.html.includes('id="physical-milestone"');
+      check(hasMilestone === (p.id === "BZD-2026-060"), `${where} scopes the physical milestone to Kindergarten No. 64`);
+      if (p.id === "BZD-2026-060") {
+        check(/<time\b[^>]*\bdatetime="2025-08-01"[^>]*>2025-08-01<\/time>/i.test(res.html), `${where} dates the kindergarten opening`);
+        check(res.html.includes('href="https://isee.mn/n/81137"'), `${where} links to the opening report`);
+      }
+
       for (const s of p.signals) {
         const text = describeSignal({ ruleId: s.ruleId, status: s.status, inputs: s.inputs as Json });
         // Badges lead the card: the status badge comes right before the title.

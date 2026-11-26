@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CARD } from "@/components/card";
 import { Link } from "@/components/link";
 import { Signals } from "@/components/signals";
 import { SourceLink, SourceList } from "@/components/source-list";
 import { ProjectSteps, ProjectTrail } from "@/components/timeline";
+import { physicalMilestones } from "@/lib/data/physical-milestones";
 import { getProjectPage } from "@/lib/data/queries";
 import { UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 
@@ -18,6 +20,9 @@ export default async function ProjectPage({ params }: Props) {
   const data = await getProjectPage((await params).slug);
   if (!data) notFound();
   const { project, sources } = data;
+  const milestone = physicalMilestones[project.id];
+  const documents = [...sources.values()];
+  if (milestone) documents.push(milestone.source);
 
   // The name's source: the project's own document, else its first budget line.
   const nameSource = project.sourceDocument
@@ -55,9 +60,20 @@ export default async function ProjectPage({ params }: Props) {
 
       <ProjectSteps project={project} />
 
+      {milestone ? (
+        <section aria-labelledby="physical-milestone" className="grid gap-4">
+          <h2 id="physical-milestone" className="m-0 text-h2">Биет ажлын баримт</h2>
+          <div className={`${CARD} grid gap-2`}>
+            <time dateTime={milestone.date} className="text-small tabular-nums text-fg-muted">{milestone.date}</time>
+            <p className="m-0 text-body">{milestone.description}</p>
+            <p className="m-0 text-small"><SourceLink document={milestone.source} /></p>
+          </div>
+        </section>
+      ) : null}
+
       <Signals signals={project.signals} sources={sources} />
 
-      <SourceList id="sources" title="Эх сурвалж" documents={[...sources.values()]} />
+      <SourceList id="sources" title="Эх сурвалж" documents={documents} />
     </div>
   );
 }
