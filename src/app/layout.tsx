@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 import type { ReactNode } from "react";
+import { ChatLauncher } from "@/components/chat/chat-launcher";
 import { NoticeBar } from "@/components/notice-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { chatEnabled } from "@/lib/chat/client";
 import { getLatestImportRun, getSiteCounts } from "@/lib/data/queries";
 import { formatDate } from "@/lib/format";
 import "./globals.css";
@@ -39,6 +41,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {children}
         </main>
         <SiteFooter asOf={run ? formatDate(run.asOfDate) : null} counts={counts} year={(run?.asOfDate ?? new Date()).getUTCFullYear()} />
+        {/* The assistant, only where an API key is configured (lib/chat/client.ts). */}
+        {chatEnabled() ? <ChatLauncher /> : null}
       </body>
     </html>
   );

@@ -13,7 +13,8 @@ Status: **Step 4 of 4** done: data model, import, signals, the two pages,
 an end-to-end check (`pnpm e2e`) and deployment notes (below). Static
 generation is still off, pending approval. Added since: supplier pages, a
 khoroo map, methodology and data-coverage pages, a per-project JSON download,
-an inquiry letter on fired signals, and five more signals (SPEC.md).
+an inquiry letter on fired signals, five more signals, and an assistant that
+answers questions from the data (SPEC.md).
 
 ## Requirements
 
@@ -183,6 +184,37 @@ pnpm --filter tenderly-studio deploy   # publish it to Sanity's hosting
   matching `*[_type == "article" && isFixture == true]` in the Studio.
 - Articles are fetched on every request (`cache: "no-store"`), like every
   other page; Sanity's CDN serves the query.
+
+## Assistant
+
+A button in the corner of every page ("Өгөгдлөөс асуух") opens a panel where
+a reader asks about the data in plain Mongolian, for example "which projects
+over a billion ₮ have no contract recorded?". It is the site's one AI feature
+(SPEC.md, "Assistant").
+
+- **How it stays current.** The model has no copy of the data. For each
+  question it calls read-only lookups (`src/lib/chat/tools.ts`) that run the
+  same queries as the pages, so a new import is in the very next answer.
+  Counts and totals are computed in code (`src/lib/chat/answers.ts`), and
+  the links under an answer come from the lookups, not from the model.
+- **Turning it on.** Set `ANTHROPIC_API_KEY` at run time. Unset, the button
+  is not rendered and `POST /asuult` answers 404; `pnpm build` and
+  `pnpm test` need no key. `CHAT_MODEL` picks the model (default
+  `claude-haiku-5-5`).
+- **Cost.** Anyone can open the panel, so use a key from its own workspace
+  in the Anthropic Console and set a monthly spend limit on that workspace.
+  When the limit is reached the panel says it is unavailable and the rest of
+  the site is unaffected. Each question is also bounded in code: 500
+  characters, 12 earlier messages, 6 requests to the model, 20 rows per
+  lookup. The server log has one line of token counts per question.
+- **What leaves the site.** The reader's question, the conversation so far
+  and the public records the lookups read are sent to Anthropic's API.
+  Nothing is stored by the app: the conversation lives in the browser tab
+  and is gone on reload.
+- **Changing its behaviour.** The instructions are `src/lib/chat/prompt.ts`;
+  the panel's wording is `CHAT` in `src/lib/labels.ts` (still to be reviewed,
+  like the other labels). `tests/chat.test.ts` covers the lookups, the
+  request validation and the prompt; no test calls the API.
 
 ## Importing data
 
@@ -366,7 +398,9 @@ import shows up on the next page load.
 - Static generation and ISR are **not** enabled. The pages are ready for it:
   data is read only in server components, nothing reads cookies, headers or
   search params (the khoroo filter runs in the browser), and the page
-  content depends only on the database. Switching means replacing the
+  content depends only on the database. The assistant's `POST /asuult` is
+  the one request-specific route, and the root layout reads whether
+  `ANTHROPIC_API_KEY` is set to decide if its button is rendered. Switching means replacing the
   `dynamic` line and adding `generateStaticParams` for `/tusul/[slug]`.
 
 ## Budget selection algorithm
@@ -432,6 +466,8 @@ for you:
    Preview. Prefer the provider's *pooled* connection string, since every
    serverless instance opens its own connection pool. Add `sslmode=require`
    if the provider asks for it.
+   To turn the assistant on, add `ANTHROPIC_API_KEY` there too (see
+   "Assistant").
 3. **Redeploy** after adding or changing it: environment variables only
    apply to new deployments.
 4. **Migrate and import from your machine** against the same database
