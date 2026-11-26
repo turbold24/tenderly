@@ -152,6 +152,38 @@ The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachla
   (`src/lib/geo/README.md`). The map is a display aid only: no signal or
   total uses it.
 
+- `/niitlel` and `/niitlel/<slug>` — articles: overviews and explanations
+  written from the site's data. The three newest also appear at the bottom of
+  the home page. See "Articles" below.
+
+## Articles
+
+Articles are the one part of the site that does not come from the import.
+They are written in a Sanity Studio (`studio/`, a second pnpm workspace
+package) and read by the web app from the project's public dataset
+(`src/lib/articles.ts`; no token). The web app never serves the Studio.
+
+```bash
+pnpm --filter tenderly-studio dev      # the Studio at http://localhost:3333
+pnpm --filter tenderly-studio deploy   # publish it to Sanity's hosting
+```
+
+- The web app needs `SANITY_PROJECT_ID` (and `SANITY_DATASET`, default
+  `production`) at run time. Unset, the section is empty and the home page
+  leaves it out; `pnpm build` needs neither.
+- The schema is `studio/schemaTypes/documents/article.ts`: title, slug,
+  excerpt, publication date, optional author and district, the data date its
+  numbers were taken at, and a Portable Text body.
+- **Sample articles.** An article with `isFixture` on was written by AI. The
+  page says so in a box under the title, the list tags it, and it is served
+  with `noindex`. The three there now were written from the data of
+  2026-11-26: every number in them was computed from the database, and they
+  describe totals and coverage only, never a fired signal or one supplier.
+  They do not update when the data does. To remove them, delete the documents
+  matching `*[_type == "article" && isFixture == true]` in the Studio.
+- Articles are fetched on every request (`cache: "no-store"`), like every
+  other page; Sanity's CDN serves the query.
+
 ## Importing data
 
 ```bash
