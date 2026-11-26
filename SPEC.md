@@ -284,8 +284,10 @@ the PM. Changing a threshold needs a re-import for stored rules.
   TOTAL_COST budget, projects with a FIRED ATTENTION signal); per-step
   counts of projects with data; a preview of the khoroo map; the largest
   projects and suppliers. The map is its own page (`/gazriin-zurag`).
-- `/tusul` : project list with a khoroo filter (projects without an
-  adminUnitCode are listed under "Тодорхойгүй").
+- `/tusul` : project list with a khoroo filter and a sort by number or
+  total cost. A project's khoroo is its adminUnitCode; while the sheet has
+  none, the khoroo numbers read from its name (as on the map), and the page
+  says so. Projects with neither are listed under "Тодорхойгүй".
 - `/tusul/[slug]` : project header; a 4-step timeline (Төсөв, Тендер, Гэрээ,
   Санхүүжилтийн гүйцэтгэл). Each step shows its facts, source link,
   archived-copy link if any, retrievedAt, and a state badge: "Баталгаажсан",

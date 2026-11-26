@@ -38,8 +38,10 @@ Pages (UI copy in Mongolian):
   total-cost budget per budget level, projects with a fired "Анхаарал
   шаардсан" signal), how many projects have data at each of the four steps,
   a preview of the khoroo map, and the largest projects and suppliers.
-- `/tusul` — the project list with search and filters (khoroo, signal,
-  search status, step with data). `/tusul?alkham=<budget|tender|contract|funding>`
+- `/tusul` — the project list with search, filters (khoroo, signal,
+  search status, step with data) and a sort by number or total cost. Until
+  the sheet has khoroo codes, the khoroo filter uses the numbers read from
+  project names, as the map does. `/tusul?alkham=<budget|tender|contract|funding>`
   preselects the step filter; the home page's step cards link this way.
 - `/tusul/<project_id in lower case>` — one project: budget, tender,
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,

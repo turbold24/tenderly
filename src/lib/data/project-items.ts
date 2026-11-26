@@ -5,6 +5,7 @@
 import type { KhorooOption, ProjectListItem } from "@/components/project-list";
 import type { SignalCategory } from "@/generated/prisma/enums";
 import { resolveBudgets } from "@/lib/budget/effective";
+import { khoroosFromName } from "@/lib/khoroo";
 import { AMOUNT_SCOPE, BUDGET_LEVEL, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 import { SIGNAL_CATEGORIES } from "@/lib/states";
 import type { getProjectList } from "./queries";
@@ -23,8 +24,13 @@ export function projectListItems(projects: ProjectRows) {
       id: p.id,
       name: p.name,
       fiscalYear: p.fiscalYear,
-      khorooCode: p.adminUnitCode ?? "",
-      khorooName: p.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT,
+      // The recorded admin unit when there is one; until the sheet has khoroo
+      // codes, the khoroo numbers written in the project's name.
+      khoroos:
+        p.adminUnitCode !== null
+          ? [{ code: p.adminUnitCode, name: p.adminUnit?.name ?? p.adminUnitCode }]
+          : khoroosFromName(p.name).map((n) => ({ code: `name:${n}`, name: `${n}-р хороо` })),
+      khorooFromName: p.adminUnitCode === null,
       // The import guarantees FOUND exactly when non-rejected rows exist.
       steps: [p.budgetLines.length > 0 ? "FOUND" : null, p.tenderSearchStatus, p.contractSearchStatus, p.progressSearchStatus],
       categories: SIGNAL_CATEGORIES.filter((c) => fired.has(c)),
@@ -39,11 +45,10 @@ export function projectListItems(projects: ProjectRows) {
   });
 
   const khoroos = new Map<string, KhorooOption>();
-  for (const item of items) khoroos.set(item.khorooCode, { code: item.khorooCode, name: item.khorooName });
-  // Named khoroos first, by name; projects without one last.
-  const khorooOptions = [...khoroos.values()].sort((a, b) =>
-    a.code === "" ? 1 : b.code === "" ? -1 : a.name.localeCompare(b.name, "mn"),
-  );
+  for (const item of items) for (const k of item.khoroos) khoroos.set(k.code, k);
+  // By name, numbers in numeric order; projects without a khoroo last.
+  const khorooOptions = [...khoroos.values()].sort((a, b) => a.name.localeCompare(b.name, "mn", { numeric: true }));
+  if (items.some((item) => item.khoroos.length === 0)) khorooOptions.push({ code: "", name: UNKNOWN_ADMIN_UNIT });
 
   return { resolved, items, khorooOptions };
 }

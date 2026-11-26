@@ -5,8 +5,9 @@
  * khoroo appears is the project's name as the budget annex writes it
  * ("… 10 дугаар хороо", "… 20, 33 дугаар хороо"). khoroosFromName reads
  * exactly that and nothing else: a name without the word "хороо" gives no
- * khoroo, and the page says the numbers were read from names. It is a
- * display aid for the map only; no signal or total uses it.
+ * khoroo, and the pages say the numbers were read from names. It is a
+ * display aid for the map and the project list's khoroo filter only; no
+ * signal or total uses it.
  */
 import boundaries from "./geo/bayanzurkh-khoroos.json";
 
