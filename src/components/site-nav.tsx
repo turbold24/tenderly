@@ -4,7 +4,7 @@
  * Main navigation: inline links from 1024px, one menu button below it. The
  * links follow the scope: inside a district (/duureg/<slug>/…) they point at
  * that district's pages and start with its overview; elsewhere they are the
- * city-wide pages. The project list is a button from 640px and the first
+ * city-wide pages; articles are city-wide at both scopes. The project list is a button from 640px and the first
  * menu item below it. Escape
  * or a click outside closes the menu; Escape returns focus to the button.
  */
@@ -40,6 +40,7 @@ function navItems(district: District | undefined): { projects: NavItem; items: N
       ...(district ? [{ href: districtPath(district), label: `${district.name} дүүрэг`, exact: true }] : []),
       { href: to("/gazriin-zurag"), label: "Газрын зураг" },
       { href: to("/niiluulegch"), label: "Нийлүүлэгчид" },
+      { href: "/posts", label: "Нийтлэл" },
       district
         ? { href: to("/burdel"), label: "Өгөгдлийн тухай" }
         : { href: "/argachlal", label: "Өгөгдлийн тухай", also: ["/burdel"] },

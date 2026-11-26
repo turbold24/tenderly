@@ -1,10 +1,12 @@
 import { ArrowRight, FileSignature, FileText, Gavel, MapPin, Wallet } from "lucide-react";
 import NextLink from "next/link";
 import type { CSSProperties } from "react";
+import { ArticleCard } from "@/components/article-card";
 import { buttonLinkClass } from "@/components/button";
 import { CARD } from "@/components/card";
 import { DistrictCard } from "@/components/district-card";
 import { Link } from "@/components/link";
+import { getLatestArticles } from "@/lib/articles";
 import { districtSummaries } from "@/lib/data/district-summaries";
 import { getProjectList, getSiteCounts } from "@/lib/data/queries";
 import { DISTRICTS, districtPath } from "@/lib/districts";
@@ -20,9 +22,9 @@ const STEP_INFO = {
   funding: { icon: Wallet, text: "Тухайн жилийн төсвөөс олгосон мөнгө. Ажлын биет гүйцэтгэл биш." },
 } as const;
 
-/** The city home: what the site is, the nine districts and how a project's money is followed. */
+/** The city home: what the site is, the nine districts, how a project's money is followed and the latest articles. */
 export default async function HomePage() {
-  const [projects, counts] = await Promise.all([getProjectList(), getSiteCounts()]);
+  const [projects, counts, articles] = await Promise.all([getProjectList(), getSiteCounts(), getLatestArticles(3)]);
   const summaries = districtSummaries(projects);
   const active = summaries.filter((s) => s.projectCount > 0);
   const only = active.length === 1 ? active[0]!.district : null;
@@ -116,6 +118,28 @@ export default async function HomePage() {
           </Link>
         </p>
       </section>
+
+      {articles.length > 0 ? (
+        <section aria-labelledby="articles" className="grid gap-4">
+          <div className="grid gap-1">
+            <h2 id="articles" className="m-0 text-h2">
+              Сүүлийн нийтлэл
+            </h2>
+            <p className="m-0 max-w-[65ch] text-small text-fg-muted">Сайтын өгөгдлөөс гаргасан тойм, тайлбар.</p>
+          </div>
+          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {articles.map((article) => (
+              <ArticleCard key={article.slug} article={article} headingLevel="h3" />
+            ))}
+          </ul>
+          <p className="m-0">
+            <Link href="/posts" block>
+              Бүх нийтлэл
+              <ArrowRight aria-hidden="true" size={16} className="ml-1" />
+            </Link>
+          </p>
+        </section>
+      ) : null}
     </div>
   );
 }
