@@ -24,7 +24,7 @@ export const RULE_TITLES: Record<string, string> = {
   "progress-stale": "Санхүүжилтийн гүйцэтгэлийн сүүлийн тайлан хуучирсан эсвэл байхгүй",
   "weak-competition-near-budget": "Ганц хүчинтэй санал, гэрээний дүн тендерийн төсөвт ойр",
   "possibly-overdue": POSSIBLY_OVERDUE_TEXT.fired,
-  "short-bidding-window": "Тендер зарласнаас нээх хүртэлх хугацаа богино",
+  "short-bidding-window": "Тендер зарласнаас нээх хүртэлх хугацаа тухайн аргын доод хугацаанаас богино",
   "contract-above-tender-budget": "Гэрээний дүн тендерийн төсөвт өртгөөс их",
   "contract-before-tender-opening": "Гэрээ байгуулсан огноо тендер нээсэн огнооноос өмнө",
   "winner-not-lowest-bid": "Шалгарсан санал хамгийн бага үнэтэй хүчинтэй санал биш",
@@ -42,6 +42,8 @@ export const REASONS: Record<string, string> = {
   no_tender_budget: "Тендерийн төсөвт өртөг байхгүй.",
   no_end_date: "Гэрээний дуусах огноо байхгүй.",
   no_tender_dates: "Тендер зарласан эсвэл нээсэн огноо байхгүй.",
+  no_tender_method: "Тендерийн худалдан авах арга бүртгэгдээгүй.",
+  no_method_minimum: "Энэ худалдан авах аргад доод хугацаа тогтоогоогүй тул тооцоогүй.",
   tender_dates_inconsistent: "Тендер нээсэн огноо зарласан огнооноос өмнө бичигдсэн.",
   no_tender_link: "Гэрээ тендертэй холбогдоогүй.",
   no_signed_date: "Гэрээ байгуулсан огноо байхгүй.",
@@ -150,13 +152,14 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
   },
 
   "short-bidding-window"(inputs) {
-    const minDays = numberField(inputs, "minDays");
     const tenders = arrayField(inputs, "tenders");
     return tenders.map((t) => {
       const prefix = tenders.length > 1 ? `${stringField(t, "tenderId")}: ` : "";
-      const days = numberField(t, "days");
-      if (days === null) return prefix + notComputableLine(t);
-      return `${prefix}${stringField(t, "publishedAt")} → ${stringField(t, "openedAt")}: ${days} хоног ${days < (minDays ?? 0) ? "<" : "≥"} ${minDays} хоног`;
+      const workingDays = numberField(t, "workingDays");
+      const minimum = numberField(t, "minWorkingDays");
+      if (workingDays === null || minimum === null) return prefix + notComputableLine(t);
+      const sign = workingDays < minimum ? "<" : "≥";
+      return `${prefix}${stringField(t, "publishedAt")} → ${stringField(t, "openedAt")}: ажлын ${workingDays} өдөр ${sign} ажлын ${minimum} өдөр (${stringField(t, "method")})`;
     });
   },
 

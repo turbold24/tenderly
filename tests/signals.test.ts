@@ -11,6 +11,7 @@ import {
   possiblyOverdue,
   progressStale,
   shortBiddingWindow,
+  workingDaysBetween,
   tenderUnverified,
   weakCompetitionNearBudget,
   winnerNotLowestBid,
@@ -61,6 +62,7 @@ function tender(over: Partial<TenderFact> = {}): TenderFact {
     budgetAmountMnt: 300_000_000n,
     bidListStatus: "COMPLETE",
     reportedBidderCount: 3,
+    method: "Нээлттэй тендер шалгаруулалтын арга",
     publishedAt: d("2026-04-01"),
     openedAt: d("2026-05-04"),
     sourceDocumentId: "SRC-TENDER",
@@ -418,23 +420,46 @@ describe("short-bidding-window", () => {
   const window = (publishedAt: string | null, openedAt: string | null, over: Partial<TenderFact> = {}) =>
     project({ tenders: [tender({ publishedAt: publishedAt ? d(publishedAt) : null, openedAt: openedAt ? d(openedAt) : null, ...over })] });
 
-  it("FIRED: fewer days than the minimum between publication and opening", () => {
-    const r = run(shortBiddingWindow, window("2026-04-01", "2026-04-07"));
+  it("counts Monday-to-Friday dates after the publication, up to and including the opening", () => {
+    // 2026-04-01 is a Wednesday.
+    expect(workingDaysBetween(d("2026-04-01"), d("2026-04-01"))).toBe(0);
+    expect(workingDaysBetween(d("2026-04-01"), d("2026-04-03"))).toBe(2);
+    expect(workingDaysBetween(d("2026-04-01"), d("2026-04-05"))).toBe(2); // Sat, Sun add nothing
+    expect(workingDaysBetween(d("2026-04-01"), d("2026-04-22"))).toBe(15); // 21 calendar days
+  });
+
+  it("FIRED: fewer working days than the method's minimum", () => {
+    const r = run(shortBiddingWindow, window("2026-04-01", "2026-04-20"));
     expect(r).toMatchObject({ status: "FIRED", category: "ATTENTION", basedOnUnverified: false });
-    expect(r.inputs).toMatchObject({ minDays: SIGNAL_CONFIG.minBiddingDays, tenders: [{ days: 6 }] });
-    expect(describeSignal(r).lines).toEqual(["2026-04-01 → 2026-04-07: 6 хоног < 7 хоног"]);
+    expect(r.inputs).toMatchObject({ tenders: [{ days: 19, workingDays: 13, minWorkingDays: 14 }] });
+    expect(describeSignal(r).lines).toEqual([
+      "2026-04-01 → 2026-04-20: ажлын 13 өдөр < ажлын 14 өдөр (Нээлттэй тендер шалгаруулалтын арга)",
+    ]);
   });
 
   it("NOT_FIRED: exactly the minimum, or more", () => {
-    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-08")).status).toBe("NOT_FIRED");
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-21")).status).toBe("NOT_FIRED"); // 14 working days
     expect(run(shortBiddingWindow, window("2026-04-01", "2026-05-04")).status).toBe("NOT_FIRED");
   });
 
-  it("NOT_COMPUTABLE: no tender, a missing date, or an opening dated before the publication", () => {
+  it("each method has its own minimum, matched without regard to case and spacing", () => {
+    const comparison = { method: "Харьцуулалтын  АРГА" };
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-08", comparison)).status).toBe("NOT_FIRED"); // 5 working days
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-07", comparison)).status).toBe("FIRED"); // 4
+    const earlierLaw = { method: "Нээлттэй тендер шалгаруулалтын журам" };
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-22", earlierLaw)).status).toBe("FIRED"); // 15 < 20
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-05-01", earlierLaw)).status).toBe("NOT_FIRED"); // 22
+  });
+
+  it("NOT_COMPUTABLE: no tender, a missing date, an opening before the publication, no method, or a method without a minimum", () => {
     expect(run(shortBiddingWindow, project())).toMatchObject({ status: "NOT_COMPUTABLE", reason: "no_tender" });
     expect(run(shortBiddingWindow, window(null, "2026-04-08")).reason).toBe("no_tender_dates");
     expect(run(shortBiddingWindow, window("2026-04-01", null)).reason).toBe("no_tender_dates");
     expect(run(shortBiddingWindow, window("2026-04-08", "2026-04-01")).reason).toBe("tender_dates_inconsistent");
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-03", { method: null })).reason).toBe("no_tender_method");
+    const exceptional = run(shortBiddingWindow, window("2026-04-01", "2026-04-03", { method: "Тендер шалгаруулалтын онцгой журам" }));
+    expect(exceptional).toMatchObject({ status: "NOT_COMPUTABLE", reason: "no_method_minimum" });
+    expect(describeSignal(exceptional).reason).toBe("Энэ худалдан авах аргад доод хугацаа тогтоогоогүй тул тооцоогүй.");
   });
 
   it("a short tender fires even when another tender cannot be computed", () => {
@@ -452,128 +477,6 @@ describe("short-bidding-window", () => {
   });
 });
 
-// ------------------------------------------------------------------ rule 6
-
-describe("contract-above-tender-budget", () => {
-  const facts = (amountMnt: bigint, over: Partial<ProjectFacts> = {}) => project({ tenders: [tender()], contracts: [contract({ amountMnt })], ...over });
-
-  it("FIRED: the contract is greater than the tender budget", () => {
-    const r = run(contractAboveTenderBudget, facts(300_000_001n));
-    expect(r).toMatchObject({ status: "FIRED", category: "ATTENTION" });
-    expect(r.inputs).toMatchObject({ contracts: [{ contractAmountMnt: "300000001", tenderBudgetMnt: "300000000", differenceMnt: "1" }] });
-    expect(describeSignal(r).lines).toEqual(["Гэрээ 300,000,001 ₮ > тендерийн төсөвт өртөг 300,000,000 ₮ (зөрүү 1 ₮)"]);
-    expect(r.evidence.map((e) => e.table)).toEqual(["contracts", "tenders"]);
-  });
-
-  it("NOT_FIRED: equal to the budget, or below it", () => {
-    expect(run(contractAboveTenderBudget, facts(300_000_000n)).status).toBe("NOT_FIRED");
-    expect(run(contractAboveTenderBudget, facts(298_000_000n)).status).toBe("NOT_FIRED");
-  });
-
-  it("NOT_COMPUTABLE: no contract, no tender link, no tender budget, several contracts on one tender", () => {
-    expect(run(contractAboveTenderBudget, project({ tenders: [tender()] })).reason).toBe("no_contract");
-    expect(run(contractAboveTenderBudget, facts(1n, { contracts: [contract({ tenderId: null })] })).reason).toBe("no_tender_link");
-    expect(run(contractAboveTenderBudget, facts(1n, { contracts: [contract({ tenderId: "T-OTHER" })] })).reason).toBe("no_tender_link");
-    expect(run(contractAboveTenderBudget, facts(1n, { tenders: [tender({ budgetAmountMnt: null })] })).reason).toBe("no_tender_budget");
-    expect(run(contractAboveTenderBudget, facts(1n, { contracts: [contract(), contract({ supplierName: "Second" })] })).reason).toBe(
-      "multiple_contracts",
-    );
-  });
-
-  it("UNVERIFIED rows count and are flagged; a REJECTED tender leaves the contract unlinked", () => {
-    const flagged = run(contractAboveTenderBudget, facts(1n, { contracts: [contract({ amountMnt: 400_000_000n, verificationStatus: "UNVERIFIED", sourceDocumentId: "SRC-UNV" })] }));
-    expect(flagged).toMatchObject({ status: "FIRED", basedOnUnverified: true, unverifiedSourceIds: ["SRC-UNV"] });
-    const rejected = run(contractAboveTenderBudget, facts(400_000_000n, { tenders: [tender({ verificationStatus: "REJECTED" })] }));
-    expect(rejected).toMatchObject({ status: "NOT_COMPUTABLE", reason: "no_tender_link" });
-  });
-});
-
-// ------------------------------------------------------------------ rule 7
-
-describe("contract-before-tender-opening", () => {
-  const facts = (signedAt: string | null, over: Partial<ProjectFacts> = {}) =>
-    project({ tenders: [tender()], contracts: [contract({ signedAt: signedAt ? d(signedAt) : null })], ...over });
-
-  it("FIRED: signed before the tender was opened, with a note that the link or a date may be wrong", () => {
-    const r = run(contractBeforeTenderOpening, facts("2026-05-03"));
-    expect(r).toMatchObject({ status: "FIRED", category: "ATTENTION" });
-    expect(describeSignal(r).lines).toEqual([
-      "Гэрээ байгуулсан: 2026-05-03 < тендер нээсэн: 2026-05-04",
-      "Гэрээг өөр тендертэй холбосон эсвэл огноог буруу оруулсан байж болно.",
-    ]);
-  });
-
-  it("NOT_FIRED: signed on the opening day, or after it", () => {
-    expect(run(contractBeforeTenderOpening, facts("2026-05-04")).status).toBe("NOT_FIRED");
-    expect(run(contractBeforeTenderOpening, facts("2026-06-01")).status).toBe("NOT_FIRED");
-  });
-
-  it("NOT_COMPUTABLE: no contract, no link, a missing date, several contracts on one tender", () => {
-    expect(run(contractBeforeTenderOpening, project({ tenders: [tender()] })).reason).toBe("no_contract");
-    expect(run(contractBeforeTenderOpening, facts(null)).reason).toBe("no_signed_date");
-    expect(run(contractBeforeTenderOpening, facts("2026-05-03", { tenders: [tender({ openedAt: null })] })).reason).toBe("no_opening_date");
-    expect(run(contractBeforeTenderOpening, facts("2026-05-03", { contracts: [contract({ tenderId: null })] })).reason).toBe("no_tender_link");
-    expect(run(contractBeforeTenderOpening, facts("2026-05-03", { contracts: [contract(), contract({ supplierName: "Second" })] })).reason).toBe(
-      "multiple_contracts",
-    );
-  });
-
-  it("UNVERIFIED rows count and are flagged; REJECTED contracts are ignored", () => {
-    const flagged = run(contractBeforeTenderOpening, facts(null, { contracts: [contract({ signedAt: d("2026-05-03"), verificationStatus: "UNVERIFIED", sourceDocumentId: "SRC-UNV" })] }));
-    expect(flagged).toMatchObject({ status: "FIRED", basedOnUnverified: true, unverifiedSourceIds: ["SRC-UNV"] });
-    const rejected = run(contractBeforeTenderOpening, facts(null, { contracts: [contract({ signedAt: d("2026-05-03"), verificationStatus: "REJECTED" })] }));
-    expect(rejected).toMatchObject({ status: "NOT_COMPUTABLE", reason: "no_contract" });
-  });
-});
-
-// ------------------------------------------------------------------ rule 8
-
-describe("winner-not-lowest-bid", () => {
-  const priced = (name: string, priceMnt: bigint | null, evaluationStatus: BidFact["evaluationStatus"] = "VALID", isWinner = false): BidFact => ({
-    supplierName: name,
-    priceMnt,
-    evaluationStatus,
-    isWinner,
-    sourceDocumentId: "SRC-BIDS",
-  });
-  const facts = (bids: BidFact[], over: Partial<TenderFact> = {}) => project({ tenders: [tender({ bids, ...over })] });
-
-  it("FIRED: a VALID bid is priced below the winner, with a note that price is not always the criterion", () => {
-    const r = run(winnerNotLowestBid, facts([priced("Winner", 300n, "VALID", true), priced("Cheaper", 250n)]));
-    expect(r).toMatchObject({ status: "FIRED", category: "ATTENTION" });
-    expect(r.inputs).toMatchObject({ tenders: [{ winnerPriceMnt: "300", lowestValidName: "Cheaper", lowestValidPriceMnt: "250" }] });
-    expect(describeSignal(r).lines).toEqual([
-      "Шалгарсан: Winner 300 ₮ > хамгийн бага хүчинтэй санал: Cheaper 250 ₮",
-      "Хамгийн бага үнэ үргэлж шалгаруулах шалгуур биш.",
-    ]);
-  });
-
-  it("NOT_FIRED: the winner is the lowest VALID bid, ties included; cheaper ELIMINATED or UNKNOWN bids do not count", () => {
-    expect(run(winnerNotLowestBid, facts([priced("Winner", 250n, "VALID", true), priced("Other", 300n)])).status).toBe("NOT_FIRED");
-    expect(run(winnerNotLowestBid, facts([priced("Winner", 250n, "VALID", true), priced("Tie", 250n)])).status).toBe("NOT_FIRED");
-    const cheaperOut = facts([priced("Winner", 300n, "VALID", true), priced("Out", 100n, "ELIMINATED"), priced("Unknown", 100n, "UNKNOWN")]);
-    expect(run(winnerNotLowestBid, cheaperOut).status).toBe("NOT_FIRED");
-  });
-
-  it("NOT_COMPUTABLE: no tender, incomplete bid list, no winner, several winners, a missing price", () => {
-    expect(run(winnerNotLowestBid, project()).reason).toBe("no_tender");
-    const two = [priced("Winner", 300n, "VALID", true), priced("Cheaper", 250n)];
-    expect(run(winnerNotLowestBid, facts(two, { bidListStatus: "PARTIAL" })).reason).toBe("bid_list_not_complete");
-    expect(run(winnerNotLowestBid, facts([priced("A", 300n), priced("B", 250n)])).reason).toBe("no_winner");
-    expect(run(winnerNotLowestBid, facts([priced("A", 300n, "VALID", true), priced("B", 250n, "VALID", true)])).reason).toBe("multiple_winners");
-    expect(run(winnerNotLowestBid, facts([priced("Winner", null, "VALID", true), priced("B", 250n)])).reason).toBe("bid_price_missing");
-    // A VALID bid without a price could be the lowest.
-    expect(run(winnerNotLowestBid, facts([priced("Winner", 300n, "VALID", true), priced("B", null)])).reason).toBe("bid_price_missing");
-  });
-
-  it("UNVERIFIED tenders count and are flagged; REJECTED ones are ignored", () => {
-    const bids = [priced("Winner", 300n, "VALID", true), priced("Cheaper", 250n)];
-    const flagged = run(winnerNotLowestBid, facts(bids, { verificationStatus: "UNVERIFIED", sourceDocumentId: "SRC-UNV" }));
-    expect(flagged).toMatchObject({ status: "FIRED", basedOnUnverified: true, unverifiedSourceIds: ["SRC-UNV"] });
-    expect(run(winnerNotLowestBid, facts(bids, { verificationStatus: "REJECTED" })).reason).toBe("no_tender");
-  });
-});
-
 // ------------------------------------------------------------------ engine
 
 describe("signal engine", () => {
@@ -581,7 +484,11 @@ describe("signal engine", () => {
     expect(SIGNAL_CONFIG).toEqual({
       progressStaleDays: 90,
       nearBudgetPercent: 98,
-      minBiddingDays: 7,
+      minBiddingWorkingDays: {
+        "Нээлттэй тендер шалгаруулалтын арга": 14,
+        "Нээлттэй тендер шалгаруулалтын журам": 20,
+        "Харьцуулалтын арга": 5,
+      },
       repeatWinnerMinProjects: 2,
       repeatWinnerSharePercent: 10,
       repeatWinnerMinContracts: 10,

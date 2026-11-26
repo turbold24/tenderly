@@ -44,6 +44,8 @@ export type TenderFact = {
   budgetAmountMnt: bigint | null;
   bidListStatus: BidListStatus;
   reportedBidderCount: number | null;
+  /** Procurement method as the source writes it; null when not recorded. */
+  method: string | null;
   publishedAt: Date | null;
   openedAt: Date | null;
   sourceDocumentId: string;

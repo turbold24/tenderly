@@ -82,6 +82,7 @@ export function factsFromDataset(dataset: Dataset): ProjectFacts[] {
     budgetAmountMnt: optionalBigInt(t.budgetAmountMnt),
     bidListStatus: t.bidListStatus,
     reportedBidderCount: t.reportedBidderCount ?? null,
+    method: t.method?.trim() || null,
     publishedAt: optionalDate(t.publishedAt),
     openedAt: optionalDate(t.openedAt),
     sourceDocumentId: t.sourceDocumentId,

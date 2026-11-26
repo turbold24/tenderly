@@ -22,6 +22,10 @@ export type MethodologyEntry = {
   noIndicator?: string;
 };
 
+const BIDDING_MINIMUMS = Object.entries(C.minBiddingWorkingDays)
+  .map(([method, days]) => `«${method}» ${days}`)
+  .join(", ");
+
 const cardinal = (code: string) => `https://cardinal.readthedocs.io/en/latest/cli/indicators/R/${code.slice(1)}.html`;
 const DATA_QUALITY = "Эрсдэлийн үзүүлэлт биш, өгөгдлийн бүрдлийн тэмдэглэл тул харгалзах үзүүлэлт байхгүй.";
 const NOT_IN_CARDINAL = "Cardinal санд харгалзах үзүүлэлт алга.";
@@ -61,13 +65,13 @@ export const METHODOLOGY: MethodologyEntry[] = [
   },
   {
     ruleId: "short-bidding-window",
-    formula: `Тендер зарласан огнооноос нээсэн огноо хүртэл ${C.minBiddingDays} хоногоос бага.`,
-    notComputable: "Аль нэг огноо байхгүй, эсвэл нээсэн огноо зарласан огнооноос өмнө бичигдсэн үед.",
+    formula: `Тендер зарласан огнооноос нээсэн огноо хүртэлх ажлын өдөр нь тухайн худалдан авах аргын доод хугацаанаас бага: ${BIDDING_MINIMUMS}. Ажлын өдөрт бямба, ням гарагийг оруулаагүй; нийтийн амралтын өдрийг хасаагүй. Доод хугацааг хуульд заасан хугацаанаас ажлын нэг өдрөөр бага авсан, учир нь зарласан өдрийг тоолох эсэх нь эх сурвалжид өөр өөр.`,
+    notComputable: "Аль нэг огноо байхгүй, нээсэн огноо зарласан огнооноос өмнө бичигдсэн, арга бүртгэгдээгүй, эсвэл тухайн аргад доод хугацаа тогтоогоогүй үед (жишээ нь онцгой журам).",
     indicator: {
       code: "R003",
       name: "Short submission period",
       url: cardinal("R003"),
-      note: `Ижил хэмжүүр. Cardinal-ийн анхдагч босго 15 хоног, Tenderly-ийнх ${C.minBiddingDays} хоног.`,
+      note: "Ижил хэмжүүр. Cardinal бүх тендерт нэг босго (анхдагч нь 15 хоног) хэрэглэдэг, Tenderly аргаар нь ялгаж ажлын өдрөөр тоолно.",
     },
   },
   {
