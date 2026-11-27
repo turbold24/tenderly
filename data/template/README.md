@@ -81,18 +81,18 @@ changes on 2026-11-14 (its row-5 headers were checked against these files):
 
 8. Three more optional columns on `Tenders` (2026-11-28): `bid_deadline_at`
    after `published_at`, `opened_time` after `opened_at`, and
-   `cancellation_reason_search_status` after `retender_of`. **The live
-   Google Sheet has none of them yet**: the importer refuses a column name it
-   does not know, so they can only be added once the code that reads them is
-   deployed. The two time columns need the *Plain text* format from row 7
-   down, or Sheets rewrites the time on download.
+   `cancellation_reason_search_status` after `retender_of`. **Added to the
+   live Google Sheet on 2026-11-27**, once the code that reads them was on
+   `main`. The two time columns have the *Plain text* format from row 7
+   down, so Sheets does not rewrite the time on download.
 
 Column order does not matter to the importer, only the names on row 5.
 
 ## The live sheet
 
-The sixteen columns of items 5 to 7 were added to the live Google Sheet on
-2026-11-27, and a `--check` run of the sync found no problems afterwards.
+The nineteen columns of items 5 to 8 were added to the live Google Sheet on
+2026-11-27 (the three of item 8 after the code that reads them reached
+`main`), and a `--check` run of the sync found no problems after each batch.
 They differ from these files in one way: in the live sheet they sit **at
 the right end of each tab, after `notes`**, in the order below, not beside
 the columns they relate to. Inserting them in the middle would have given
@@ -101,13 +101,14 @@ them the date formats and dropdowns of their neighbours.
 - `Tenders`: `awarded_at`, `award_notice_published_at`, `category`,
   `complaint_search_status`, `deadline_extension_count`,
   `documents_amended_at`, `evaluation_extended`,
-  `award_notice_search_status`, `retender_of`
+  `award_notice_search_status`, `retender_of`, `bid_deadline_at`,
+  `opened_time`, `cancellation_reason_search_status`
 - `Contracts`: `extension_count`, `supplier_changed`, `supplier_founded_at`
 - `Progress`: `paid_amount`, `paid_amount_unit`, `year_budget_amount`,
   `year_budget_amount_unit`
 
 Every data cell in them is *Plain text*, so a date, a count or an amount is
-read exactly as typed. The two search-status columns, the two TRUE/FALSE
+read exactly as typed. The three search-status columns, the two TRUE/FALSE
 columns and the two amount-unit columns are dropdowns that may be left
 blank. All cells are still empty: the indicators that read them stay
 "Тооцох боломжгүй" until the team fills them in.

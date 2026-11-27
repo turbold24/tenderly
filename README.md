@@ -260,8 +260,8 @@ Seven columns were added to the importer on 2026-11-27, all optional
 read as if every cell were blank, so nothing breaks before the team fills
 them in. [docs/sheets.md](docs/sheets.md) is the contract;
 `data/template/README.md` records which of them the live Google Sheet has:
-sixteen were added on 2026-11-27, at the right end of each tab, and are
-still empty.
+all nineteen were added on 2026-11-27, at the right end of each tab, and
+are still empty.
 
 | Tab | Column | Unlocks |
 | --- | ------ | ------- |
