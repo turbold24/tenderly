@@ -176,6 +176,18 @@ export function validateDataset(raw: RawDataset): ValidationResult {
   checkRef("bids", "tender_id", tenderIds, "tenders", "tender_id");
   checkRef("contracts", "tender_id", tenderIds, "tenders", "tender_id");
   checkRef("complaints", "tender_id", tenderIds, "tenders", "tender_id");
+  checkRef("tenders", "retender_of", tenderIds, "tenders", "tender_id");
+
+  // ---- a re-announcement belongs to the project of the tender it repeats
+  const projectOfTender = new Map(tenders.map((t) => [t.data.id, t.data.projectId]));
+  for (const t of tenders) {
+    const original = t.data.retenderOfId ?? null;
+    if (original === null) continue;
+    const project = projectOfTender.get(original);
+    if (project !== undefined && project !== t.data.projectId) {
+      add("tenders", t.rowNumber, "retender_of", `names tender "${original}" of another project (${project})`);
+    }
+  }
 
   // ---- a tender marked FOUND must have the complaints it says were found,
   // and one marked SEARCHED_NOT_FOUND must have none: the marker and the

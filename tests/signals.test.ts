@@ -18,6 +18,15 @@ import {
   supplierCategoryShare,
   supplierRepeatInCategory,
   tenderComplaint,
+  awardNoticeNotFound,
+  contractExtendedRepeatedly,
+  contractSupplierChanged,
+  deadlineExtendedRepeatedly,
+  evaluationUnextendedOverLimit,
+  fullYearsBetween,
+  lateDocumentAmendment,
+  retenderAfterValidBids,
+  youngSupplier,
   possiblyOverdue,
   progressStale,
   shortBiddingWindow,
@@ -65,7 +74,16 @@ function budgetLine(over: Partial<BudgetLineFact> = {}): BudgetLineFact {
 }
 
 function bid(evaluationStatus: BidFact["evaluationStatus"], isWinner = false): BidFact {
-  return { supplierName: `Company ${evaluationStatus}`, priceMnt: 298_000_000n, evaluationStatus, isWinner, sourceDocumentId: "SRC-BIDS" };
+  const supplierName = `Company ${evaluationStatus}`;
+  return {
+    supplierName,
+    supplierKey: `n:${supplierName.toLowerCase()}`,
+    supplierSimilarKey: supplierName.toLowerCase(),
+    priceMnt: 298_000_000n,
+    evaluationStatus,
+    isWinner,
+    sourceDocumentId: "SRC-BIDS",
+  };
 }
 
 function tender(over: Partial<TenderFact> = {}): TenderFact {
@@ -82,6 +100,12 @@ function tender(over: Partial<TenderFact> = {}): TenderFact {
     awardedAt: null,
     awardNoticePublishedAt: null,
     complaintSearchStatus: "NOT_SEARCHED",
+    status: "AWARDED",
+    deadlineExtensionCount: null,
+    documentsAmendedAt: null,
+    evaluationExtended: null,
+    awardNoticeSearchStatus: "NOT_SEARCHED",
+    retenderOfId: null,
     sourceDocumentId: "SRC-TENDER",
     verificationStatus: "VERIFIED",
     bids: [bid("VALID", true), bid("ELIMINATED"), bid("ELIMINATED")],
@@ -102,6 +126,9 @@ function contract(over: Partial<ContractFact> = {}): ContractFact {
     startDate: d("2026-07-01"),
     endDate: d("2026-12-31"),
     extendedEndDate: null,
+    extensionCount: null,
+    supplierChanged: null,
+    supplierFoundedAt: null,
     handedOverAt: null,
     sourceDocumentId: "SRC-CONTRACT",
     sourcePage: "1",
@@ -542,6 +569,11 @@ describe("signal engine", () => {
       categorySharePercent: { high: 50, medium: 30, minContracts: 3 },
       repeatInCategory: { high: 3, medium: 2 },
       complaintCount: { high: 2, medium: 1 },
+      lateAmendmentWorkingDays: { high: 3, medium: 5 },
+      deadlineExtensions: { high: 3, medium: 2 },
+      maxEvaluationWorkingDaysUnextended: 15,
+      youngSupplierYears: { high: 1, medium: 3 },
+      contractExtensions: { high: 3, medium: 2 },
     });
   });
 
@@ -607,6 +639,14 @@ describe("signal engine", () => {
       "SAMPLE-P001 supplier-blacklisted NOT_FIRED",
       "SAMPLE-P001 contract-during-complaint NOT_FIRED",
       "SAMPLE-P001 tender-complaint NOT_FIRED",
+      "SAMPLE-P001 late-document-amendment FIRED",
+      "SAMPLE-P001 deadline-extended-repeatedly NOT_FIRED",
+      "SAMPLE-P001 evaluation-unextended-over-limit NOT_FIRED",
+      "SAMPLE-P001 award-notice-not-found NOT_FIRED",
+      "SAMPLE-P001 retender-after-valid-bids NOT_COMPUTABLE (retender_unknown)",
+      "SAMPLE-P001 young-supplier FIRED",
+      "SAMPLE-P001 contract-supplier-changed NOT_FIRED",
+      "SAMPLE-P001 contract-extended-repeatedly NOT_FIRED",
       "SAMPLE-P002 tender-unverified FIRED",
       "SAMPLE-P002 progress-stale NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 weak-competition-near-budget NOT_COMPUTABLE (no_tender)",
@@ -639,6 +679,14 @@ describe("signal engine", () => {
       "SAMPLE-P002 supplier-blacklisted NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 contract-during-complaint NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 tender-complaint NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 late-document-amendment NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 deadline-extended-repeatedly NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 evaluation-unextended-over-limit NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 award-notice-not-found NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 retender-after-valid-bids NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 young-supplier NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 contract-supplier-changed NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 contract-extended-repeatedly NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P003 tender-unverified FIRED",
       "SAMPLE-P003 progress-stale NOT_FIRED unverified:SAMPLE-SRC-015",
       "SAMPLE-P003 weak-competition-near-budget NOT_COMPUTABLE (bid_list_not_complete)",
@@ -671,6 +719,14 @@ describe("signal engine", () => {
       "SAMPLE-P003 supplier-blacklisted FIRED",
       "SAMPLE-P003 contract-during-complaint FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 tender-complaint FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 late-document-amendment NOT_COMPUTABLE (no_amendment_date)",
+      "SAMPLE-P003 deadline-extended-repeatedly FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 evaluation-unextended-over-limit NOT_FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 award-notice-not-found NOT_FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 retender-after-valid-bids NOT_COMPUTABLE (retender_unknown)",
+      "SAMPLE-P003 young-supplier NOT_FIRED",
+      "SAMPLE-P003 contract-supplier-changed NOT_FIRED",
+      "SAMPLE-P003 contract-extended-repeatedly FIRED",
     ]);
   });
 });
@@ -1072,5 +1128,271 @@ describe("tender-complaint", () => {
   it("NOT_COMPUTABLE: no tender, or a register nobody checked", () => {
     expect(run(tenderComplaint, project()).reason).toBe("no_tender");
     expect(run(tenderComplaint, lodged([], "NOT_SEARCHED")).reason).toBe("complaints_not_searched");
+  });
+});
+
+// ------------------------------------- the amendment and registry columns
+
+describe("late-document-amendment (A2.2)", () => {
+  // Opening on Thursday 2026-05-07.
+  const amended = (documentsAmendedAt: string | null, over: Partial<TenderFact> = {}) =>
+    project({
+      tenders: [
+        tender({
+          openedAt: d("2026-05-07"),
+          documentsAmendedAt: documentsAmendedAt === null ? null : d(documentsAmendedAt),
+          deadlineExtensionCount: 0,
+          ...over,
+        }),
+      ],
+    });
+
+  it("FIRED: changed within three working days of the opening, deadline never moved", () => {
+    const r = run(lateDocumentAmendment, amended("2026-05-04"));
+    expect(r).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(describeSignal(r).lines).toEqual([
+      "баримт бичгийг өөрчилсөн 2026-05-04 → нээсэн 2026-05-07: ажлын 3 өдөр, хугацааг сунгаагүй",
+    ]);
+  });
+
+  it("FIRED at 0.5: four or five working days before", () => {
+    expect(run(lateDocumentAmendment, amended("2026-05-01"))).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+    expect(run(lateDocumentAmendment, amended("2026-04-30"))).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+  });
+
+  it("NOT_FIRED: six working days before", () => {
+    expect(run(lateDocumentAmendment, amended("2026-04-29"))).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+  });
+
+  it("NOT_COMPUTABLE: no amendment date, no extension count, or an extension whose order is unknown", () => {
+    expect(run(lateDocumentAmendment, amended(null)).reason).toBe("no_amendment_date");
+    expect(run(lateDocumentAmendment, amended("2026-05-04", { deadlineExtensionCount: null })).reason).toBe("no_extension_count");
+    expect(run(lateDocumentAmendment, amended("2026-05-04", { deadlineExtensionCount: 1 })).reason).toBe("extension_order_unknown");
+    expect(run(lateDocumentAmendment, amended("2026-05-04", { openedAt: null })).reason).toBe("no_opening_date");
+    expect(run(lateDocumentAmendment, project()).reason).toBe("no_tender");
+  });
+});
+
+describe("deadline-extended-repeatedly (A2.4)", () => {
+  const extended = (deadlineExtensionCount: number | null) => project({ tenders: [tender({ deadlineExtensionCount })] });
+
+  it("FIRED: three extensions score 1, two score 0.5", () => {
+    const three = run(deadlineExtendedRepeatedly, extended(3));
+    expect(three).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(describeSignal(three).lines).toEqual(["хүлээн авах хугацааг сунгасан: 3 удаа"]);
+    expect(run(deadlineExtendedRepeatedly, extended(2))).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+  });
+
+  it("NOT_FIRED: one extension, or none on a checked tender", () => {
+    expect(run(deadlineExtendedRepeatedly, extended(1)).status).toBe("NOT_FIRED");
+    expect(run(deadlineExtendedRepeatedly, extended(0))).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+  });
+
+  it("NOT_COMPUTABLE: a blank count is not zero", () => {
+    expect(run(deadlineExtendedRepeatedly, extended(null))).toMatchObject({
+      status: "NOT_COMPUTABLE",
+      reason: "no_extension_count",
+      indicatorScore: null,
+    });
+    expect(run(deadlineExtendedRepeatedly, project()).reason).toBe("no_tender");
+  });
+});
+
+describe("evaluation-unextended-over-limit (A3.2)", () => {
+  // 2026-05-04 is a Monday; 16 working days later is 2026-05-26.
+  const evaluated = (awardedAt: string | null, evaluationExtended: boolean | null) =>
+    project({
+      tenders: [tender({ openedAt: d("2026-05-04"), awardedAt: awardedAt === null ? null : d(awardedAt), evaluationExtended })],
+    });
+
+  it("FIRED: sixteen working days with no extension", () => {
+    const r = run(evaluationUnextendedOverLimit, evaluated("2026-05-26", false));
+    expect(r).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(describeSignal(r).lines).toEqual([
+      "нээсэн 2026-05-04 → шалгаруулсан 2026-05-26: ажлын 16 өдөр (сунгалтгүй үеийн хязгаар 15), сунгаагүй",
+    ]);
+  });
+
+  it("NOT_FIRED: inside the limit whatever the cell says, or extended", () => {
+    expect(run(evaluationUnextendedOverLimit, evaluated("2026-05-25", false)).status).toBe("NOT_FIRED");
+    expect(run(evaluationUnextendedOverLimit, evaluated("2026-05-25", null)).status).toBe("NOT_FIRED");
+    expect(run(evaluationUnextendedOverLimit, evaluated("2026-05-26", true)).status).toBe("NOT_FIRED");
+  });
+
+  it("NOT_COMPUTABLE: past the limit with a blank extension cell, or no award date", () => {
+    expect(run(evaluationUnextendedOverLimit, evaluated("2026-05-26", null)).reason).toBe("evaluation_extension_unknown");
+    expect(run(evaluationUnextendedOverLimit, evaluated(null, false)).reason).toBe("no_award_date");
+    expect(run(evaluationUnextendedOverLimit, evaluated("2026-05-01", false)).reason).toBe("award_dates_inconsistent");
+    expect(run(evaluationUnextendedOverLimit, project()).reason).toBe("no_tender");
+  });
+});
+
+describe("award-notice-not-found (G1.4)", () => {
+  const notice = (over: Partial<TenderFact>) => project({ tenders: [tender({ awardedAt: d("2026-06-01"), ...over })] });
+
+  it("FIRED: awarded, looked for, not found", () => {
+    const r = run(awardNoticeNotFound, notice({ awardNoticeSearchStatus: "SEARCHED_NOT_FOUND" }));
+    expect(r).toMatchObject({ status: "FIRED", category: "DATA_GAP", indicatorScore: 1 });
+    expect(describeSignal(r).lines).toEqual(["мэдэгдлийг хайсан, олдоогүй (шалгаруулсан 2026-06-01)"]);
+    const noDate = run(awardNoticeNotFound, notice({ awardedAt: null, awardNoticeSearchStatus: "SEARCHED_NOT_FOUND" }));
+    expect(noDate.status).toBe("FIRED");
+  });
+
+  it("NOT_FIRED: a notice on record, or one that is not due yet", () => {
+    expect(run(awardNoticeNotFound, notice({ awardNoticePublishedAt: d("2026-06-03") })).status).toBe("NOT_FIRED");
+    expect(run(awardNoticeNotFound, notice({ awardNoticeSearchStatus: "FOUND" })).status).toBe("NOT_FIRED");
+    // Awarded on Tuesday 2026-11-10, read on Saturday the 14th: three working days.
+    const fresh = notice({ awardedAt: d("2026-11-10"), awardNoticeSearchStatus: "SEARCHED_NOT_FOUND" });
+    expect(run(awardNoticeNotFound, fresh).status).toBe("NOT_FIRED");
+  });
+
+  it("NOT_COMPUTABLE: a blank date nobody searched for is not a missing notice", () => {
+    expect(run(awardNoticeNotFound, notice({}))).toMatchObject({
+      status: "NOT_COMPUTABLE",
+      reason: "award_notice_not_searched",
+    });
+    const cancelled = notice({ status: "CANCELLED", awardedAt: null, awardNoticeSearchStatus: "SEARCHED_NOT_FOUND" });
+    expect(run(awardNoticeNotFound, cancelled).reason).toBe("tender_not_awarded");
+    expect(run(awardNoticeNotFound, project()).reason).toBe("no_tender");
+  });
+});
+
+describe("retender-after-valid-bids (C1.5)", () => {
+  const named = (name: string, evaluationStatus: BidFact["evaluationStatus"], isWinner = false): BidFact => ({
+    ...bid(evaluationStatus, isWinner),
+    supplierName: name,
+    supplierKey: `n:${name.toLowerCase()}`,
+    supplierSimilarKey: name.toLowerCase(),
+  });
+  const rounds = (first: Partial<TenderFact>, second: Partial<TenderFact> = {}) =>
+    project({
+      tenders: [
+        tender({ id: "T-1", status: "CANCELLED", bids: [named("Альфа", "VALID"), named("Бета", "ELIMINATED")], ...first }),
+        tender({ id: "T-2", retenderOfId: "T-1", bids: [named("Гамма", "VALID", true)], ...second }),
+      ],
+    });
+
+  it("FIRED at 1: a qualifying bid came, the tender was repeated and a newcomer won", () => {
+    const r = run(retenderAfterValidBids, rounds({}));
+    expect(r).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(describeSignal(r).lines).toEqual([
+      "T-2: анхны тендер T-1: шаардлага хангасан 1 санал ирсэн ч дахин зарласан; шалгарсан Гамма анхны тендерийн шаардлага хангасан оролцогчдын дунд алга",
+    ]);
+    expect(r.evidence.map((e) => e.ref)).toEqual(["T-2", "T-1"]);
+  });
+
+  it("FIRED at 0.5: the same company won, the winner is unknown, or the first list is partial", () => {
+    const same = rounds({}, { bids: [named("Альфа", "VALID", true)] });
+    expect(run(retenderAfterValidBids, same)).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+    const noWinner = rounds({}, { bids: [] });
+    expect(run(retenderAfterValidBids, noWinner)).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+    const partial = rounds({ bidListStatus: "PARTIAL" });
+    expect(run(retenderAfterValidBids, partial)).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+  });
+
+  it("matches a company written with a register in one round and without in the other", () => {
+    const byRegister = rounds({}, { bids: [{ ...named("Альфа", "VALID", true), supplierKey: "r:1234567" }] });
+    expect(run(retenderAfterValidBids, byRegister).indicatorScore).toBe(0.5);
+  });
+
+  it("NOT_FIRED: the whole first round held no qualifying bid", () => {
+    const none = rounds({ bids: [named("Бета", "ELIMINATED")] });
+    // T-1 itself is not known to be a re-announcement, so the project still reads NOT_COMPUTABLE…
+    expect(run(retenderAfterValidBids, none).status).toBe("NOT_COMPUTABLE");
+    // …and the re-announced tender on its own is clean.
+    const inputs = run(retenderAfterValidBids, none).inputs as { tenders: { tenderId: string; status: string }[] };
+    expect(inputs.tenders.find((t) => t.tenderId === "T-2")!.status).toBe("NOT_FIRED");
+  });
+
+  it("NOT_COMPUTABLE: not marked as a re-announcement, the original missing, or its list incomplete", () => {
+    expect(run(retenderAfterValidBids, project({ tenders: [tender()] })).reason).toBe("retender_unknown");
+    const missing = project({ tenders: [tender({ id: "T-2", retenderOfId: "T-1" })] });
+    expect(run(retenderAfterValidBids, missing).reason).toBe("original_tender_missing");
+    const rejected = rounds({ verificationStatus: "REJECTED" });
+    expect(run(retenderAfterValidBids, rejected).reason).toBe("original_tender_missing");
+    const unknown = rounds({ bids: [named("Бета", "ELIMINATED")], bidListStatus: "PARTIAL" });
+    const inputs = run(retenderAfterValidBids, unknown).inputs as { tenders: { tenderId: string; reason: string }[] };
+    expect(inputs.tenders.find((t) => t.tenderId === "T-2")!.reason).toBe("bid_list_not_complete");
+    expect(run(retenderAfterValidBids, project()).reason).toBe("no_tender");
+  });
+});
+
+describe("young-supplier (D3.1)", () => {
+  const founded = (supplierFoundedAt: string | null, signedAt: string | null = "2026-06-01") =>
+    project({
+      contracts: [
+        contract({
+          supplierFoundedAt: supplierFoundedAt === null ? null : d(supplierFoundedAt),
+          signedAt: signedAt === null ? null : d(signedAt),
+        }),
+      ],
+    });
+
+  it("counts whole years, an anniversary only once it is reached", () => {
+    expect(fullYearsBetween(d("2025-06-02"), d("2026-06-01"))).toBe(0);
+    expect(fullYearsBetween(d("2025-06-01"), d("2026-06-01"))).toBe(1);
+    expect(fullYearsBetween(d("2023-06-02"), d("2026-06-01"))).toBe(2);
+    expect(fullYearsBetween(d("2023-06-01"), d("2026-06-01"))).toBe(3);
+  });
+
+  it("FIRED: under a year scores 1, one to three years 0.5", () => {
+    const r = run(youngSupplier, founded("2025-09-01"));
+    expect(r).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(describeSignal(r).lines).toEqual(["үүсгэн байгуулагдсан 2025-09-01 → гэрээ 2026-06-01: бүтэн 0 жил"]);
+    expect(run(youngSupplier, founded("2025-06-01"))).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+    expect(run(youngSupplier, founded("2023-06-02"))).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+  });
+
+  it("NOT_FIRED: three full years or more", () => {
+    expect(run(youngSupplier, founded("2023-06-01"))).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+  });
+
+  it("NOT_COMPUTABLE: no founding date, no contract date, or dates the wrong way round", () => {
+    expect(run(youngSupplier, founded(null)).reason).toBe("no_founding_date");
+    expect(run(youngSupplier, founded("2025-09-01", null)).reason).toBe("no_signed_date");
+    expect(run(youngSupplier, founded("2026-09-01")).reason).toBe("founded_after_contract");
+    expect(run(youngSupplier, project()).reason).toBe("no_contract");
+  });
+});
+
+describe("contract-supplier-changed (F1.1)", () => {
+  const changed = (supplierChanged: boolean | null) => project({ contracts: [contract({ supplierChanged })] });
+
+  it("FIRED, NOT_FIRED and NOT_COMPUTABLE follow the cell; a blank is never FALSE", () => {
+    const fired = run(contractSupplierChanged, changed(true));
+    expect(fired).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(describeSignal(fired).lines).toEqual(["гэрээ байгуулснаас хойш гүйцэтгэгч өөрчлөгдсөн гэж бүртгэгдсэн"]);
+    expect(run(contractSupplierChanged, changed(false))).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+    expect(run(contractSupplierChanged, changed(null))).toMatchObject({
+      status: "NOT_COMPUTABLE",
+      reason: "supplier_change_unknown",
+      indicatorScore: null,
+    });
+    expect(run(contractSupplierChanged, project()).reason).toBe("no_contract");
+  });
+});
+
+describe("contract-extended-repeatedly (F1.2)", () => {
+  const extended = (extensionCount: number | null) =>
+    project({ contracts: [contract({ extensionCount, extendedEndDate: extensionCount ? d("2027-03-31") : null })] });
+
+  it("FIRED: three extensions score 1, two score 0.5", () => {
+    const three = run(contractExtendedRepeatedly, extended(3));
+    expect(three).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(describeSignal(three).lines).toEqual([
+      "гэрээний хугацааг сунгасан: 3 удаа (анхны дуусах огноо 2026-12-31, сунгасан 2027-03-31)",
+    ]);
+    expect(run(contractExtendedRepeatedly, extended(2))).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+  });
+
+  it("NOT_FIRED: one extension or none", () => {
+    expect(run(contractExtendedRepeatedly, extended(1)).status).toBe("NOT_FIRED");
+    expect(run(contractExtendedRepeatedly, extended(0)).status).toBe("NOT_FIRED");
+  });
+
+  it("NOT_COMPUTABLE: a blank count, even with an extended end date on record", () => {
+    const r = run(contractExtendedRepeatedly, project({ contracts: [contract({ extendedEndDate: d("2027-03-31") })] }));
+    expect(r).toMatchObject({ status: "NOT_COMPUTABLE", reason: "no_contract_extension_count" });
+    expect(run(contractExtendedRepeatedly, project()).reason).toBe("no_contract");
   });
 });
