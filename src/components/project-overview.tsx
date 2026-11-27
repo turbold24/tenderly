@@ -11,7 +11,7 @@ import { resolveBudgets } from "@/lib/budget/effective";
 import type { ProjectPageData } from "@/lib/data/queries";
 import { cx } from "@/lib/cx";
 import { formatDate, formatPercent } from "@/lib/format";
-import { parseFundingNote } from "@/lib/funding";
+import { fundingAmounts } from "@/lib/funding";
 import { AMOUNT_SCOPE, BUDGET_KIND } from "@/lib/labels";
 import { STATES } from "@/lib/states";
 import { NO_INFO } from "@/lib/steps";
@@ -36,7 +36,7 @@ function projectFigures(project: ProjectPageData) {
   };
   const contracts = project.contracts;
   const latest = project.progressReports[0];
-  const funding = latest ? parseFundingNote(latest.note, latest.percent) : null;
+  const funding = latest ? fundingAmounts(latest) : null;
   return {
     totalCost: budget("TOTAL_COST"),
     yearAllocation: budget("YEAR_ALLOCATION"),

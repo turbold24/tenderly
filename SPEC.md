@@ -488,6 +488,15 @@ Adding an indicator means adding the rule, flipping its catalogue entry to
 a catalogue change, not a deletion: an indicator we cannot compute still
 belongs on the page, with what it needs.
 
+An indicator that needs a new column gets it as an **optional** column
+(`OPTIONAL_COLUMNS`), never a required one: the sheet is filled in by hand
+over weeks, and a required column would break every import until the last
+row is done. A blank cell in such a column is "not known", so the rule
+returns NOT_COMPUTABLE; it must never read a blank as "did not happen".
+`data/sample` is updated at the same time so the new rule has data to run
+on, and `data/template/README.md` records that the live sheet does not have
+the column yet.
+
 ## Out of scope (do not build)
 
 Signals list page, CSV export, a map library or street tiles, document

@@ -49,4 +49,15 @@ changes on 2026-11-14 (its row-5 headers were checked against these files):
    reads the district from the first part of `project_id`; the live Google
    Sheet has not been changed yet.
 
+5. `Tenders` gained three columns after `opened_at`, and `Progress` four
+   after `percent` (2026-11-27), for the risk index (README, "The risk
+   index"). The importer accepts both tabs without them and reads every cell
+   as blank; **the live Google Sheet has not been changed yet**.
+   - `Tenders`: `awarded_at`, `award_notice_published_at`, `category`
+   - `Progress`: `paid_amount`, `paid_amount_unit`, `year_budget_amount`,
+     `year_budget_amount_unit`
+   In the Google Sheet the two new amount columns need the *Plain text*
+   number format from row 7 down, like the other amount columns, or decimals
+   are rounded on download.
+
 Column order does not matter to the importer, only the names on row 5.

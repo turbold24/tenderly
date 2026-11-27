@@ -44,6 +44,13 @@ export const RULE_TITLES: Record<string, string> = {
   "tender-opening-not-published": "Тендер нээсэн тухай бүртгэл олдоогүй",
   "funding-without-contract": "Санхүүжилт олгогдсон ч гэрээ олдоогүй",
   "budget-without-tender": "Төсөв батлагдсан ч тендер олдоогүй",
+  "long-evaluation": "Тендерийн үнэлгээ хуульд заасан дээд хугацаанаас урт үргэлжилсэн",
+  "short-evaluation": "Хэд хэдэн оролцогчтой тендерийг маш богино хугацаанд шалгаруулсан",
+  "contract-soon-after-notice": "Шалгаруулалтын мэдэгдлээс хойш хүлээх хугацаа дуусахаас өмнө гэрээ байгуулсан",
+  "award-notice-late": "Шалгаруулалтын мэдэгдэл хуулийн хугацаанаас хожуу нийтлэгдсэн",
+  "supplier-category-share": "Нэг нийлүүлэгч тухайн ангиллын зардлын өндөр хувийг эзэлсэн",
+  "supplier-repeat-in-category": "Нэг захиалагчаас ижил ангилалд давтан шалгарсан",
+  "funding-above-contract": "Олгогдсон санхүүжилт гэрээний дүнгээс их",
 };
 
 export const REASONS: Record<string, string> = {
@@ -69,6 +76,14 @@ export const REASONS: Record<string, string> = {
   too_few_contracts: "Бүртгэгдсэн гэрээ цөөн тул эзлэх хувийг тооцоогүй.",
   no_contract_amount: "Бүртгэгдсэн гэрээний нийт дүн тодорхойгүй.",
   no_progress_report: "Санхүүжилтийн гүйцэтгэлийн тайлан байхгүй.",
+  no_award_date: "Тендер шалгаруулсан огноо бүртгэгдээгүй.",
+  award_dates_inconsistent: "Шалгаруулсан огноо нээсэн огнооноос өмнө бичигдсэн.",
+  no_notice_date: "Шалгаруулалтын мэдэгдэл нийтэлсэн огноо бүртгэгдээгүй.",
+  notice_after_contract: "Мэдэгдлийн огноо гэрээний огнооноос хойш бичигдсэн.",
+  notice_before_award: "Мэдэгдлийн огноо шалгаруулсан огнооноос өмнө бичигдсэн.",
+  no_category: "Тендерийн ангилал бүртгэгдээгүй.",
+  too_few_in_category: "Энэ ангилалд бүртгэгдсэн гэрээ цөөн тул эзлэх хувийг тооцоогүй.",
+  no_paid_amount: "Олгогдсон мөнгөн дүн бүртгэгдээгүй тул нийт санхүүжилтийг тооцох боломжгүй.",
   no_published_date: "Тендер зарласан огноо байхгүй.",
   too_few_same_method: "Ижил аргаар зарласан тендер цөөн тул дундажтай харьцуулаагүй.",
   too_few_bids: "Ирүүлсэн санал цөөн.",
@@ -346,6 +361,59 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
       `Санхүүжилтийн тайлан: ${numberField(inputs, "reportCount")}`,
       `Гэрээ: ${numberField(inputs, "contractCount")}`,
       `Гэрээний хайлтын төлөв: ${stringField(inputs, "contractSearchStatus")}`,
+    ];
+  },
+
+  "long-evaluation": perTender((t) => {
+    const days = numberField(t, "workingDays");
+    return days === null
+      ? "хугацаа тодорхойгүй"
+      : `нээсэн ${stringField(t, "openedAt")} → шалгаруулсан ${stringField(t, "awardedAt")}: ажлын ${days} өдөр (дээд хязгаар ${numberField(t, "limit")})`;
+  }),
+
+  "short-evaluation": perTender((t) => {
+    const days = numberField(t, "workingDays");
+    const bidders = numberField(t, "bidderCount");
+    return days === null
+      ? `оролцогч: ${bidders}`
+      : `${bidders} оролцогчтой тендерийг ажлын ${days} өдөрт шалгаруулсан`;
+  }),
+
+  "contract-soon-after-notice": perContract((c) => {
+    const days = numberField(c, "workingDays");
+    if (days === null) return "хугацааг тооцоогүй";
+    return `мэдэгдэл ${stringField(c, "noticePublishedAt")} → гэрээ ${stringField(c, "signedAt")}: ажлын ${days} өдөр < ${numberField(c, "minDays")}`;
+  }),
+
+  "award-notice-late": perTender((t) => {
+    const days = numberField(t, "workingDays");
+    return days === null
+      ? "хугацааг тооцоогүй"
+      : `шалгаруулсан ${stringField(t, "awardedAt")} → мэдэгдэл ${stringField(t, "noticePublishedAt")}: ажлын ${days} өдөр (хязгаар ${numberField(t, "limit")})`;
+  }),
+
+  "supplier-category-share": perContract((c) => {
+    const mine = stringField(c, "supplierAmountMnt");
+    const total = stringField(c, "categoryTotalMnt");
+    if (mine === null || total === null) return "эзлэх хувийг тооцоогүй";
+    return `«${stringField(c, "category")}» ангилал, ${numberField(c, "fiscalYear")} он: ${formatMntText(mine)} / ${formatMntText(total)} = ${numberField(c, "sharePercent")}% (${numberField(c, "categoryContractCount")} гэрээнээс)`;
+  }),
+
+  "supplier-repeat-in-category": perContract((c) => {
+    const count = numberField(c, "contractCount");
+    return count === null
+      ? "ангиллыг тооцоогүй"
+      : `${stringField(c, "procuringEntity")} захиалагчаас «${stringField(c, "category")}» ангилалд ${numberField(c, "fiscalYear")} онд ${count} гэрээ`;
+  }),
+
+  "funding-above-contract"(inputs) {
+    const years = arrayField(inputs, "years").map(
+      (y) => `${numberField(y, "year")}: ${stringField(y, "paidAmountMnt") ? formatMntText(stringField(y, "paidAmountMnt")!) : "мэдээлэл алга"}`,
+    );
+    return [
+      `Гэрээний нийт дүн: ${formatMntText(stringField(inputs, "contractTotalMnt") ?? "0")}`,
+      `Олгогдсон нийт: ${formatMntText(stringField(inputs, "paidTotalMnt") ?? "0")}`,
+      `Жил бүрийн сүүлийн тайлангаар — ${years.join("; ")}`,
     ];
   },
 

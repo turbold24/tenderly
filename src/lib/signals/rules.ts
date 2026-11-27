@@ -10,18 +10,19 @@
 import { formatIsoDate } from "@/lib/dates";
 import type { SignalStatus } from "@/generated/prisma/enums";
 import { SIGNAL_CONFIG } from "./config";
-import type {
-  BudgetLineFact,
-  ContractFact,
-  Corpus,
-  CorpusContract,
-  Evidence,
-  Json,
-  ProgressFact,
-  ProjectFacts,
-  Rule,
-  RuleOutcome,
-  TenderFact,
+import {
+  type BudgetLineFact,
+  categoryYearKey,
+  type ContractFact,
+  type Corpus,
+  type CorpusContract,
+  type Evidence,
+  type Json,
+  type ProgressFact,
+  type ProjectFacts,
+  type Rule,
+  type RuleOutcome,
+  type TenderFact,
 } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -1334,6 +1335,426 @@ export const budgetWithoutTender: Rule = {
   },
 };
 
+
+// ========================================================================
+// Indicators the new sheet columns unlock (rules 23-29)
+//
+// awarded_at, award_notice_published_at and category on Tenders;
+// paid_amount and year_budget_amount on Progress. Every one of these
+// columns may be missing from the sheet, in which case it reads as blank
+// and these rules return NOT_COMPUTABLE — never a guess.
+// ========================================================================
+
+/** The tender a contract names, within this project. */
+function tenderOf(facts: ProjectFacts, contract: ContractFact): TenderFact | null {
+  if (contract.tenderId === null) return null;
+  return facts.tenders.find((t) => t.id === contract.tenderId) ?? null;
+}
+
+/**
+ * The contracts and the tenders they name, without duplicates. A rule that
+ * reads a tender's fields through a contract rests on both rows, so both
+ * belong in its evidence: otherwise an UNVERIFIED tender could change the
+ * result with nothing for the page to link.
+ */
+function contractAndTenderEvidence(facts: ProjectFacts): Evidence[] {
+  const tenders = new Map<string, TenderFact>();
+  for (const c of facts.contracts) {
+    const t = tenderOf(facts, c);
+    if (t !== null) tenders.set(t.id, t);
+  }
+  return [...facts.contracts.map(contractEvidence), ...[...tenders.values()].map(tenderEvidence)];
+}
+
+// ------------------------------------------------------------------ A3.3
+
+/**
+ * long-evaluation (ATTENTION), per tender: more working days from the
+ * opening to the award than the law allows even with an extension (24.3).
+ * The shorter limit of 24.1 is a separate indicator (A3.2) and needs the
+ * extension records we do not hold, so only this one is computed.
+ */
+export const longEvaluation: Rule = {
+  id: "long-evaluation",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A3.3", family: "A", weight: 2, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 24.3" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const limit = SIGNAL_CONFIG.maxEvaluationWorkingDays;
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (t.openedAt === null || t.awardedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_award_date";
+      } else if (t.awardedAt.getTime() < t.openedAt.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "award_dates_inconsistent";
+      } else {
+        days = workingDaysBetween(t.openedAt, t.awardedAt);
+        status = days > limit ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: { tenderId: t.id, openedAt: iso(t.openedAt), awardedAt: iso(t.awardedAt), workingDays: days, limit, status, reason },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { tenders: items.map((i) => i.inputs) }, evidence: facts.tenders.map(tenderEvidence) };
+  },
+};
+
+// ------------------------------------------------------------------ A3.4
+
+/**
+ * short-evaluation (ATTENTION), per tender: at least minBidders took part
+ * and the winner was chosen within a working day or two of the opening.
+ * Judging several bids that fast is worth a look, not a breach.
+ */
+export const shortEvaluation: Rule = {
+  id: "short-evaluation",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A3.4", family: "A", weight: 1, critical: false, kind: "RISK", legalBasis: "IMF WP/22/94" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const { high, medium, minBidders } = SIGNAL_CONFIG.shortEvaluation;
+    const items = facts.tenders.map((t) => {
+      const bidders = t.reportedBidderCount ?? (t.bidListStatus === "COMPLETE" ? t.bids.length : null);
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (t.openedAt === null || t.awardedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_award_date";
+      } else if (t.awardedAt.getTime() < t.openedAt.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "award_dates_inconsistent";
+      } else if (bidders === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "bidder_count_unknown";
+      } else if (bidders < minBidders) {
+        // Judging one or two bids quickly says nothing.
+        status = "NOT_FIRED";
+      } else {
+        days = workingDaysBetween(t.openedAt, t.awardedAt);
+        status = days <= medium ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        score: (days !== null && days <= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: { tenderId: t.id, bidderCount: bidders, workingDays: days, status, reason },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { tenders: items.map((i) => i.inputs) },
+      evidence: facts.tenders.map(tenderEvidence),
+    };
+  },
+};
+
+// ------------------------------------------------------------------ A4.1
+
+/**
+ * contract-soon-after-notice (ATTENTION), per contract: signed before the
+ * standstill of 30.1 had run from the award notice. The law excepts a
+ * single-bidder tender and a directly awarded contract, so neither fires
+ * here.
+ */
+export const contractSoonAfterNotice: Rule = {
+  id: "contract-soon-after-notice",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A4.1", family: "A", weight: 2, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 30.1, 30.2" },
+  evaluate(facts) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const minDays = SIGNAL_CONFIG.minDaysNoticeToContract;
+    const items = facts.contracts.map((c) => {
+      const tender = tenderOf(facts, c);
+      const notice = tender?.awardNoticePublishedAt ?? null;
+      const bidders = tender === null ? null : (tender.reportedBidderCount ?? (tender.bidListStatus === "COMPLETE" ? tender.bids.length : null));
+      const direct = (tender?.method ?? "").toLowerCase().includes("шууд гэрээ");
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (tender === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_tender_link";
+      } else if (notice === null || c.signedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_notice_date";
+      } else if (c.signedAt.getTime() < notice.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "notice_after_contract";
+      } else if (direct || bidders === 1) {
+        // The standstill does not apply to these (30.2).
+        status = "NOT_FIRED";
+      } else {
+        days = workingDaysBetween(notice, c.signedAt);
+        status = days < minDays ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          tenderId: c.tenderId,
+          supplierName: c.supplierName,
+          noticePublishedAt: iso(notice),
+          signedAt: iso(c.signedAt),
+          workingDays: days,
+          minDays,
+          exempt: direct || bidders === 1,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { contracts: items.map((i) => i.inputs) }, evidence: contractAndTenderEvidence(facts) };
+  },
+};
+
+// ------------------------------------------------------------------ G1.5
+
+/**
+ * award-notice-late (DATA_GAP), per tender: the award notice was published
+ * more working days after the award than 29.2 allows.
+ *
+ * Only the workbook's middle condition, so it never scores more than 0.5:
+ * the stronger one is "never published", and a blank date here means we do
+ * not know, not that nothing was published.
+ */
+export const awardNoticeLate: Rule = {
+  id: "award-notice-late",
+  version: 1,
+  category: "DATA_GAP",
+  indicator: { code: "G1.5", family: "G", weight: 1, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 29.2" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const limit = SIGNAL_CONFIG.maxDaysAwardToNotice;
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (t.awardedAt === null || t.awardNoticePublishedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_notice_date";
+      } else if (t.awardNoticePublishedAt.getTime() < t.awardedAt.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "notice_before_award";
+      } else {
+        days = workingDaysBetween(t.awardedAt, t.awardNoticePublishedAt);
+        status = days > limit ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        score: 0.5 as const,
+        inputs: {
+          tenderId: t.id,
+          awardedAt: iso(t.awardedAt),
+          noticePublishedAt: iso(t.awardNoticePublishedAt),
+          workingDays: days,
+          limit,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { tenders: items.map((i) => i.inputs) },
+      evidence: facts.tenders.map(tenderEvidence),
+    };
+  },
+};
+
+// ------------------------------------------------------------ D3.3, D3.4
+
+/** Every contract of this project's category and year, across the dataset. */
+function categoryGroup(corpus: Corpus, category: string | null, fiscalYear: number): CorpusContract[] {
+  if (category === null) return [];
+  return corpus.contractsByCategoryYear.get(categoryYearKey(category, fiscalYear)) ?? [];
+}
+
+/**
+ * supplier-category-share (ATTENTION), per contract: of everything spent on
+ * this kind of work in this year, this supplier holds a large share. The
+ * share is of the contracts recorded here, not of everything the district
+ * signed, and the card says so.
+ */
+export const supplierCategoryShare: Rule = {
+  id: "supplier-category-share",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "D3.3", family: "D", weight: 2, critical: false, kind: "RISK", legalBasis: "IMF WP/22/94" },
+  evaluate(facts, _asOfDate, corpus) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const { high, medium, minContracts } = SIGNAL_CONFIG.categorySharePercent;
+    const items = facts.contracts.map((c) => {
+      const category = tenderOf(facts, c)?.category ?? null;
+      const group = categoryGroup(corpus, category, facts.fiscalYear);
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let share: number | null = null;
+      let total = 0n;
+      let mine = 0n;
+      if (category === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_category";
+      } else if (group.length < minContracts) {
+        status = "NOT_COMPUTABLE";
+        reason = "too_few_in_category";
+      } else {
+        for (const row of group) {
+          total += row.amountMnt;
+          if (row.supplierKey === c.supplierKey) mine += row.amountMnt;
+        }
+        if (total <= 0n) {
+          status = "NOT_COMPUTABLE";
+          reason = "no_contract_amount";
+        } else {
+          share = percentOf(mine, total);
+          status = share >= medium ? "FIRED" : "NOT_FIRED";
+        }
+      }
+      return {
+        status,
+        reason,
+        score: (share !== null && share >= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: {
+          supplierName: c.supplierName,
+          category,
+          fiscalYear: facts.fiscalYear,
+          categoryContractCount: group.length,
+          supplierAmountMnt: mine.toString(),
+          categoryTotalMnt: total.toString(),
+          sharePercent: share,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { contracts: items.map((i) => i.inputs) },
+      evidence: contractAndTenderEvidence(facts),
+    };
+  },
+};
+
+/**
+ * supplier-repeat-in-category (ATTENTION), per contract: the same buyer gave
+ * this supplier several contracts for the same kind of work in one year.
+ */
+export const supplierRepeatInCategory: Rule = {
+  id: "supplier-repeat-in-category",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "D3.4", family: "D", weight: 2, critical: false, kind: "RISK", legalBasis: "Статистик (давтан шалгаралт)" },
+  evaluate(facts, _asOfDate, corpus) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const { high, medium } = SIGNAL_CONFIG.repeatInCategory;
+    const items = facts.contracts.map((c) => {
+      const tender = tenderOf(facts, c);
+      const category = tender?.category ?? null;
+      const buyer = tender?.procuringEntity ?? null;
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let count: number | null = null;
+      if (category === null || buyer === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_category";
+      } else {
+        count = categoryGroup(corpus, category, facts.fiscalYear).filter(
+          (row) => row.supplierKey === c.supplierKey && row.procuringEntity === buyer,
+        ).length;
+        status = count >= medium ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        score: (count !== null && count >= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: {
+          supplierName: c.supplierName,
+          procuringEntity: buyer,
+          category,
+          fiscalYear: facts.fiscalYear,
+          contractCount: count,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { contracts: items.map((i) => i.inputs) },
+      evidence: contractAndTenderEvidence(facts),
+    };
+  },
+};
+
+// ------------------------------------------------------------------ E1.3
+
+/**
+ * funding-above-contract (ATTENTION), per project: more money was reported
+ * paid than the recorded contracts are worth.
+ *
+ * A financing report's amount is that calendar year's running total, so the
+ * years are added, never the reports: within a year only the latest report
+ * counts. A year whose latest report has no amount makes the whole sum
+ * unknown, because the missing year could be any size.
+ */
+export const fundingAboveContract: Rule = {
+  id: "funding-above-contract",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "E1.3", family: "E", weight: 3, critical: false, kind: "LEGAL", legalBasis: "Өгөгдлийн логик; ТБОНӨХБАҮХАтХ 40.1-40.2" },
+  evaluate(facts) {
+    const contractTotal = facts.contracts.reduce((sum, c) => sum + c.amountMnt, 0n);
+    const latestByYear = new Map<number, ProgressFact>();
+    for (const r of facts.progressReports) {
+      const year = r.reportDate.getUTCFullYear();
+      const seen = latestByYear.get(year);
+      if (seen === undefined || r.reportDate.getTime() > seen.reportDate.getTime()) latestByYear.set(year, r);
+    }
+    const years = [...latestByYear.entries()].sort(([a], [b]) => a - b);
+    const paidTotal = years.reduce((sum, [, r]) => sum + (r.paidAmountMnt ?? 0n), 0n);
+    const inputs = {
+      contractCount: facts.contracts.length,
+      contractTotalMnt: contractTotal.toString(),
+      years: years.map(([year, r]) => ({
+        year,
+        reportDate: iso(r.reportDate),
+        paidAmountMnt: r.paidAmountMnt?.toString() ?? null,
+      })),
+      paidTotalMnt: paidTotal.toString(),
+    };
+    if (facts.contracts.length === 0 || contractTotal <= 0n) return notComputable("no_contract", inputs, []);
+    if (years.length === 0) return notComputable("no_progress_report", inputs, []);
+    if (years.some(([, r]) => r.paidAmountMnt === null)) return notComputable("no_paid_amount", inputs, []);
+    const evidence = [...facts.contracts.map(contractEvidence), ...years.map(([, r]) => reportEvidence(r))];
+    return { status: paidTotal > contractTotal ? "FIRED" : "NOT_FIRED", reason: null, inputs, evidence };
+  },
+};
+
 /**
  * Every project rule, in the order the methodology page lists them: the
  * four of the spec, the four added after it, then the workbook indicators.
@@ -1361,4 +1782,11 @@ export const RULES: readonly Rule[] = [
   tenderOpeningNotPublished,
   fundingWithoutContract,
   budgetWithoutTender,
+  longEvaluation,
+  shortEvaluation,
+  contractSoonAfterNotice,
+  awardNoticeLate,
+  supplierCategoryShare,
+  supplierRepeatInCategory,
+  fundingAboveContract,
 ];

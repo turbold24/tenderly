@@ -173,18 +173,24 @@ them; `src/lib/signals/score.ts` is the formula.
 | Critical override | one of the six "Чухал дохио" indicators scoring 1 lifts the level to at least "Өндөр" |
 | Levels | 0-19.9 Бага · 20-39.9 Дунд · 40-59.9 Өндөр · 60-100 Маш өндөр |
 
-**17 of the 55 are computed today**; the rest say on `/ersdel` what they
-would need. Fourteen rules were added for them (`rules.ts`, "Workbook
-indicators"): A1.3, A4.3, A5.1, B1.3, C1.1, C1.4, D2.2, D3.2, D3.6, E1.1,
-G1.2, G1.3, G1.6 and G1.9. Four rules that existed already score A1.1, A4.3,
-C1.3 and E1.2. The four data-gap rules of the spec and
-`weak-competition-near-budget` score nothing: the last is C1.1 and E1.1
+**24 of the 55 are computed today**; the rest say on `/ersdel` what they
+would need. Twenty-one rules were added for them (`rules.ts`, "Workbook
+indicators" and "Indicators the new sheet columns unlock"): A1.3, A3.3,
+A3.4, A4.1, A4.3, A5.1, B1.3, C1.1, C1.4, D2.2, D3.2, D3.3, D3.4, D3.6,
+E1.1, E1.3, G1.2, G1.3, G1.5, G1.6 and G1.9. Four rules that existed
+already score A1.1, A4.3, C1.3 and E1.2. The four data-gap rules of the spec
+and `weak-competition-near-budget` score nothing: the last is C1.1 and E1.1
 together, which the workbook scores apart, and counting it too would weigh
 the same facts twice.
 
+Seven of those indicators rest on columns added to the sheet on 2026-11-27
+(see "Sheet columns for the index" below). Until the Google Sheet has them
+every cell reads as blank and those seven return "Тооцох боломжгүй"; the
+sample data exercises them.
+
 Two things to know before reading an index:
 
-- **Coverage** is the covered indicators over the 17 a rule can score, and it
+- **Coverage** is the covered indicators over the 24 a rule can score, and it
   is always shown beside the number. Below `MIN_INDEX_COVERAGE` (40%) the
   number is not shown at all: resting on two or three indicators it would
   read as a finding rather than a measurement. The categories and the
@@ -197,6 +203,32 @@ Two things to know before reading an index:
 `short-bidding-window` now uses the law's own minimums (15 / 21 / 5 working
 days) as the workbook writes them, instead of one working day less; its rule
 version went to 3, so a re-import is needed for it to take effect.
+
+### Sheet columns for the index
+
+Seven columns were added to the importer on 2026-11-27, all optional
+(`OPTIONAL_COLUMNS` in `src/lib/import/schemas.ts`): a tab without them is
+read as if every cell were blank, so nothing breaks before the team fills
+them in. [docs/sheets.md](docs/sheets.md) is the contract;
+`data/template/README.md` records that the live Google Sheet does not have
+them yet.
+
+| Tab | Column | Unlocks |
+| --- | ------ | ------- |
+| `Tenders` | `awarded_at` | A3.3 evaluation longer than 30 working days, A3.4 evaluation of one or two days |
+| `Tenders` | `award_notice_published_at` | A4.1 contract signed inside the standstill, G1.5 notice published late |
+| `Tenders` | `category` | D3.3 one supplier's share of a category, D3.4 repeat awards in a category |
+| `Progress` | `paid_amount`, `paid_amount_unit`, `year_budget_amount`, `year_budget_amount_unit` | E1.3 financing above the contract |
+
+The importer refuses `awarded_at` before `opened_at`, and
+`award_notice_published_at` before `awarded_at`. `paid_amount` without
+`year_budget_amount` is refused too: a figure with no denominator cannot be
+checked against the row's percent.
+
+`src/lib/funding.ts` now prefers the two Progress amount columns and falls
+back to reading the Shilen Dans sentence out of `note` only while they are
+blank, so the dependency on that exact wording (open question 8) ends as
+soon as the sheet is filled in.
 
 The 7-day threshold is a default that has not been agreed with the PM or
 checked against the procurement law.
@@ -791,13 +823,13 @@ Open questions for the team, with the default currently implemented:
    a CSV download uses the displayed value (with `#,##0`, `158.5` would have
    been exported as `159`). If someone reformats them, decimals can be lost
    again without any import error.
-8. A financing report's paid amount and the year's budget have no columns
-   of their own. The project page reads them from the row's `note`, only in
-   the exact Shilen Dans sentence ("…тухайн жилийн төсөв X₮-өөс Y₮
-   олгогдсон.") and only when Y / X matches the stored percent
-   (`src/lib/funding.ts`). Any other wording shows "мэдээлэл алга" for both
-   and the note as written. Two typed columns on the Progress tab would
-   remove this dependency on wording.
+8. A financing report's paid amount and the year's budget now have columns
+   of their own (`paid_amount`, `year_budget_amount`), but **the live Google
+   Sheet does not have them yet**. Until it does, the project page keeps
+   reading them from the row's `note`, only in the exact Shilen Dans
+   sentence ("…тухайн жилийн төсөв X₮-өөс Y₮ олгогдсон.") and only when
+   Y / X matches the stored percent (`src/lib/funding.ts`). Any other
+   wording shows "мэдээлэл алга" for both and the note as written.
 9. The national map promises every aimag, but nothing below the map is
    built for one: no aimag page, no soum level, and the importer knows only
    the nine district codes (see "Scope"). How aimag and soum projects are

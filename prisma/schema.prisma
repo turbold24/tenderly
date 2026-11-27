@@ -238,6 +238,14 @@ model Tender {
   budgetAmountText    String?
   publishedAt         DateTime?          @db.Date
   openedAt            DateTime?          @db.Date
+  /// When the evaluation ended and a winner was chosen. Null = not known.
+  awardedAt           DateTime?          @db.Date
+  /// When the award notice was published. Null = not known, never "not published".
+  awardNoticePublishedAt DateTime?       @db.Date
+  /// What is being bought, as the source words it (ажил / бараа / үйлчилгээ,
+  /// or a narrower kind). Null = not known. Grouping key for the indicators
+  /// that compare a supplier with others doing the same kind of work.
+  category            String?
   status              TenderStatus
   matchMethod         MatchMethod
   verificationStatus  VerificationStatus
@@ -332,6 +340,15 @@ model ProgressReport {
   reportDate         DateTime           @db.Date
   /// 0–100. Always displayed together with reportDate.
   percent            Float
+  /// Money paid by reportDate, in whole MNT. Null = not known. Until the
+  /// sheet has it, lib/funding.ts reads the figure out of `note` instead.
+  paidAmountMnt      BigInt?
+  paidAmountUnit     AmountUnit?
+  paidAmountText     String?
+  /// That year's budget for the project, the denominator of `percent`.
+  yearBudgetAmountMnt  BigInt?
+  yearBudgetAmountUnit AmountUnit?
+  yearBudgetAmountText String?
   note               String?
   sourceDocumentId   String
   sourcePage         String?

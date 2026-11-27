@@ -62,7 +62,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     high: "8.3-т заасан босгоос дээш төсөвт өртөгтэй тендерт < 20 ажлын өдөр",
     medium: null, legalBasis: "ТБОНӨХБАҮХАтХ 32.3, 8.3",
     state: "needs-data", ruleIds: [],
-    needs: "Худалдан авалтын ангилал (бараа / ажил / үйлчилгээ) ба 8.3-ын босго үнэ.",
+    needs: "8.3-д заасан босго үнэ. Ангиллын багана нэмэгдсэн ч босго үнэгүйгээр тооцох боломжгүй.",
   },
   {
     code: "A1.3", family: "A", group: "A1. Тендер хүлээн авах хугацаа",
@@ -119,7 +119,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 1, critical: false,
     high: "Сунгалтгүйгээр > 15 ажлын өдөр", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 24.1",
-    state: "needs-data", ruleIds: [], needs: NEED_EVALUATION,
+    state: "needs-data", ruleIds: [], needs: "Үнэлгээний хугацааг сунгасан бүртгэл. Сунгалтгүй гэдгийг мэдэхгүйгээр 24.1-ийн богино хязгаарыг хэрэглэх боломжгүй; сунгалттай ч хамаарах 24.3-ын хязгаарыг A3.3 шалгана.",
   },
   {
     code: "A3.3", family: "A", group: "A3. Нээлт, үнэлгээ",
@@ -127,7 +127,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 2, critical: false,
     high: "Сунгалттай > 30 ажлын өдөр", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 24.3",
-    state: "needs-data", ruleIds: [], needs: NEED_EVALUATION,
+    state: "live", ruleIds: ["long-evaluation"], needs: null,
   },
   {
     code: "A3.4", family: "A", group: "A3. Нээлт, үнэлгээ",
@@ -135,7 +135,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "RISK", weight: 1, critical: false,
     high: "≥ 3 оролцогчтой тендерийг ≤ 1 ажлын өдөрт шалгаруулсан", medium: "2 ажлын өдөрт шалгаруулсан",
     legalBasis: "IMF WP/22/94",
-    state: "needs-data", ruleIds: [], needs: NEED_EVALUATION,
+    state: "live", ruleIds: ["short-evaluation"], needs: null,
   },
   {
     code: "A4.1", family: "A", group: "A4. Гэрээ байгуулах",
@@ -143,7 +143,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 2, critical: false,
     high: "< 6 ажлын өдөр (нэг оролцогч, шууд гэрээ, хүрээний гэрээнээс бусад)", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 30.1, 30.2",
-    state: "needs-data", ruleIds: [], needs: NEED_NOTICE,
+    state: "live", ruleIds: ["contract-soon-after-notice"], needs: null,
   },
   {
     code: "A4.2", family: "A", group: "A4. Гэрээ байгуулах",
@@ -179,7 +179,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     high: "90 хоногт ≥ 2 худалдан авалт, тус бүр босгоос доош, нийлбэр нь босгоос дээш",
     medium: "Ижил нөхцөл 180 хоногт",
     legalBasis: "ТБОНӨХБАҮХАтХ 10.3",
-    state: "needs-data", ruleIds: [], needs: `${NEED_THRESHOLDS} Мөн худалдан авалтын ангилал.`,
+    state: "needs-data", ruleIds: [], needs: NEED_THRESHOLDS,
   },
   {
     code: "B1.2", family: "B", group: "B1. Арга сонголт",
@@ -358,8 +358,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "RISK", weight: 2, critical: false,
     high: "Тухайн оны ангиллын зардлын ≥ 50%", medium: "30-50%",
     legalBasis: "IMF WP/22/94",
-    state: "needs-data", ruleIds: [],
-    needs: "Худалдан авалтын ангилал. Ойролцоо үзүүлэлт болох repeat-winner нийлүүлэгчийн хуудсанд байгаа ч индекст ордоггүй.",
+    state: "live", ruleIds: ["supplier-category-share"], needs: null,
   },
   {
     code: "D3.4", family: "D", group: "D3. Компанийн профайл",
@@ -367,7 +366,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "RISK", weight: 2, critical: false,
     high: "Нэг захиалагчаас ижил ангилалд жилд ≥ 3 гэрээ", medium: "Жилд 2 гэрээ",
     legalBasis: "Статистик",
-    state: "needs-data", ruleIds: [], needs: "Худалдан авалтын ангилал.",
+    state: "live", ruleIds: ["supplier-repeat-in-category"], needs: null,
   },
   {
     code: "D3.5", family: "D", group: "D3. Компанийн профайл",
@@ -411,8 +410,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 3, critical: false,
     high: "Нийт санхүүжилт > гэрээний дүн", medium: null,
     legalBasis: "Өгөгдлийн логик; ТБОНӨХБАҮХАтХ 40.1-40.2",
-    state: "needs-data", ruleIds: [],
-    needs: "Санхүүжилтийн мөнгөн дүнгийн багана. Одоо зөвхөн хувь, тайлбарын текст байна (README, нээлттэй асуулт 8).",
+    state: "live", ruleIds: ["funding-above-contract"], needs: null,
   },
   {
     code: "E1.4", family: "E", group: "E1. Үнэ, санхүүжилт",
@@ -474,7 +472,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 2, critical: false,
     high: "Мэдэгдэл олдохгүй", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 28.3",
-    state: "needs-data", ruleIds: [], needs: NEED_NOTICE,
+    state: "needs-data", ruleIds: [], needs: "«Хайсан, олдоогүй» гэсэн тодорхой тэмдэглэгээ. Мэдэгдлийн огнооны багана нэмэгдсэн ч хоосон нүд нь «мэдэхгүй» гэсэн үг болохоос «нийтлэгдээгүй» гэсэн үг биш.",
   },
   {
     code: "G1.5", family: "G", group: "G1. Мэдээллийн бүрэн байдал",
@@ -482,7 +480,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 1, critical: false,
     high: "Огт нийтлэгдээгүй", medium: "Хугацаа хэтрүүлж нийтэлсэн",
     legalBasis: "ТБОНӨХБАҮХАтХ 29.2",
-    state: "needs-data", ruleIds: [], needs: NEED_NOTICE,
+    state: "live", ruleIds: ["award-notice-late"], needs: null,
   },
   {
     code: "G1.6", family: "G", group: "G1. Мэдээллийн бүрэн байдал",
