@@ -2,15 +2,21 @@
 
 You are building "Tenderly" (repo: `tenderly`), a public, read-only civic
 web app for an anti-corruption hackathon in Mongolia. For each project funded
-by a district budget of Ulaanbaatar (Bayanzurkh first; the other eight districts
-as their data arrives), it shows one page tracing the
+by a local budget, it shows one page tracing the
 money: budget approved → tender → contract → progress. Every fact links to its
 source document, and rule-based signals point out things worth checking.
 Signals are prompts to check, never proof of wrongdoing.
 
+The scope is national: the site opens on a map of the 21 aimags and the
+capital. Data arrives one place at a time. So far the data model, the import
+and every page under the map cover the district budgets of Ulaanbaatar only
+(Bayanzurkh first; the other eight districts as their data arrives); see
+"Pages" for what an aimag still needs.
+
 Beyond the two pages of Steps 1–4, the site now has supplier pages, a khoroo
-map, a methodology page, a data-coverage page, a per-project JSON download
-and five more signals (see "Signals" and "Pages"). They follow every rule in
+map, a methodology page, a data-coverage page, a per-project JSON download,
+five more signals, articles and the national home (see "Signals" and
+"Pages"). They follow every rule in
 this spec: sources on every fact, REJECTED rows nowhere, signals as prompts
 to check. The one AI feature is the assistant (see "Assistant"); nothing
 else on the site is generated.
@@ -51,7 +57,8 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
 
 - **AdminUnit**: code (PK, official territorial code), name,
   level (DISTRICT | KHOROO), parentCode?. Reference data; the source of the
-  code list is documented once in README.md, not per row.
+  code list is documented once in README.md, not per row. The two levels are
+  the capital's; an aimag's soums and bags have none yet.
 - **SourceDocument**: id, url, archiveUrl?, publisher, title,
   docType (BUDGET_RESOLUTION | TENDER_NOTICE | TENDER_RESULT | CONTRACT |
   PROGRESS_REPORT | OTHER), publishedAt?, retrievedAt, note?. filePath? and
@@ -291,11 +298,32 @@ the PM. Changing a threshold needs a re-import for stored rules.
 
 ## Pages (Step 3)
 
-Scope: the site covers Ulaanbaatar. List pages exist city-wide and per
-district under `/duureg/[slug]/…`; a district has pages once it has projects.
+Scope: three levels. The country (`/`), an aimag or the capital
+(`/aimag/[slug]`), and a district (`/duureg/[slug]`). Only the capital has
+data, so only `/aimag/ulaanbaatar` exists, and the list pages are the
+capital's: city-wide and per district under `/duureg/[slug]/…`; a district
+has pages once it has projects.
 
-- `/` : city home. One-sentence explanation; the nine districts, those with
-  data linking to their overview; the four money-trail steps.
+An aimag without data follows the rule for every blank: nothing is filled in
+or inferred. The map names it, says "Өгөгдөл ороогүй" and links nowhere, its
+project count is 0, and its address is a 404.
+
+Not built yet, and needed before an aimag can have data: an aimag page (the
+capital's is its own page, not a `[slug]` route), a soum level in AdminUnit
+and in the addresses, and project IDs and `district_code` values beyond the
+nine district codes the import accepts.
+
+- `/` : national home. One-sentence explanation; headline figures (total
+  budgeted cost of one budget level, never levels added together; projects;
+  suppliers; projects with a step missing); the map of the 21 aimags and the
+  capital as inline SVG, with a panel for the selected one (project count,
+  total budgeted cost per budget level, its districts with data, a link to
+  its overview) and a list to choose from without the map; the largest
+  projects; the newest articles; how to use the site. The outlines are a
+  simplified general set (`src/lib/geo/README.md`) and are labelled so.
+- `/aimag/ulaanbaatar` : the capital's overview. The nine districts on a map
+  or as cards, those with data linking to their overview; the largest
+  projects; the four money-trail steps; the newest articles.
 - `/duureg/[slug]` : district overview. Totals (projects, total effective
   TOTAL_COST budget, total of non-rejected contracts, projects with a FIRED
   ATTENTION signal); per-step
@@ -334,7 +362,7 @@ district under `/duureg/[slug]/…`; a district has pages once it has projects.
   contract total first, those named only in bids on a second tab. `/niiluulegch/[slug]` : one supplier's contracts and
   bids with their sources, the repeat-winner signal, and look-alike names.
   Supplier names on a project page link here.
-- `/gazriin-zurag` : the nine districts as a schematic grid; no district outlines yet.
+- `/gazriin-zurag` : the capital's nine districts as a schematic grid (their outlines are drawn on the capital's overview).
 - `/duureg/[slug]/gazriin-zurag` : the district's khoroos drawn as inline SVG, shaded by
   the number of projects naming them, or as a grid of numbered tiles (a switch
   chooses); selecting one lists its projects beside the picker, and every
@@ -353,8 +381,12 @@ district under `/duureg/[slug]/…`; a district has pages once it has projects.
   per tender, contract and bid, of the fields the signals need; per stored
   rule, of FIRED / NOT_FIRED / NOT_COMPUTABLE. REJECTED rows are not counted
   and a blank is never presented as a negative finding.
+- `/posts`, `/posts/[slug]` : articles written from the site's data, the one
+  part that does not come from the import (README.md, "Articles").
 - Shared header/footer; the footer shows the data as-of date and the same
-  disclaimer. Clean, readable, mobile-first; no component library needed.
+  disclaimer. A bar above the header shows the data's date and time and the
+  scope switcher: the country (on the national home), the city or one
+  district. Clean, readable, mobile-first; no component library needed.
 
 ## Assistant
 
@@ -441,4 +473,5 @@ how to verify it, and wait for me.
   notes.
 - **After Step 4** (done): supplier pages and repeat-winner, rules 5–8, the
   inquiry letter, the methodology and data-coverage pages, the JSON download
-  and the khoroo map.
+  and the khoroo map; then articles, and the national home with the map of
+  the aimags, the capital's overview moving to `/aimag/ulaanbaatar`.

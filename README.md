@@ -3,18 +3,51 @@
 Төсвөөс санхүүжилт хүртэлх мөнгөний мөр
 
 A public, read-only civic web app that follows the money for projects
-funded by the district budgets of Ulaanbaatar: budget approved →
-tender → contract → financing. Every fact links to its source document, and
-rule-based signals point out things worth checking. Signals are prompts to
-check, never proof of wrongdoing. The site is built for all nine districts;
-Bayanzurkh is the first with data.
+funded by local budgets in Mongolia: budget approved → tender → contract →
+financing. Every fact links to its source document, and rule-based signals
+point out things worth checking. Signals are prompts to check, never proof
+of wrongdoing.
+
+The site is national in scope: it opens on a map of the 21 aimags and the
+capital, and a reader starts by choosing their own. Data is added one place
+at a time. So far only Ulaanbaatar has pages, and of its nine districts
+Bayanzurkh is the first with data; see "Scope" below for what is live and
+what an aimag still needs.
 
 Status: **Step 4 of 4** done: data model, import, signals, the two pages,
 an end-to-end check (`pnpm e2e`) and deployment notes (below). Static
 generation is still off, pending approval. Added since: supplier pages, a
 khoroo map, methodology and data-coverage pages, a per-project JSON download,
-an inquiry letter on fired signals, five more signals, and an assistant that
-answers questions from the data (SPEC.md).
+an inquiry letter on fired signals, five more signals, an assistant that
+answers questions from the data (SPEC.md), articles, and the national home
+with the map of the aimags.
+
+## Scope
+
+Three levels, from the country down:
+
+| Level | Address | Today |
+| ----- | ------- | ----- |
+| Country | `/` | The national map: 21 aimags and the capital (`src/lib/provinces.ts`) |
+| Aimag or capital | `/aimag/<slug>` | Only `/aimag/ulaanbaatar` exists; every other aimag's address is a 404 |
+| District | `/duureg/<slug>` | Ulaanbaatar's nine districts (`src/lib/districts.ts`); a district has pages once it has projects, so far Bayanzurkh (`bzd`) |
+
+On the map an aimag without data is named, says "Өгөгдөл ороогүй" and links
+nowhere. Nothing about an aimag is invented to fill the map: its project
+count is 0 until projects are imported for it.
+
+What is still capital-only, and so what adding an aimag takes:
+
+- **Pages.** `/aimag/ulaanbaatar` is its own page
+  (`src/app/aimag/ulaanbaatar/page.tsx`), not a `[slug]` route, and there is
+  no page for a soum.
+- **Data.** The importer accepts only the nine district codes
+  (`district_code`, or the prefix of `project_id`; `src/lib/import/schemas.ts`),
+  and `AdminUnit` has two levels, `DISTRICT` and `KHOROO`. Projects carry no
+  province: the home page counts every project as the capital's.
+- **City-wide pages.** `/tusul`, `/niiluulegch`, `/gazriin-zurag`, `/burdel`
+  and `/argachlal` are the capital's pages and hold everything on the site;
+  there is no separate national list yet.
 
 ## Requirements
 
@@ -36,7 +69,8 @@ Production: `pnpm build` (needs no database) then `pnpm start`, with
 
 Pages (UI copy in Mongolian):
 
-The site covers Ulaanbaatar. Every list page exists at two scopes: city-wide
+Under the national home, all the data is Ulaanbaatar's. Every list page
+exists at two scopes: city-wide
 (`/tusul`, `/gazriin-zurag`, `/niiluulegch`, `/burdel`) and per district under
 `/duureg/<slug>/…` (`bzd` for Баянзүрх; the nine districts are in
 `src/lib/districts.ts`). The page bodies live in `src/components/pages/` and
@@ -44,9 +78,20 @@ take an optional district. A district has pages once projects are imported
 for it; until then its address is a 404 and the city pages show it as
 "Өгөгдөл ороогүй". The header's links follow the scope.
 
-- `/` — the city home: what the site is, the nine districts (those with
-  data link to their overview, with project count and total budgeted cost)
-  and the four steps of the money trail.
+- `/` — the national home: what the site is, four figures (total budgeted
+  cost, projects, suppliers, projects with a step missing), the map of the
+  21 aimags and the capital, the largest projects, the three newest articles
+  and how to use the site. The map (`src/components/province-map.tsx`) has a
+  panel for the aimag under the pointer, in focus or chosen from the list:
+  one with data shows its project count, total budgeted cost per budget level
+  and its districts with data, and links to its overview; one without says
+  so. The outlines are Natural Earth's, simplified
+  (`src/lib/geo/README.md`): good for choosing an aimag, not a boundary.
+- `/aimag/ulaanbaatar` — the capital's overview, one level under the home:
+  the nine districts on a map or as cards (those with data link to their
+  overview, with project count and total budgeted cost), the largest
+  projects, the four steps of the money trail and the newest articles. The
+  footer and the scope switcher link here.
 - `/duureg/<slug>` — one district's overview: totals (projects, effective
   total-cost budget per budget level, the recorded contract total, projects
   with a fired "Анхаарал шаардсан" signal), how many projects have data at each of the four steps,
@@ -128,10 +173,12 @@ The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachla
   every project (name, number), supplier (every spelling, register number)
   and tender code. Fetched once when the search opens; matching happens in
   the browser. REJECTED rows are left out.
-- The notice bar above the header carries the district switcher
-  (`src/components/district-switcher.tsx`): the city or one district. It
-  keeps the list page when switching; a district with no projects is named
-  but is not a link.
+- The notice bar above the header carries the date and time of the data, the
+  newest articles' titles and the scope switcher
+  (`src/components/district-switcher.tsx`): the country (on the national
+  home only), the city or one district. It keeps the list page when
+  switching; from the home every choice opens that scope's overview. A
+  district with no projects is named but is not a link.
 
 - `/tusul/<slug>/data.json` — the project page's data as a JSON download
   (`src/lib/data/export.ts`): budget lines, tenders with bids, contracts,
@@ -154,8 +201,8 @@ The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachla
   total uses it.
 
 - `/posts` and `/posts/<slug>` — articles: overviews and explanations
-  written from the site's data. The three newest also appear at the bottom of
-  the home page. See "Articles" below.
+  written from the site's data. The three newest also appear on the national
+  home and on the capital's overview. See "Articles" below.
 
 ## Articles
 
@@ -398,6 +445,10 @@ against the database:
 - status codes (200, and 404 for an unknown project), the as-of date in the
   footer, the project count, a link to every project, the effective total
   per budget level and the number of projects with a fired attention signal;
+- the national scope: the home's map names all 22 units and counts 1 with
+  data, links to `/aimag/ulaanbaatar`, and an aimag without data
+  (`/aimag/dornod`) is a 404; the capital's overview names all nine
+  districts and links only to those with projects, the others being 404;
 - on every project page: the name, the "Санхүүжилтийн гүйцэтгэл" step,
   never "N% дууссан", and for every signal its title, status, formula lines,
   reason and the "баталгаажаагүй өгөгдөл дээр суурилсан" marker;
@@ -594,6 +645,10 @@ Open questions for the team, with the default currently implemented:
    (`src/lib/funding.ts`). Any other wording shows "мэдээлэл алга" for both
    and the note as written. Two typed columns on the Progress tab would
    remove this dependency on wording.
+9. The national map promises every aimag, but nothing below the map is
+   built for one: no aimag page, no soum level, and the importer knows only
+   the nine district codes (see "Scope"). How aimag and soum projects are
+   identified in the sheet is not designed yet.
 
 ## Provenance of the code
 
