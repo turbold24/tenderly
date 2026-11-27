@@ -24,7 +24,7 @@ export function StepCard({ number, title, anchor, state, children }: {
 }) {
   const headingId = `${anchor}-title`;
   return (
-    <article id={anchor} aria-labelledby={headingId} className={cx(CARD, "grid scroll-mt-16 gap-4 lg:scroll-mt-4")}>
+    <article id={anchor} aria-labelledby={headingId} className={cx(CARD, "grid scroll-mt-4 content-start gap-4")}>
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="grid gap-0.5">
           <p className="m-0 text-[12px] leading-4 font-semibold tracking-[0.04em] text-fg-muted">{number}-р шат</p>
