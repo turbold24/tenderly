@@ -11,8 +11,10 @@ import { formatIsoDate } from "@/lib/dates";
 import type { SignalStatus } from "@/generated/prisma/enums";
 import { SIGNAL_CONFIG } from "./config";
 import {
+  type BlacklistFact,
   type BudgetLineFact,
   categoryYearKey,
+  type ComplaintFact,
   type ContractFact,
   type Corpus,
   type CorpusContract,
@@ -1755,6 +1757,226 @@ export const fundingAboveContract: Rule = {
   },
 };
 
+
+// ========================================================================
+// Indicators the Complaints and Blacklist tabs unlock (rules 30-32)
+//
+// Two of these are the workbook's "Чухал дохио": a critical indicator that
+// scores 1 lifts a project to at least "Өндөр" whatever the index says
+// (score.ts). Both rest on a record of something that happened, never on an
+// absence: a tender nobody checked the complaints register for, and a
+// supplier whose register we do not hold, are both "Тооцох боломжгүй".
+// ========================================================================
+
+const complaintEvidence = (c: ComplaintFact): Evidence => ({
+  table: "complaints",
+  ref: formatIsoDate(c.filedAt),
+  sourceDocumentId: c.sourceDocumentId,
+  sourcePage: c.sourcePage,
+  // A complaint record is a published decision, not a row we verify ourselves.
+  verificationStatus: "VERIFIED",
+});
+
+const blacklistEvidence = (b: BlacklistFact): Evidence => ({
+  table: "blacklist",
+  ref: `${b.supplierRegister} ${formatIsoDate(b.startsAt)}`,
+  sourceDocumentId: b.sourceDocumentId,
+  sourcePage: b.sourcePage,
+  verificationStatus: "VERIFIED",
+});
+
+// ------------------------------------------------------------------ D1.1
+
+/**
+ * supplier-blacklisted (ATTENTION, critical), per contract: the company
+ * holding it was on the published procurement blacklist on the day the
+ * contract was signed.
+ *
+ * Matched on the register number only. A supplier we know by name alone is
+ * never matched against the list: a wrong match here would say a real
+ * company was barred, which no name comparison is good enough to claim.
+ * Where the register itself was looked up in the registry by name, the card
+ * says so.
+ *
+ * Absence from the list counts as "not barred" only because we hold the
+ * list; with no list at all the rule cannot be computed.
+ */
+export const supplierBlacklisted: Rule = {
+  id: "supplier-blacklisted",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "D1.1", family: "D", weight: 3, critical: true, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 7.1.8, 56.8" },
+  evaluate(facts, _asOfDate, corpus) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    if (!corpus.blacklist.held) return notComputable("no_blacklist", { contracts: [] }, []);
+    const hits: BlacklistFact[] = [];
+    const items = facts.contracts.map((c) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let matched: BlacklistFact | null = null;
+      if (c.supplierRegister === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_supplier_register";
+      } else if (c.signedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_signed_date";
+      } else {
+        const signed = c.signedAt.getTime();
+        matched =
+          (corpus.blacklist.byRegister.get(c.supplierRegister) ?? []).find(
+            (b) => b.startsAt.getTime() <= signed && (b.endsAt === null || signed <= b.endsAt.getTime()),
+          ) ?? null;
+        if (matched !== null) hits.push(matched);
+        status = matched !== null ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          supplierName: c.supplierName,
+          supplierRegister: c.supplierRegister,
+          registerByName: c.registerByName,
+          signedAt: iso(c.signedAt),
+          barredFrom: iso(matched?.startsAt ?? null),
+          barredUntil: iso(matched?.endsAt ?? null),
+          blacklistName: matched?.supplierName ?? null,
+          reasonGiven: matched?.reason ?? null,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      inputs: { contracts: items.map((i) => i.inputs) },
+      evidence: [...facts.contracts.map(contractEvidence), ...hits.map(blacklistEvidence)],
+    };
+  },
+};
+
+// ------------------------------------------------------------------ A4.2
+
+/**
+ * contract-during-complaint (ATTENTION, critical), per contract: it was
+ * signed while a complaint about its tender was still being decided.
+ *
+ * Only a tender whose complaints register was checked (`FOUND` or
+ * `SEARCHED_NOT_FOUND`) can be decided: with no check, no complaint on
+ * record is not the same as no complaint.
+ */
+export const contractDuringComplaint: Rule = {
+  id: "contract-during-complaint",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A4.2", family: "A", weight: 3, critical: true, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 30.3.2, 59.6-59.7" },
+  evaluate(facts) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const open: ComplaintFact[] = [];
+    const items = facts.contracts.map((c) => {
+      const tender = tenderOf(facts, c);
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let during: ComplaintFact[] = [];
+      if (tender === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_tender_link";
+      } else if (tender.complaintSearchStatus === "NOT_SEARCHED") {
+        status = "NOT_COMPUTABLE";
+        reason = "complaints_not_searched";
+      } else if (c.signedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_signed_date";
+      } else {
+        const signed = c.signedAt.getTime();
+        during = tender.complaints.filter(
+          (q) => q.filedAt.getTime() < signed && (q.resolvedAt === null || signed < q.resolvedAt.getTime()),
+        );
+        open.push(...during);
+        status = during.length > 0 ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          tenderId: c.tenderId,
+          supplierName: c.supplierName,
+          signedAt: iso(c.signedAt),
+          complaintSearchStatus: tender?.complaintSearchStatus ?? null,
+          complaintsOpenWhenSigned: during.map((q) => ({ filedAt: iso(q.filedAt), resolvedAt: iso(q.resolvedAt) })),
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      inputs: { contracts: items.map((i) => i.inputs) },
+      evidence: [...contractAndTenderEvidence(facts), ...open.map(complaintEvidence)],
+    };
+  },
+};
+
+// ------------------------------------------------------------------ G1.8
+
+/**
+ * tender-complaint (ATTENTION), per tender: complaints were lodged about
+ * it. An upheld one, or two or more of any kind, scores 1; a single
+ * complaint that was dismissed or withdrawn scores 0.5. A complaint is not
+ * a finding against anyone; it is a reason to read the file.
+ */
+export const tenderComplaint: Rule = {
+  id: "tender-complaint",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "G1.8", family: "G", weight: 1, critical: false, kind: "RISK", legalBasis: "ТБОНӨХБАҮХАтХ 57.1" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const { high, medium } = SIGNAL_CONFIG.complaintCount;
+    const shown: ComplaintFact[] = [];
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let score: 0.5 | 1 = 0.5;
+      const upheld = t.complaints.filter((q) => q.outcome === "UPHELD").length;
+      if (t.complaintSearchStatus === "NOT_SEARCHED") {
+        status = "NOT_COMPUTABLE";
+        reason = "complaints_not_searched";
+      } else if (t.complaints.length < medium) {
+        status = "NOT_FIRED";
+      } else {
+        shown.push(...t.complaints);
+        score = upheld > 0 || t.complaints.length >= high ? 1 : 0.5;
+        status = "FIRED";
+      }
+      return {
+        status,
+        reason,
+        score,
+        inputs: {
+          tenderId: t.id,
+          complaintSearchStatus: t.complaintSearchStatus,
+          complaintCount: t.complaints.length,
+          upheldCount: upheld,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { tenders: items.map((i) => i.inputs) },
+      evidence: [...facts.tenders.map(tenderEvidence), ...shown.map(complaintEvidence)],
+    };
+  },
+};
+
 /**
  * Every project rule, in the order the methodology page lists them: the
  * four of the spec, the four added after it, then the workbook indicators.
@@ -1789,4 +2011,7 @@ export const RULES: readonly Rule[] = [
   supplierCategoryShare,
   supplierRepeatInCategory,
   fundingAboveContract,
+  supplierBlacklisted,
+  contractDuringComplaint,
+  tenderComplaint,
 ];

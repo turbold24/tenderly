@@ -488,6 +488,15 @@ Adding an indicator means adding the rule, flipping its catalogue entry to
 a catalogue change, not a deletion: an indicator we cannot compute still
 belongs on the page, with what it needs.
 
+An indicator that needs a whole new tab gets it as an **optional** tab
+(`OPTIONAL_TABLES`), read as a tab with no rows when the sheet has not got
+it. Two exist: `Complaints` and `Blacklist`.
+
+Indicators that would record **named individuals** are not built. The data
+model holds nothing about private individuals, and the importer rejects a
+personal register number outright; D1.3, D2.1, D2.4 and D2.5 stay
+`needs-data` with that reason on the page until the team decides otherwise.
+
 An indicator that needs a new column gets it as an **optional** column
 (`OPTIONAL_COLUMNS`), never a required one: the sheet is filled in by hand
 over weeks, and a required column would break every import until the last

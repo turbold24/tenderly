@@ -53,6 +53,6 @@ describe("data/template", () => {
     expect(result.ok ? [] : result.issues).toEqual([]);
     if (!result.ok) return;
     expect(Object.values(result.dataset).every((rows) => rows.length === 0)).toBe(true);
-    expect(result.skippedExampleRows).toBe(12);
+    expect(result.skippedExampleRows).toBe(15);
   });
 });

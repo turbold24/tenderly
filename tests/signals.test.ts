@@ -7,14 +7,17 @@ import { POSSIBLY_OVERDUE_TEXT, describeSignal } from "@/lib/signals/messages";
 import {
   RULES,
   awardNoticeLate,
+  contractDuringComplaint,
   contractAboveTenderBudget,
   contractBeforeTenderOpening,
   contractSoonAfterNotice,
   fundingAboveContract,
   longEvaluation,
   shortEvaluation,
+  supplierBlacklisted,
   supplierCategoryShare,
   supplierRepeatInCategory,
+  tenderComplaint,
   possiblyOverdue,
   progressStale,
   shortBiddingWindow,
@@ -25,7 +28,9 @@ import {
 } from "@/lib/signals/rules";
 import type {
   BidFact,
+  BlacklistFact,
   BudgetLineFact,
+  ComplaintFact,
   ContractFact,
   ProgressFact,
   ProjectFacts,
@@ -76,9 +81,11 @@ function tender(over: Partial<TenderFact> = {}): TenderFact {
     openedAt: d("2026-05-04"),
     awardedAt: null,
     awardNoticePublishedAt: null,
+    complaintSearchStatus: "NOT_SEARCHED",
     sourceDocumentId: "SRC-TENDER",
     verificationStatus: "VERIFIED",
     bids: [bid("VALID", true), bid("ELIMINATED"), bid("ELIMINATED")],
+    complaints: [],
     ...over,
   };
 }
@@ -88,6 +95,8 @@ function contract(over: Partial<ContractFact> = {}): ContractFact {
     tenderId: "T-1",
     supplierName: "Company VALID",
     supplierKey: "n:company valid",
+    supplierRegister: null,
+    registerByName: false,
     amountMnt: 298_000_000n,
     signedAt: d("2026-06-01"),
     startDate: d("2026-07-01"),
@@ -532,6 +541,7 @@ describe("signal engine", () => {
       maxDaysAwardToNotice: 5,
       categorySharePercent: { high: 50, medium: 30, minContracts: 3 },
       repeatInCategory: { high: 3, medium: 2 },
+      complaintCount: { high: 2, medium: 1 },
     });
   });
 
@@ -594,6 +604,9 @@ describe("signal engine", () => {
       "SAMPLE-P001 supplier-category-share NOT_COMPUTABLE (too_few_in_category)",
       "SAMPLE-P001 supplier-repeat-in-category NOT_FIRED",
       "SAMPLE-P001 funding-above-contract FIRED",
+      "SAMPLE-P001 supplier-blacklisted NOT_FIRED",
+      "SAMPLE-P001 contract-during-complaint NOT_FIRED",
+      "SAMPLE-P001 tender-complaint NOT_FIRED",
       "SAMPLE-P002 tender-unverified FIRED",
       "SAMPLE-P002 progress-stale NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 weak-competition-near-budget NOT_COMPUTABLE (no_tender)",
@@ -623,6 +636,9 @@ describe("signal engine", () => {
       "SAMPLE-P002 supplier-category-share NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 supplier-repeat-in-category NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 funding-above-contract NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 supplier-blacklisted NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 contract-during-complaint NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 tender-complaint NOT_COMPUTABLE (no_tender)",
       "SAMPLE-P003 tender-unverified FIRED",
       "SAMPLE-P003 progress-stale NOT_FIRED unverified:SAMPLE-SRC-015",
       "SAMPLE-P003 weak-competition-near-budget NOT_COMPUTABLE (bid_list_not_complete)",
@@ -652,6 +668,9 @@ describe("signal engine", () => {
       "SAMPLE-P003 supplier-category-share NOT_COMPUTABLE (too_few_in_category)",
       "SAMPLE-P003 supplier-repeat-in-category NOT_FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 funding-above-contract NOT_COMPUTABLE (no_paid_amount)",
+      "SAMPLE-P003 supplier-blacklisted FIRED",
+      "SAMPLE-P003 contract-during-complaint FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 tender-complaint FIRED unverified:SAMPLE-SRC-010",
     ]);
   });
 });
@@ -903,5 +922,155 @@ describe("funding-above-contract", () => {
     expect(describeSignal(blank).reason).toBe(
       "Олгогдсон мөнгөн дүн бүртгэгдээгүй тул нийт санхүүжилтийг тооцох боломжгүй.",
     );
+  });
+});
+
+// ============================================================ rules 30-32
+// The Complaints and Blacklist tabs. Both tabs may be missing, and two of
+// these indicators are "Чухал дохио", so every path that could accuse a
+// real company on thin evidence must come out NOT_COMPUTABLE instead.
+
+function complaint(filedAt: string, resolvedAt: string | null, over: Partial<ComplaintFact> = {}): ComplaintFact {
+  return {
+    filedAt: d(filedAt),
+    resolvedAt: resolvedAt ? d(resolvedAt) : null,
+    outcome: resolvedAt ? "DISMISSED" : "UNKNOWN",
+    sourceDocumentId: "SRC-COMPLAINT",
+    sourcePage: null,
+    ...over,
+  };
+}
+
+function barred(over: Partial<BlacklistFact> = {}): BlacklistFact {
+  return {
+    supplierRegister: "1234567",
+    supplierName: "Company VALID",
+    startsAt: d("2026-01-01"),
+    endsAt: d("2029-01-01"),
+    reason: null,
+    sourceDocumentId: "SRC-BLACKLIST",
+    sourcePage: null,
+    ...over,
+  };
+}
+
+/** Runs a rule with a blacklist in the corpus. */
+function runListed(rule: Rule, facts: ProjectFacts, list: BlacklistFact[]): SignalResult {
+  const corpora = {
+    all: buildCorpus([facts], ["VERIFIED", "UNVERIFIED"], list),
+    verified: buildCorpus([facts], ["VERIFIED"], list),
+  };
+  return evaluateProject(facts, AS_OF, [rule], corpora)[0]!;
+}
+
+describe("supplier-blacklisted", () => {
+  const held = (over: Partial<ContractFact> = {}) =>
+    project({ contracts: [contract({ supplierRegister: "1234567", signedAt: d("2026-06-01"), ...over })] });
+
+  it("FIRED: the register was on the list on the day the contract was signed", () => {
+    const r = runListed(supplierBlacklisted, held(), [barred()]);
+    expect(r).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(r.indicator).toMatchObject({ code: "D1.1", critical: true, weight: 3 });
+    expect(describeSignal(r).lines).toEqual(["хар жагсаалтад 2026-01-01 - 2029-01-01, гэрээ 2026-06-01"]);
+  });
+
+  it("says so when the register itself was only matched by name", () => {
+    const r = runListed(supplierBlacklisted, held({ registerByName: true }), [barred()]);
+    expect(describeSignal(r).lines[0]).toContain("улсын бүртгэлээс компанийн нэрээр тулгасан");
+  });
+
+  it("NOT_FIRED: on the list, but not on that day", () => {
+    const ended = barred({ startsAt: d("2020-01-01"), endsAt: d("2023-01-01") });
+    expect(runListed(supplierBlacklisted, held(), [ended]).status).toBe("NOT_FIRED");
+    const later = barred({ startsAt: d("2026-07-01"), endsAt: null });
+    expect(runListed(supplierBlacklisted, held(), [later]).status).toBe("NOT_FIRED");
+    // A different company's entry never matches.
+    expect(runListed(supplierBlacklisted, held(), [barred({ supplierRegister: "7654321" })]).status).toBe("NOT_FIRED");
+  });
+
+  it("an entry with no end date bars from its start onwards", () => {
+    expect(runListed(supplierBlacklisted, held(), [barred({ endsAt: null })]).status).toBe("FIRED");
+  });
+
+  it("NOT_COMPUTABLE: no list held, no register, or no contract date", () => {
+    // Without the list, absence from it says nothing at all.
+    const noList = run(supplierBlacklisted, held());
+    expect(noList).toMatchObject({ status: "NOT_COMPUTABLE", reason: "no_blacklist" });
+    expect(describeSignal(noList).reason).toBe(
+      "Хар жагсаалт бүртгэгдээгүй тул жагсаалтад байгаа эсэхийг хэлэх боломжгүй.",
+    );
+    // A supplier known by name alone is never matched against the list.
+    expect(runListed(supplierBlacklisted, held({ supplierRegister: null }), [barred()]).reason).toBe(
+      "no_supplier_register",
+    );
+    expect(runListed(supplierBlacklisted, held({ signedAt: null }), [barred()]).reason).toBe("no_signed_date");
+    expect(runListed(supplierBlacklisted, project(), [barred()]).reason).toBe("no_contract");
+  });
+});
+
+describe("contract-during-complaint", () => {
+  const withComplaints = (signedAt: string | null, complaints: ComplaintFact[], status: "FOUND" | "SEARCHED_NOT_FOUND" | "NOT_SEARCHED" = "FOUND") =>
+    project({
+      tenders: [tender({ complaintSearchStatus: status, complaints })],
+      contracts: [contract({ signedAt: signedAt ? d(signedAt) : null })],
+    });
+
+  it("FIRED: signed while a complaint was still open", () => {
+    const r = run(contractDuringComplaint, withComplaints("2026-06-15", [complaint("2026-06-10", null)]));
+    expect(r).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(r.indicator).toMatchObject({ code: "A4.2", critical: true });
+    expect(describeSignal(r).lines).toEqual([
+      "гэрээ 2026-06-15, тухайн үед хүлээгдэж байсан гомдол: 2026-06-10 → шийдэгдээгүй",
+    ]);
+  });
+
+  it("FIRED: signed between the complaint and its decision", () => {
+    expect(run(contractDuringComplaint, withComplaints("2026-06-15", [complaint("2026-06-10", "2026-06-20")])).status).toBe("FIRED");
+  });
+
+  it("NOT_FIRED: signed before the complaint, or after it was decided", () => {
+    expect(run(contractDuringComplaint, withComplaints("2026-06-01", [complaint("2026-06-10", "2026-06-20")])).status).toBe("NOT_FIRED");
+    expect(run(contractDuringComplaint, withComplaints("2026-06-25", [complaint("2026-06-10", "2026-06-20")])).status).toBe("NOT_FIRED");
+    expect(run(contractDuringComplaint, withComplaints("2026-06-15", [], "SEARCHED_NOT_FOUND")).status).toBe("NOT_FIRED");
+  });
+
+  it("NOT_COMPUTABLE: the register was not checked, so no complaint on record proves nothing", () => {
+    const unchecked = run(contractDuringComplaint, withComplaints("2026-06-15", [], "NOT_SEARCHED"));
+    expect(unchecked).toMatchObject({ status: "NOT_COMPUTABLE", reason: "complaints_not_searched" });
+    expect(describeSignal(unchecked).reason).toBe(
+      "Гомдлын бүртгэлийг шалгаагүй тул гомдол байгаагүй гэж үзэх боломжгүй.",
+    );
+    expect(run(contractDuringComplaint, withComplaints(null, [complaint("2026-06-10", null)])).reason).toBe("no_signed_date");
+    expect(run(contractDuringComplaint, project()).reason).toBe("no_contract");
+  });
+});
+
+describe("tender-complaint", () => {
+  const lodged = (complaints: ComplaintFact[], status: "FOUND" | "SEARCHED_NOT_FOUND" | "NOT_SEARCHED" = "FOUND") =>
+    project({ tenders: [tender({ complaintSearchStatus: status, complaints })] });
+
+  it("FIRED: two complaints, or one that was upheld, score 1", () => {
+    const two = run(tenderComplaint, lodged([complaint("2026-06-10", "2026-06-20"), complaint("2026-06-11", null)]));
+    expect(two).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    const upheld = run(tenderComplaint, lodged([complaint("2026-06-10", "2026-06-20", { outcome: "UPHELD" })]));
+    expect(upheld).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(describeSignal(upheld).lines).toEqual(["гомдол 1, үүнээс үндэслэлтэй гэж шийдвэрлэсэн 1"]);
+  });
+
+  it("FIRED at 0.5: one complaint that was not upheld", () => {
+    const one = run(tenderComplaint, lodged([complaint("2026-06-10", "2026-06-20")]));
+    expect(one).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+  });
+
+  it("NOT_FIRED: the register was checked and holds nothing", () => {
+    expect(run(tenderComplaint, lodged([], "SEARCHED_NOT_FOUND"))).toMatchObject({
+      status: "NOT_FIRED",
+      indicatorScore: 0,
+    });
+  });
+
+  it("NOT_COMPUTABLE: no tender, or a register nobody checked", () => {
+    expect(run(tenderComplaint, project()).reason).toBe("no_tender");
+    expect(run(tenderComplaint, lodged([], "NOT_SEARCHED")).reason).toBe("complaints_not_searched");
   });
 });

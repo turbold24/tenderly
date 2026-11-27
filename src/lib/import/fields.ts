@@ -219,3 +219,19 @@ export const optionalCompanyRegisterField = () =>
     }
     return s;
   });
+
+/** The same, where the row is worthless without it (the blacklist is keyed on it). */
+export const companyRegisterField = () =>
+  z.string().transform((s, ctx): string => {
+    if (s === "") return fail(ctx, "is required");
+    if (PERSONAL_REGISTER.test(s)) {
+      return fail(
+        ctx,
+        "looks like a personal register number of an individual; only companies may be recorded",
+      );
+    }
+    if (!COMPANY_REGISTER.test(s)) {
+      return fail(ctx, `must be a company's 7-digit register number (got "${s}")`);
+    }
+    return s;
+  });

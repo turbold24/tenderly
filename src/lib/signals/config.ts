@@ -80,6 +80,11 @@ export const SIGNAL_CONFIG = {
   categorySharePercent: { high: 50, medium: 30, minContracts: 3 },
   /** D3.4: contracts one buyer gave one supplier in one category in one year. */
   repeatInCategory: { high: 3, medium: 2 },
+
+  // ------------------------- indicators the two new sheet tabs unlock
+
+  /** G1.8: complaints about one tender. One upheld complaint scores 1 on its own. */
+  complaintCount: { high: 2, medium: 1 },
 } as const;
 
 /**

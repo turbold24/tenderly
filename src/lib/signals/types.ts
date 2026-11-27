@@ -10,6 +10,7 @@
 import type {
   AmountScope,
   BidListStatus,
+  ComplaintOutcome,
   BudgetLevel,
   BudgetLineKind,
   EvaluationStatus,
@@ -58,9 +59,21 @@ export type TenderFact = {
   awardedAt: Date | null;
   /** When the award notice was published. Null = not known, never "not published". */
   awardNoticePublishedAt: Date | null;
+  /** Whether the complaints register was checked for this tender. */
+  complaintSearchStatus: SearchStatus;
   sourceDocumentId: string;
   verificationStatus: VerificationStatus;
   bids: BidFact[];
+  complaints: ComplaintFact[];
+};
+
+export type ComplaintFact = {
+  filedAt: Date;
+  /** Null while the complaint is still open. */
+  resolvedAt: Date | null;
+  outcome: ComplaintOutcome;
+  sourceDocumentId: string;
+  sourcePage: string | null;
 };
 
 export type ContractFact = {
@@ -68,6 +81,10 @@ export type ContractFact = {
   supplierName: string;
   /** Supplier identity key (lib/suppliers.ts): the register, or the folded name. */
   supplierKey: string;
+  /** The company's register number, where a document gives one. */
+  supplierRegister: string | null;
+  /** True when that register was looked up in the registry by the company's name. */
+  registerByName: boolean;
   amountMnt: bigint;
   signedAt: Date | null;
   startDate: Date | null;
@@ -129,6 +146,23 @@ export type Corpus = {
    * is not a category of its own.
    */
   contractsByCategoryYear: Map<string, CorpusContract[]>;
+  /**
+   * The published procurement blacklist by register number. `held` says
+   * whether we have the list at all: without it, absence from this map means
+   * nothing, and the blacklist rule must not decide.
+   */
+  blacklist: { held: boolean; byRegister: Map<string, BlacklistFact[]> };
+};
+
+export type BlacklistFact = {
+  supplierRegister: string;
+  supplierName: string;
+  startsAt: Date;
+  /** Null when the published list gives no end date; the bar is then open-ended. */
+  endsAt: Date | null;
+  reason: string | null;
+  sourceDocumentId: string;
+  sourcePage: string | null;
 };
 
 export type CorpusContract = {
@@ -152,6 +186,7 @@ export const EMPTY_CORPUS: Corpus = {
   biddingWindow: new Map(),
   contractsBySupplier: new Map(),
   contractsByCategoryYear: new Map(),
+  blacklist: { held: false, byRegister: new Map() },
 };
 
 /** Case and spacing folded, so "Замын ажил" and "замын  ажил" are one category. */
@@ -161,7 +196,7 @@ export function categoryYearKey(category: string, fiscalYear: number): string {
 
 /** A row a rule's result rests on, so the UI can link its source. */
 export type Evidence = {
-  table: "budget_lines" | "tenders" | "contracts" | "progress_reports";
+  table: "budget_lines" | "tenders" | "contracts" | "progress_reports" | "complaints" | "blacklist";
   /** Human-readable pointer to the row: a tender ID, a date, a supplier. */
   ref: string;
   sourceDocumentId: string;

@@ -5,7 +5,7 @@ import path from "node:path";
 import { parse } from "csv-parse/sync";
 import { afterEach, describe, expect, it } from "vitest";
 import { EXIT } from "@/lib/import/cli";
-import { SHEET_TAB, TABLE_NAMES, type TableName, fileNameOf } from "@/lib/import/tables";
+import { fileNameOf, OPTIONAL_TABLES, SHEET_TAB, TABLE_NAMES, type TableName } from "@/lib/import/tables";
 import { SYNC_EXIT, type SyncDeps, runSyncCli, toCsv } from "@/lib/sync/cli";
 import { type FetchLike, parseServiceAccount, signJwt, tabRange } from "@/lib/sync/google";
 import { DEFAULT_ERRORS_TAB, buildReportRows, formatUlaanbaatarTime } from "@/lib/sync/report";
@@ -18,11 +18,20 @@ const ACCOUNT = {
 };
 const NOW = new Date("2026-11-27T06:05:00Z"); // 14:05 in Ulaanbaatar
 
-/** Each data tab as Google returns it: displayed values, trailing blank cells dropped. */
+/**
+ * Each data tab as Google returns it: displayed values, trailing blank cells
+ * dropped. A directory with no file for an optional tab stands for a sheet
+ * that does not have that tab yet, which is the real sheet today.
+ */
 async function tabsFrom(dir: string): Promise<Record<string, string[][]>> {
   const tabs: Record<string, string[][]> = {};
   for (const table of TABLE_NAMES) {
-    const records: string[][] = parse(await readFile(path.join(dir, fileNameOf(table)), "utf8"), {
+    const text = await readFile(path.join(dir, fileNameOf(table)), "utf8").catch(() => null);
+    if (text === null) {
+      if (!OPTIONAL_TABLES.has(table)) throw new Error(`${dir} has no ${fileNameOf(table)}`);
+      continue;
+    }
+    const records: string[][] = parse(text, {
       bom: true,
       relax_column_count: true,
     });

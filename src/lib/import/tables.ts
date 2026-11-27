@@ -11,7 +11,16 @@ export const TABLE_NAMES = [
   "bids",
   "contracts",
   "progress_reports",
+  "complaints",
+  "blacklist",
 ] as const;
+
+/**
+ * Tabs the sheet may not have yet. A missing file reads as a tab with no
+ * rows, so an import never fails over one; the rules that need it return
+ * "Тооцох боломжгүй" instead. Every other file must be there.
+ */
+export const OPTIONAL_TABLES: ReadonlySet<TableName> = new Set(["complaints", "blacklist"]);
 
 export type TableName = (typeof TABLE_NAMES)[number];
 
@@ -24,6 +33,8 @@ export const SHEET_TAB: Record<TableName, string> = {
   bids: "Bids",
   contracts: "Contracts",
   progress_reports: "Progress",
+  complaints: "Complaints",
+  blacklist: "Blacklist",
 };
 
 /**
@@ -39,6 +50,8 @@ export const EXAMPLE_KEY_COLUMN: Record<TableName, string> = {
   bids: "tender_id",
   contracts: "project_id",
   progress_reports: "project_id",
+  complaints: "tender_id",
+  blacklist: "source_document_id",
 };
 
 /** Marks example rows in the sheet and every name in the fictional sample data. */

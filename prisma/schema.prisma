@@ -96,6 +96,14 @@ enum EvaluationStatus {
 
 /// Whether the PM looked for a kind of record. SEARCHED_NOT_FOUND is a
 /// data-quality note ("looked, not found"), never evidence of wrongdoing.
+/// How a complaint about a tender ended. UNKNOWN = the record does not say.
+enum ComplaintOutcome {
+  UPHELD
+  DISMISSED
+  WITHDRAWN
+  UNKNOWN
+}
+
 enum SearchStatus {
   NOT_SEARCHED
   SEARCHED_NOT_FOUND
@@ -163,6 +171,8 @@ model SourceDocument {
   contractAmendments Contract[]       @relation("ContractAmendmentSource")
   contractHandovers  Contract[]       @relation("ContractHandoverSource")
   progressReports    ProgressReport[]
+  complaints         Complaint[]
+  blacklistEntries   BlacklistEntry[]
 }
 
 model Project {
@@ -251,6 +261,10 @@ model Tender {
   verificationStatus  VerificationStatus
   verifiedAt          DateTime?          @db.Date
   linkNote            String?
+  /// Whether the complaints register was checked for this tender. The
+  /// complaint rules may only decide once it says so: an empty register is
+  /// not the same as one nobody looked at.
+  complaintSearchStatus SearchStatus     @default(NOT_SEARCHED)
   bidListStatus       BidListStatus
   /// Number of bidders stated in a source document. Null = not known.
   reportedBidderCount Int?
@@ -261,8 +275,49 @@ model Tender {
   sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
   bids           Bid[]
   contracts      Contract[]
+  complaints     Complaint[]
 
   @@index([projectId])
+}
+
+/// A complaint lodged about a tender procedure. About the procedure, never
+/// about a named person: the tab holds no complainant.
+model Complaint {
+  id               Int              @id @default(autoincrement())
+  tenderId         String
+  filedAt          DateTime         @db.Date
+  /// Null while the complaint is still open.
+  resolvedAt       DateTime?        @db.Date
+  outcome          ComplaintOutcome
+  sourceDocumentId String
+  sourcePage       String?
+  notes            String?
+
+  tender         Tender         @relation(fields: [tenderId], references: [id])
+  sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
+
+  @@index([tenderId])
+}
+
+/// One entry of the published procurement blacklist: a company barred from
+/// tendering for a period. Companies only; the list names no individuals.
+model BlacklistEntry {
+  id               Int       @id @default(autoincrement())
+  /// Register number of the barred company; the only key a contract is matched on.
+  supplierRegister String
+  /// The name as the published list writes it, for display.
+  supplierName     String
+  startsAt         DateTime  @db.Date
+  /// Null when the published list gives no end date.
+  endsAt           DateTime? @db.Date
+  reason           String?
+  sourceDocumentId String
+  sourcePage       String?
+  notes            String?
+
+  sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
+
+  @@index([supplierRegister])
 }
 
 model Bid {

@@ -20,6 +20,7 @@ import {
   DocType,
   EvaluationStatus,
   MatchMethod,
+  ComplaintOutcome,
   SearchStatus,
   TenderStatus,
   VerificationStatus,
@@ -34,6 +35,7 @@ import {
   enumFieldOr,
   idField,
   optionalAmountField,
+  companyRegisterField,
   optionalCompanyRegisterField,
   optionalDateField,
   optionalDecimalField,
@@ -299,6 +301,7 @@ export const tenderColumns = z.object({
   verification_status: enumField(VerificationStatus),
   verified_at: optionalDateField(),
   link_note: optionalText(),
+  complaint_search_status: enumFieldOr(SearchStatus, "NOT_SEARCHED"),
   bid_list_status: enumFieldOr(BidListStatus, "UNKNOWN"),
   reported_bidder_count: optionalIntField(0, MAX_BIDDERS),
   source_document_id: idField(),
@@ -354,6 +357,7 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
     verificationStatus: r.verification_status,
     verifiedAt: r.verified_at,
     linkNote: r.link_note,
+    complaintSearchStatus: r.complaint_search_status,
     bidListStatus: r.bid_list_status,
     reportedBidderCount: r.reported_bidder_count,
     sourceDocumentId: r.source_document_id,
@@ -545,6 +549,64 @@ export const progressReportRow = progressReportColumns.transform(
 
 // ------------------------------------------------------------------- registry
 
+// ------------------------------------------------- complaints and blacklist
+
+export const complaintColumns = z.object({
+  tender_id: idField(),
+  filed_at: dateField(),
+  resolved_at: optionalDateField(),
+  outcome: enumFieldOr(ComplaintOutcome, "UNKNOWN"),
+  source_document_id: idField(),
+  source_page: pageField(),
+  notes: notesField(),
+});
+
+export const complaintRow = complaintColumns.transform((r, ctx): Prisma.ComplaintCreateManyInput => {
+  if (isBefore(r.resolved_at, r.filed_at)) {
+    issue(ctx, "resolved_at", "is earlier than filed_at");
+  }
+  // An outcome is a decision; a complaint still open cannot have one.
+  if (r.resolved_at === null && r.outcome !== "UNKNOWN") {
+    issue(ctx, "outcome", "is filled in but resolved_at is blank: an unresolved complaint has no outcome yet");
+  }
+  return {
+    tenderId: r.tender_id,
+    filedAt: r.filed_at,
+    resolvedAt: r.resolved_at,
+    outcome: r.outcome,
+    sourceDocumentId: r.source_document_id,
+    sourcePage: r.source_page,
+    notes: r.notes,
+  };
+});
+
+export const blacklistColumns = z.object({
+  supplier_register: companyRegisterField(),
+  supplier_name: requiredText(),
+  starts_at: dateField(),
+  ends_at: optionalDateField(),
+  reason: optionalText(),
+  source_document_id: idField(),
+  source_page: pageField(),
+  notes: notesField(),
+});
+
+export const blacklistRow = blacklistColumns.transform((r, ctx): Prisma.BlacklistEntryCreateManyInput => {
+  if (isBefore(r.ends_at, r.starts_at)) {
+    issue(ctx, "ends_at", "is earlier than starts_at");
+  }
+  return {
+    supplierRegister: r.supplier_register,
+    supplierName: r.supplier_name,
+    startsAt: r.starts_at,
+    endsAt: r.ends_at,
+    reason: r.reason,
+    sourceDocumentId: r.source_document_id,
+    sourcePage: r.source_page,
+    notes: r.notes,
+  };
+});
+
 export const ROW_SCHEMAS = {
   admin_units: adminUnitRow,
   source_documents: sourceDocumentRow,
@@ -554,6 +616,8 @@ export const ROW_SCHEMAS = {
   bids: bidRow,
   contracts: contractRow,
   progress_reports: progressReportRow,
+  complaints: complaintRow,
+  blacklist: blacklistRow,
 } as const satisfies Record<TableName, z.ZodType>;
 
 export const COLUMNS: Record<TableName, readonly string[]> = {
@@ -565,6 +629,8 @@ export const COLUMNS: Record<TableName, readonly string[]> = {
   bids: Object.keys(bidColumns.shape),
   contracts: Object.keys(contractColumns.shape),
   progress_reports: Object.keys(progressReportColumns.shape),
+  complaints: Object.keys(complaintColumns.shape),
+  blacklist: Object.keys(blacklistColumns.shape),
 };
 
 /**
@@ -575,7 +641,7 @@ export const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   projects: ["district_code"],
   bids: ["register_source_document_id"],
   contracts: ["register_source_document_id"],
-  tenders: ["awarded_at", "award_notice_published_at", "category"],
+  tenders: ["awarded_at", "award_notice_published_at", "category", "complaint_search_status"],
   progress_reports: ["paid_amount", "paid_amount_unit", "year_budget_amount", "year_budget_amount_unit"],
 };
 

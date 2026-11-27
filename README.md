@@ -173,11 +173,12 @@ them; `src/lib/signals/score.ts` is the formula.
 | Critical override | one of the six "Чухал дохио" indicators scoring 1 lifts the level to at least "Өндөр" |
 | Levels | 0-19.9 Бага · 20-39.9 Дунд · 40-59.9 Өндөр · 60-100 Маш өндөр |
 
-**24 of the 55 are computed today**; the rest say on `/ersdel` what they
-would need. Twenty-one rules were added for them (`rules.ts`, "Workbook
-indicators" and "Indicators the new sheet columns unlock"): A1.3, A3.3,
-A3.4, A4.1, A4.3, A5.1, B1.3, C1.1, C1.4, D2.2, D3.2, D3.3, D3.4, D3.6,
-E1.1, E1.3, G1.2, G1.3, G1.5, G1.6 and G1.9. Four rules that existed
+**27 of the 55 are computed today**; the rest say on `/ersdel` what they
+would need. Twenty-four rules were added for them (`rules.ts`, "Workbook
+indicators", "Indicators the new sheet columns unlock" and "Indicators the
+Complaints and Blacklist tabs unlock"): A1.3, A3.3, A3.4, A4.1, A4.2, A4.3,
+A5.1, B1.3, C1.1, C1.4, D1.1, D2.2, D3.2, D3.3, D3.4, D3.6, E1.1, E1.3,
+G1.2, G1.3, G1.5, G1.6, G1.8 and G1.9. Four rules that existed
 already score A1.1, A4.3, C1.3 and E1.2. The four data-gap rules of the spec
 and `weak-competition-near-budget` score nothing: the last is C1.1 and E1.1
 together, which the workbook scores apart, and counting it too would weigh
@@ -190,19 +191,63 @@ sample data exercises them.
 
 Two things to know before reading an index:
 
-- **Coverage** is the covered indicators over the 24 a rule can score, and it
+- **Coverage** is the covered indicators over the 27 a rule can score, and it
   is always shown beside the number. Below `MIN_INDEX_COVERAGE` (40%) the
   number is not shown at all: resting on two or three indicators it would
   read as a finding rather than a measurement. The categories and the
   signals are still listed.
-- **The critical override cannot fire yet.** Five of the six critical
-  indicators need a blacklist, a complaints register or company ownership
-  data, and the sixth needs an award-notice date. Until then the override is
-  inert, and `/ersdel` says so.
+- **The critical override works, for two of the six.** D1.1 (the winner was
+  on the blacklist) and A4.2 (signed while a complaint was open) are
+  computed; either scoring 1 lifts a project to at least "Өндөр" whatever
+  the index says, and the card names the indicator that did it. The level
+  shows even where the coverage floor withholds the number, because a
+  blacklisted supplier does not depend on how much else we know. The other
+  four need court records or company ownership data — see "Category D and
+  personal data" below.
 
 `short-bidding-window` now uses the law's own minimums (15 / 21 / 5 working
 days) as the workbook writes them, instead of one working day less; its rule
 version went to 3, so a re-import is needed for it to take effect.
+
+### Sheet tabs for the index
+
+Two optional tabs were added on 2026-11-27 (`OPTIONAL_TABLES` in
+`src/lib/import/tables.ts`): a directory without the file, and a sheet
+without the tab, both read as a tab with no rows, so nothing breaks before
+the team creates them. `pnpm run sync` skips a tab the sheet does not have
+and says so.
+
+| Tab | Holds | Unlocks |
+| --- | ----- | ------- |
+| `Complaints` | one row per complaint about a tender: when it was filed, when it was decided, and how | A4.2 contract signed while a complaint was open (**critical**), G1.8 complaints lodged |
+| `Blacklist` | the published procurement blacklist: register, name, the period barred | D1.1 the winner was barred when it signed (**critical**) |
+
+Two guards sit in the rules rather than the data:
+
+- A contract is matched against the blacklist **on the register number
+  only**. A supplier known by name alone is never matched: a wrong match
+  would say a real company was barred, and no name comparison is good enough
+  to claim that. Where the register itself was looked up in the registry by
+  name, the card says so before the finding.
+- `Tenders.complaint_search_status` (`NOT_SEARCHED`, `SEARCHED_NOT_FOUND`,
+  `FOUND`) says whether anyone checked the complaints register for that
+  tender. Until it says so, A4.2 and G1.8 are not computed: no complaint on
+  record is not the same as no complaint. The importer refuses a tender
+  marked `FOUND` with no complaint row, and one marked `SEARCHED_NOT_FOUND`
+  that has them.
+
+### Category D and personal data
+
+Four of the workbook's D indicators — D1.3 (convictions), D2.1 (bidders
+sharing a director or owner), D2.4 (the consultant who wrote the
+specification) and D2.5 (a winner connected to an official) — need records
+about **named individuals**. The data model holds nothing about private
+individuals today, the submission form is built to keep it that way, and the
+importer rejects anything that looks like a personal register number
+(`src/lib/import/fields.ts`). Building them reverses that, so they are left
+as `needs-data` with that reason on `/ersdel`; it is a decision for the team,
+not a coding task. D1.2 (tax and social-insurance debt) and G1.1 (the
+procurement plan) are about organisations but need datasets we do not have.
 
 ### Sheet columns for the index
 

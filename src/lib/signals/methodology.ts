@@ -9,7 +9,7 @@
  * mapped to an indicator that measures the same thing or, with a note, a
  * nearby one; nothing is mapped by guesswork.
  */
-import { SIGNAL_CONFIG as C } from "./config";
+import { SIGNAL_CONFIG, SIGNAL_CONFIG as C } from "./config";
 
 export type MethodologyEntry = {
   ruleId: string;
@@ -254,6 +254,27 @@ export const METHODOLOGY: MethodologyEntry[] = [
     ruleId: "funding-above-contract",
     formula: "Олгогдсон нийт санхүүжилт нь бүртгэгдсэн гэрээнүүдийн нийт дүнгээс их. Тайлангийн дүн нь тухайн хуанлийн жилийн хуримтлагдсан тоо тул жил бүрийн сүүлийн тайланг авч, жилүүдийг нэмнэ.",
     notComputable: "Гэрээ байхгүй, санхүүжилтийн тайлан байхгүй, эсвэл аль нэг жилийн сүүлийн тайланд олгогдсон дүн бүртгэгдээгүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "supplier-blacklisted",
+    formula: "Гэрээ байгуулсан огноонд гүйцэтгэгчийн улсын бүртгэлийн дугаар хар жагсаалтын хүчинтэй мөрөнд байсан. Зөвхөн бүртгэлийн дугаараар тулгана: нэрээр тулгах нь компанийн нэр хүндэд халдах эрсдэлтэй тул хийхгүй.",
+    notComputable: "Гэрээ байхгүй, хар жагсаалт бүртгэгдээгүй (жагсаалтгүйгээр «байхгүй» гэж хэлэх боломжгүй), гүйцэтгэгчийн бүртгэлийн дугаар байхгүй, эсвэл гэрээний огноо байхгүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "contract-during-complaint",
+    formula: "Гэрээ байгуулсан огноо нь тухайн тендерийн гомдол гаргасан огнооноос хойш бөгөөд түүнийг шийдвэрлэсэн огнооноос өмнө (эсвэл гомдол хараахан шийдэгдээгүй).",
+    notComputable: "Гэрээ байхгүй, тендертэй холбогдоогүй, гэрээний огноо байхгүй, эсвэл тухайн тендерийн гомдлын бүртгэлийг шалгаагүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "tender-complaint",
+    formula: `Тендерт ${SIGNAL_CONFIG.complaintCount.high} ба түүнээс олон гомдол гарсан, эсвэл аль нэг гомдлыг үндэслэлтэй гэж шийдвэрлэсэн (өндөр); нэг гомдол гарсан ч үндэслэлгүй гэж шийдсэн буюу буцаан авсан (дунд).`,
+    notComputable: "Тендер байхгүй, эсвэл гомдлын бүртгэлийг шалгаагүй үед.",
     indicator: null,
     noIndicator: NOT_IN_CARDINAL,
   },

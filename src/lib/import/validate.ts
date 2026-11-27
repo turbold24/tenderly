@@ -26,6 +26,8 @@ export type Dataset = {
   bids: Prisma.BidCreateManyInput[];
   contracts: Prisma.ContractCreateManyInput[];
   progressReports: Prisma.ProgressReportCreateManyInput[];
+  complaints: Prisma.ComplaintCreateManyInput[];
+  blacklist: Prisma.BlacklistEntryCreateManyInput[];
 };
 
 export type ValidationResult =
@@ -88,6 +90,8 @@ export function validateDataset(raw: RawDataset): ValidationResult {
   const bids = parseTable("bids");
   const contracts = parseTable("contracts");
   const progressReports = parseTable("progress_reports");
+  const complaints = parseTable("complaints");
+  const blacklist = parseTable("blacklist");
 
   // ---- unique keys (case-insensitive: "BZD-1" and "bzd-1" would share a URL)
   function checkUnique(table: TableName, column: string, what: string): KeyIndex {
@@ -152,7 +156,16 @@ export function validateDataset(raw: RawDataset): ValidationResult {
   for (const table of ["budget_lines", "tenders", "contracts", "progress_reports"] as const) {
     checkRef(table, "project_id", projectIds, "projects", "project_id");
   }
-  for (const table of ["projects", "budget_lines", "tenders", "bids", "contracts", "progress_reports"] as const) {
+  for (const table of [
+    "projects",
+    "budget_lines",
+    "tenders",
+    "bids",
+    "contracts",
+    "progress_reports",
+    "complaints",
+    "blacklist",
+  ] as const) {
     checkRef(table, "source_document_id", documentIds, "source_documents", "source_document_id");
   }
   checkRef("contracts", "amendment_source_document_id", documentIds, "source_documents", "source_document_id");
@@ -162,6 +175,21 @@ export function validateDataset(raw: RawDataset): ValidationResult {
   }
   checkRef("bids", "tender_id", tenderIds, "tenders", "tender_id");
   checkRef("contracts", "tender_id", tenderIds, "tenders", "tender_id");
+  checkRef("complaints", "tender_id", tenderIds, "tenders", "tender_id");
+
+  // ---- a tender marked FOUND must have the complaints it says were found,
+  // and one marked SEARCHED_NOT_FOUND must have none: the marker and the
+  // rows are two halves of one fact.
+  const complaintsByTender = new Set(complaints.map((c) => c.data.tenderId));
+  for (const t of tenders) {
+    const has = complaintsByTender.has(t.data.id);
+    if (t.data.complaintSearchStatus === "FOUND" && !has) {
+      add("tenders", t.rowNumber, "complaint_search_status", "is FOUND but no row of the Complaints tab names this tender");
+    }
+    if (t.data.complaintSearchStatus === "SEARCHED_NOT_FOUND" && has) {
+      add("tenders", t.rowNumber, "complaint_search_status", "is SEARCHED_NOT_FOUND but the Complaints tab has a row for this tender");
+    }
+  }
 
   // ---- admin unit hierarchy must not loop
   const parentOf = new Map(adminUnits.map((u) => [u.data.code, u.data.parentCode ?? null]));
@@ -366,6 +394,8 @@ export function validateDataset(raw: RawDataset): ValidationResult {
       bids: rows(bids),
       contracts: rows(contracts),
       progressReports: rows(progressReports),
+      complaints: rows(complaints),
+      blacklist: rows(blacklist),
     },
   };
 }
