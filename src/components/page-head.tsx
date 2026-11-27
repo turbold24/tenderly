@@ -5,12 +5,13 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/lib/cx";
+import { card } from "./card";
 
 export function PageHead({ scope, title, id, children }: { scope: string; title: string; id?: string; children?: ReactNode }) {
   return (
     <div className="grid gap-2">
       <p className="m-0 text-caption tracking-wider text-link uppercase">{scope}</p>
-      <h1 id={id} className="m-0 text-h1 sm:text-[32px] sm:leading-10">
+      <h1 id={id} className="m-0 text-h1">
         {title}
       </h1>
       {children}
@@ -24,7 +25,7 @@ export function StatTiles({ children, className }: { children: ReactNode; classN
 
 export function StatTile({ label, value, note, icon: Icon }: { label: string; value: ReactNode; note?: string; icon?: LucideIcon }) {
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-line bg-surface px-4 py-3 shadow-card sm:px-5 sm:py-4">
+    <div className={card("flex items-center gap-4", { pad: "tile" })}>
       {Icon ? (
         <span className="grid size-10 flex-none place-items-center rounded-lg bg-brand-soft text-link">
           <Icon aria-hidden="true" size={20} />

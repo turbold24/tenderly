@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Amount } from "@/components/amount";
 import { Tag } from "@/components/badge";
-import { CARD } from "@/components/card";
+import { card } from "@/components/card";
 import { Link } from "@/components/link";
 import { StatTile, StatTiles } from "@/components/page-head";
 import { Signals } from "@/components/signals";
@@ -69,8 +69,8 @@ export default async function SupplierPage({ params }: Props) {
           ))}
           <li className={CHIP}>{supplier.identity.register ? `РД ${supplier.identity.register}` : NO_REGISTER_SHORT}</li>
         </ul>
-        <h1 className="m-0 text-h1 break-words sm:text-[32px] sm:leading-10">{supplier.name}</h1>
-        <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+        <h1 className="m-0 text-h1 break-words">{supplier.name}</h1>
+        <p className="m-0 max-w-prose text-small text-fg-muted">
           {supplier.identity.register ? `Регистрийн дугаар: ${supplier.identity.register}` : NO_REGISTER}
         </p>
         {supplier.names.length > 1 ? (
@@ -103,11 +103,11 @@ export default async function SupplierPage({ params }: Props) {
               Гэрээ
             </h2>
             {supplier.contracts.length === 0 ? (
-              <p className={`${CARD} m-0 text-fg-muted`}>Энэ нийлүүлэгчид бүртгэгдсэн гэрээ алга.</p>
+              <p className={card("m-0 text-fg-muted")}>Энэ нийлүүлэгчид бүртгэгдсэн гэрээ алга.</p>
             ) : (
               <ul className="m-0 grid list-none gap-3 p-0">
                 {supplier.contracts.map((c) => (
-                  <li key={c.id} className={`${CARD} grid gap-3`}>
+                  <li key={c.id} className={card("grid gap-3")}>
                     <BlockTitle aside={<span className="text-small text-fg-muted">{c.project.id}</span>}>
                       <Link href={`/tusul/${c.project.slug}`}>{c.project.name}</Link>
                     </BlockTitle>
@@ -133,9 +133,9 @@ export default async function SupplierPage({ params }: Props) {
               Оролцсон тендер
             </h2>
             {supplier.bids.length === 0 ? (
-              <p className={`${CARD} m-0 text-fg-muted`}>Энэ нийлүүлэгчийн үнийн санал бүртгэгдээгүй.</p>
+              <p className={card("m-0 text-fg-muted")}>Энэ нийлүүлэгчийн үнийн санал бүртгэгдээгүй.</p>
             ) : (
-              <div className={CARD}>
+              <div className={card()}>
                 <SupplierBidTable bids={supplier.bids} />
               </div>
             )}
@@ -162,22 +162,22 @@ export default async function SupplierPage({ params }: Props) {
 
         <aside className="grid gap-4 lg:sticky lg:top-22">
           <div className="grid gap-2 rounded-xl bg-ink p-5 text-on-ink shadow-card">
-            <p className="m-0 text-caption font-normal text-on-ink/70">Гэрээний нийт дүн</p>
+            <p className="m-0 text-caption font-normal text-on-ink-muted">Гэрээний нийт дүн</p>
             {hasContract ? (
               <>
                 <p className="m-0 text-amount-lg tabular-nums">
                   <Amount value={supplier.contractAmountMnt} size="lg" />
                 </p>
-                <span aria-hidden="true" className="mt-1 block h-2 overflow-hidden rounded-full bg-on-ink/15">
-                  <span className="block h-full rounded-full bg-[#5CC6D0]" style={{ width: `${Math.min(share, 100)}%` }} />
+                <span aria-hidden="true" className="mt-1 block h-2 overflow-hidden rounded-full bg-ink-line">
+                  <span className="block h-full rounded-full bg-brand-on-ink" style={{ width: `${Math.min(share, 100)}%` }} />
                 </span>
-                <p className="m-0 text-caption font-normal text-on-ink/70">Бүртгэгдсэн бүх гэрээний дүнгийн {formatPercent(share)}</p>
+                <p className="m-0 text-caption font-normal text-on-ink-muted">Бүртгэгдсэн бүх гэрээний дүнгийн {formatPercent(share)}</p>
               </>
             ) : (
-              <p className="m-0 text-small text-on-ink/80">Гэрээ бүртгэгдээгүй</p>
+              <p className="m-0 text-small text-on-ink-muted">Гэрээ бүртгэгдээгүй</p>
             )}
           </div>
-          <section aria-labelledby="similar" className={`${CARD} grid gap-2 sm:p-5`}>
+          <section aria-labelledby="similar" className={card("grid gap-2", { pad: "md" })}>
             <h2 id="similar" className="m-0 text-h4">
               Төстэй нэртэй нийлүүлэгч
             </h2>
@@ -244,11 +244,11 @@ function SupplierBidTable({ bids }: { bids: SupplierBid[] }) {
               <Link href={`/tusul/${b.tender.project.slug}`} className="break-words">
                 {b.tender.project.name}
               </Link>
-              <span className="block text-[13px] leading-[18px] font-normal text-fg-muted break-all">
+              <span className="block text-meta text-fg-muted break-all">
                 Тендер: {b.tender.tenderCode ?? b.tender.id}
                 {b.tender.verificationStatus === "UNVERIFIED" ? " · баталгаажаагүй холбоос" : null}
               </span>
-              <span className="block text-[13px] leading-[18px] font-normal">
+              <span className="block text-meta">
                 <SourceLink document={b.sourceDocument} />
               </span>
             </td>

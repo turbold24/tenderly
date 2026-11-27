@@ -41,7 +41,7 @@ export default async function UlaanbaatarPage() {
           <MapPin aria-hidden="true" size={14} className="text-link" /> Улаанбаатар хот · {DISTRICTS.length} дүүрэг
         </p>
         <h1 className="m-0 max-w-[22ch] text-h1 sm:text-display">Улаанбаатарын дүүргүүдийн төсвийн мөр</h1>
-        <p className="m-0 max-w-[60ch] text-fg-muted sm:text-[18px] sm:leading-7">
+        <p className="m-0 max-w-prose text-fg-muted sm:text-lead">
           Tenderly дүүргийн төсвөөр санхүүжих төсөл бүрийн мөнгийг төсөв, тендер, гэрээ, санхүүжилт хүртэл мөрдөж,
           мэдээлэл бүрийг эх баримттай нь холбоно.
         </p>
@@ -88,7 +88,7 @@ export default async function UlaanbaatarPage() {
             <h2 id="articles" className="m-0 text-h2">
               Сүүлийн нийтлэл
             </h2>
-            <p className="m-0 max-w-[65ch] text-small text-fg-muted">Сайтын өгөгдлөөс гаргасан тойм, тайлбар.</p>
+            <p className="m-0 max-w-prose text-small text-fg-muted">Сайтын өгөгдлөөс гаргасан тойм, тайлбар.</p>
           </div>
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {articles.map((article, index) => (

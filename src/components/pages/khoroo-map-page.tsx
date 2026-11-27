@@ -1,5 +1,5 @@
 import { Badge, BadgeList } from "@/components/badge";
-import { CARD } from "@/components/card";
+import { card } from "@/components/card";
 import { KhorooExplorer } from "@/components/khoroo-explorer";
 import { Link } from "@/components/link";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
@@ -30,11 +30,11 @@ export async function KhorooMapPage({ district }: { district: District }) {
   return (
     <div className="grid gap-8">
       <PageHead scope={`${district.name} дүүрэг`} title="Хорооны газрын зураг">
-        <p className="m-0 max-w-[65ch]">
+        <p className="m-0 max-w-prose">
           {district.name} дүүргийн {district.khorooCount} хороонд төслүүд хэрхэн хуваарилагдсаныг харуулна. Хороон дээр дарж тухайн
           хорооны төслүүдийг үзнэ үү.
         </p>
-        <ul className="m-0 grid max-w-[70ch] list-disc gap-1 pl-5 text-small text-fg-muted">
+        <ul className="m-0 grid max-w-prose list-disc gap-1 pl-5 text-small text-fg-muted">
           <li>
             Төслийн хороог төсвийн хавсралтад бичигдсэн төслийн нэрээс уншсан ({placed} / {projects.length} төсөл). Нэрэнд
             хороо бичигдээгүй {unplaced.length} төслийг зурагт оруулаагүй, доор жагсаав.
@@ -71,7 +71,7 @@ export async function KhorooMapPage({ district }: { district: District }) {
           {numbers.map((n) => {
             const rows = byKhoroo.get(n) ?? [];
             return (
-              <li key={n} id={`khoroo-${n}`} className={`${CARD} grid scroll-mt-4 gap-2 target:border-line-strong`}>
+              <li key={n} id={`khoroo-${n}`} className={card("grid scroll-mt-4 gap-2 target:border-line-strong")}>
                 <h3 className="m-0 flex flex-wrap items-baseline justify-between gap-x-3 text-h4">
                   {n}-р хороо
                   <span className="text-small font-normal text-fg-muted tabular-nums">{rows.length} төсөл</span>
@@ -93,11 +93,11 @@ export async function KhorooMapPage({ district }: { district: District }) {
             <h2 id="unplaced" className="m-0 text-h2">
               Хороо тодорхойгүй төсөл
             </h2>
-            <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+            <p className="m-0 max-w-prose text-small text-fg-muted">
               Нэрэнд нь хороо бичигдээгүй. Хороогүй гэсэн үг биш, хороо нь бүртгэгдээгүй байна.
             </p>
           </div>
-          <div className={CARD}>
+          <div className={card()}>
             <ProjectLinks rows={unplaced} />
           </div>
         </section>

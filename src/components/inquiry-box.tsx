@@ -34,7 +34,7 @@ export function InquiryBox({ text }: { text: string }) {
 
   return (
     <details className="group rounded-md border border-line-strong">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center px-3 text-[15px] leading-5 font-semibold text-link underline decoration-1 underline-offset-[3px] hover:decoration-2 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center px-3 text-control text-link underline decoration-1 underline-offset-[3px] hover:decoration-2 [&::-webkit-details-marker]:hidden">
         Энэ талаар лавлах
       </summary>
       <div className="grid gap-3 border-t border-line p-3">

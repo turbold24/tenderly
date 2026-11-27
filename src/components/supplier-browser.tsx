@@ -14,6 +14,8 @@ import { NO_REGISTER_SHORT } from "@/lib/labels";
 import { Amount } from "./amount";
 import { Badge, BadgeList } from "./badge";
 import { SearchField } from "./field";
+import { card } from "./card";
+import { SEGMENTED_ITEM, SEGMENTED_LIST } from "./segmented-control";
 
 export type SupplierItem = {
   key: string;
@@ -34,8 +36,6 @@ export type SupplierItem = {
 
 const ROW_LINK =
   "rounded-[2px] text-fg underline decoration-line-strong decoration-1 underline-offset-[3px] after:absolute after:inset-0 after:content-[''] hover:decoration-link hover:decoration-2";
-const TAB =
-  "inline-flex min-h-9 cursor-pointer items-center rounded-md border-0 bg-transparent px-3 font-[inherit] text-small font-medium text-fg-muted hover:text-fg aria-selected:bg-brand aria-selected:text-on-brand";
 
 export function SupplierBrowser({ contracted, biddersOnly }: { contracted: SupplierItem[]; biddersOnly: SupplierItem[] }) {
   const [tab, setTab] = useState<"contracted" | "bidders">("contracted");
@@ -48,11 +48,11 @@ export function SupplierBrowser({ contracted, biddersOnly }: { contracted: Suppl
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div role="tablist" aria-label="Нийлүүлэгчийн жагсаалт" className="inline-flex rounded-lg border border-line bg-surface p-1">
-          <button type="button" role="tab" id="tab-contracted" aria-selected={tab === "contracted"} aria-controls="panel-contracted" onClick={() => setTab("contracted")} className={TAB}>
+        <div role="tablist" aria-label="Нийлүүлэгчийн жагсаалт" className={SEGMENTED_LIST}>
+          <button type="button" role="tab" id="tab-contracted" aria-selected={tab === "contracted"} aria-controls="panel-contracted" onClick={() => setTab("contracted")} className={SEGMENTED_ITEM}>
             Гэрээтэй ({q ? `${shownContracted.length} / ` : ""}{contracted.length})
           </button>
-          <button type="button" role="tab" id="tab-bidders" aria-selected={tab === "bidders"} aria-controls="panel-bidders" onClick={() => setTab("bidders")} className={TAB}>
+          <button type="button" role="tab" id="tab-bidders" aria-selected={tab === "bidders"} aria-controls="panel-bidders" onClick={() => setTab("bidders")} className={SEGMENTED_ITEM}>
             Зөвхөн үнийн санал ({q ? `${shownBidders.length} / ` : ""}{biddersOnly.length})
           </button>
         </div>
@@ -62,7 +62,7 @@ export function SupplierBrowser({ contracted, biddersOnly }: { contracted: Suppl
       </div>
 
       <section id="panel-contracted" role="tabpanel" aria-labelledby="tab-contracted" hidden={tab !== "contracted"} className="grid gap-3">
-        <p className="m-0 max-w-[75ch] text-small text-fg-muted">
+        <p className="m-0 max-w-prose-wide text-small text-fg-muted">
           Бүртгэгдсэн гэрээний нийт дүнгээр эрэмбэлсэн. Хувь нь бүртгэгдсэн гэрээний нийт дүнд эзлэх хэсэг; бүх гэрээ
           бүртгэгдээгүй тул зах зээлийн хувь биш.
         </p>
@@ -71,7 +71,7 @@ export function SupplierBrowser({ contracted, biddersOnly }: { contracted: Suppl
         ) : shownContracted.length === 0 ? (
           <Empty>Энэ хайлтад тохирох нийлүүлэгч алга.</Empty>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+          <div className={card("overflow-hidden", { pad: "none" })}>
             <div
               aria-hidden="true"
               className="hidden grid-cols-[2.5rem_minmax(0,1fr)_10rem_4rem] gap-4 border-b border-line bg-surface-muted px-6 py-2.5 text-caption tracking-wider text-fg-muted uppercase md:grid"
@@ -117,7 +117,7 @@ export function SupplierBrowser({ contracted, biddersOnly }: { contracted: Suppl
       </section>
 
       <section id="panel-bidders" role="tabpanel" aria-labelledby="tab-bidders" hidden={tab !== "bidders"} className="grid gap-3">
-        <p className="m-0 max-w-[75ch] text-small text-fg-muted">
+        <p className="m-0 max-w-prose-wide text-small text-fg-muted">
           Үнийн саналд нэр нь гарсан боловч гэрээ нь бүртгэгдээгүй {biddersOnly.length} компани. Гэрээ аваагүй гэсэн үг биш,
           гэрээ нь бүртгэгдээгүй байна.
         </p>
@@ -126,7 +126,7 @@ export function SupplierBrowser({ contracted, biddersOnly }: { contracted: Suppl
         ) : (
           <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {shownBidders.map((s) => (
-              <li key={s.key} className="relative grid content-start gap-1 rounded-xl border border-line bg-surface px-4 py-3 shadow-card hover:border-line-strong">
+              <li key={s.key} className={card("relative grid content-start gap-1", { pad: "tile", hover: "line" })}>
                 <Name supplier={s} />
                 <Meta supplier={s} />
               </li>
@@ -139,7 +139,7 @@ export function SupplierBrowser({ contracted, biddersOnly }: { contracted: Suppl
 }
 
 function Empty({ children }: { children: string }) {
-  return <p className="m-0 rounded-xl border border-line bg-surface p-4 text-fg-muted shadow-card sm:p-6">{children}</p>;
+  return <p className={card("m-0 text-fg-muted")}>{children}</p>;
 }
 
 function Name({ supplier: s }: { supplier: SupplierItem }) {

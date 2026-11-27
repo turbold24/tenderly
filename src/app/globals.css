@@ -53,11 +53,16 @@
   --color-not-searched-border: var(--not-searched-border);
   --color-not-searched-text: var(--not-searched-text);
   --font-sans: var(--font-manrope), system-ui, sans-serif;
-  --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
   --color-ink: var(--ink);
   --color-on-ink: var(--on-ink);
+  --color-on-ink-muted: var(--on-ink-muted);
+  --color-ink-line: var(--ink-line);
+  --color-brand-on-ink: var(--brand-on-ink);
   --shadow-card: var(--shadow-card);
+  --shadow-float: var(--shadow-float);
+  --ease-standard: var(--ease-standard);
+  --ease-overshoot: var(--ease-overshoot);
 }
 
 @theme {
@@ -89,6 +94,21 @@
   --text-caption--line-height: 16px;
   --text-caption--font-weight: 600;
   --text-caption--letter-spacing: 0.01em;
+  /* Below the handoff's scale: secondary facts under a value (13px), and the smallest labels (11px). */
+  --text-meta: 13px;
+  --text-meta--line-height: 18px;
+  --text-meta--font-weight: 400;
+  --text-micro: 11px;
+  --text-micro--line-height: 16px;
+  --text-micro--font-weight: 600;
+  /* Button, tab and other control labels. */
+  --text-control: 15px;
+  --text-control--line-height: 20px;
+  --text-control--font-weight: 600;
+  /* The introduction under a page heading, from 640px. */
+  --text-lead: 18px;
+  --text-lead--line-height: 28px;
+  --text-lead--font-weight: 400;
   --text-amount-lg: 24px;
   --text-amount-lg--line-height: 30px;
   --text-amount-lg--font-weight: 700;
@@ -100,11 +120,18 @@
   --text-amount-sm--line-height: 20px;
   --text-amount-sm--font-weight: 600;
   --container-page: 1280px;
+  /* Running text: max-w-prose is Tailwind's 65ch; the wide measure is for text beside figures. */
+  --container-prose-wide: 75ch;
   /* Home page only, from 640px: the hero heading and the headline budget total. Not in design/tenderly. */
   --text-display: 40px;
   --text-display--line-height: 46px;
   --text-display--font-weight: 700;
   --text-display--letter-spacing: -0.02em;
+  /* The home hero heading from 1024px. */
+  --text-display-lg: 48px;
+  --text-display-lg--line-height: 56px;
+  --text-display-lg--font-weight: 700;
+  --text-display-lg--letter-spacing: -0.02em;
   --text-amount-xl: 36px;
   --text-amount-xl--line-height: 42px;
   --text-amount-xl--font-weight: 700;
@@ -182,7 +209,6 @@
   --not-searched-bg: var(--surface);
   --not-searched-border: var(--border-strong);
   --not-searched-text: var(--text-muted);
-  --shadow-sm: 0 1px 2px rgba(14, 21, 22, 0.08);
   --shadow-md: 0 8px 24px rgba(14, 21, 22, 0.14);
 }
 
@@ -195,25 +221,47 @@
   --space-6: 24px;
   --space-8: 32px;
   --space-12: 48px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-full: 9999px;
   --border-width-1: 1px;
   --border-width-2: 2px;
-  --screen-sm: 640px;
-  --screen-md: 768px;
-  --screen-lg: 1024px;
-  --tap-min: 44px;
-  --container-max: 1120px;
 }
 
-/* Added with the redesign, not in design/tenderly/tokens.css: the dark footer
-   surface and the soft card shadow. */
+/* Added with the redesign: the dark (ink) surface of the footer and the figure cards, the soft card shadow,
+   the shadow of what floats over the page, motion and layers. */
 :root {
   --ink: #13262A;
   --on-ink: #F2F5F5;
+  /* Secondary text and hairlines on ink: on-ink at 75% and at 15%, as solid colours. */
+  --on-ink-muted: #BAC1C2;
+  --ink-line: #344548;
+  /* The brand colour on ink: the logo's on-dark teal. */
+  --brand-on-ink: #5CC6D0;
   --shadow-card: 0 1px 2px rgba(14, 21, 22, 0.04), 0 4px 16px -8px rgba(14, 21, 22, 0.1);
+  --shadow-float: 0 24px 70px -24px rgba(14, 21, 22, 0.28), 0 4px 16px -8px rgba(14, 21, 22, 0.1);
+
+  /* Motion. Three durations and two curves cover hover, press and open/close; the choreographed pieces
+     (splash, ticker, empty-state drawings) keep their own timings. */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 350ms;
+  --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-overshoot: cubic-bezier(0.2, 1.6, 0.4, 1);
+
+  /* Layers, lowest first. */
+  --z-raised: 10;
+  --z-dropdown: 20;
+  --z-header: 30;
+  --z-popover: 30;
+  --z-notice: 40;
+  --z-overlay: 50;
+  --z-splash: 60;
+}
+
+/* The page heading grows from 640px. */
+@media (min-width: 640px) {
+  :root {
+    --text-h1: 32px;
+    --text-h1--line-height: 40px;
+  }
 }
 
 /* ------------------------------------------------------------------------
@@ -299,7 +347,7 @@
   /* ---------- Select ---------- */
   /* The list of a SelectField (Radix) fades in under its trigger. */
   @media (prefers-reduced-motion: no-preference) {
-    .td-select-pop[data-state="open"] { animation: td-select-in 120ms ease-out; }
+    .td-select-pop[data-state="open"] { animation: td-select-in var(--duration-fast) ease-out; }
   }
   @keyframes td-select-in { from { opacity: 0; transform: translateY(-4px); } }
 
@@ -334,11 +382,11 @@
   .td-nav__bar::after { content: ""; position: absolute; right: 0; top: 0; width: 6px; height: 6px; background: var(--brand); }
   /* Hidden for the first 120ms, then it runs fast and slows towards 85% of the width. */
   .td-nav[data-phase="loading"] .td-nav__bar { opacity: 1; transform: translateX(-15%); transition: transform 8s cubic-bezier(0.1, 0.7, 0.2, 1) 120ms, opacity 0s 120ms; }
-  .td-nav[data-phase="done"] .td-nav__bar { opacity: 0; transform: none; transition: transform 200ms ease-out, opacity 200ms ease-in 200ms; }
+  .td-nav[data-phase="done"] .td-nav__bar { opacity: 0; transform: none; transition: transform var(--duration-base) ease-out, opacity var(--duration-base) ease-in var(--duration-base); }
   /* Less motion: the line appears at its resting length and fades, without travelling. */
   @media (prefers-reduced-motion: reduce) {
     .td-nav[data-phase="loading"] .td-nav__bar { transition: opacity 0s 120ms, transform 0s 120ms; }
-    .td-nav[data-phase="done"] .td-nav__bar { transform: translateX(-15%); transition: opacity 200ms ease-in; }
+    .td-nav[data-phase="done"] .td-nav__bar { transform: translateX(-15%); transition: opacity var(--duration-base) ease-in; }
   }
 
   /* ---------- Notice bar: newest articles' titles ---------- */
@@ -366,13 +414,13 @@
   /* ---------- Home page: entrance motion ---------- */
   /* Blocks rise once on load, staggered by --i; chart bars grow from the left. Off when the reader asks for less motion. */
   @media (prefers-reduced-motion: no-preference) {
-    .td-rise { animation: td-rise 480ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
-    .td-grow { transform-origin: left center; animation: td-grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(240ms + var(--i, 0) * 70ms); }
+    .td-rise { animation: td-rise 480ms var(--ease-standard) both; animation-delay: calc(var(--i, 0) * 70ms); }
+    .td-grow { transform-origin: left center; animation: td-grow 700ms var(--ease-standard) both; animation-delay: calc(240ms + var(--i, 0) * 70ms); }
     /* While the startup splash covers the page, the entrance waits for it to lift. */
     html[data-splash="on"] .td-rise { animation-delay: calc(1850ms + var(--i, 0) * 70ms); }
     html[data-splash="on"] .td-grow { animation-delay: calc(2090ms + var(--i, 0) * 70ms); }
     /* The chat launcher pops in with a small overshoot. No forwards fill: its hover scale must still apply. */
-    .td-launcher-in { animation: td-launcher-in 450ms cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
+    .td-launcher-in { animation: td-launcher-in 450ms var(--ease-overshoot) backwards; }
     html[data-splash="on"] .td-launcher-in { animation-delay: 1850ms; }
   }
   @keyframes td-launcher-in { from { opacity: 0; transform: scale(0); } }
@@ -390,7 +438,7 @@
     background-repeat: no-repeat;
     background-position: 0 100%, 0 calc(100% - 2px);
     background-size: 0 0, 0 2px;
-    transition: background-size 350ms cubic-bezier(0.5, 0, 0.2, 1), background-position 350ms cubic-bezier(0.5, 0, 0.2, 1);
+    transition: background-size var(--duration-slow) cubic-bezier(0.5, 0, 0.2, 1), background-position var(--duration-slow) cubic-bezier(0.5, 0, 0.2, 1);
   }
   .td-line:has(:focus-visible) :is(h2, h3, h4) a { background-position: 100% 100%, 0 calc(100% - 2px); background-size: 6px 6px, calc(100% - 6px) 2px; }
   @media (hover: hover) {
@@ -423,7 +471,7 @@
     .td-empty--scan[data-seen] .td-empty__doc { animation: td-empty-in 350ms both; }
     .td-empty--scan[data-seen] .td-empty__doc line { animation: td-empty-dim 500ms both; animation-delay: calc(550ms + var(--i) * 200ms); }
     .td-empty--scan[data-seen] .td-empty__scanline { animation: td-empty-scan 1100ms cubic-bezier(0.5, 0, 0.3, 1) 400ms both; }
-    .td-empty--stop[data-seen] .td-empty__line { transform-box: fill-box; transform-origin: left; animation: td-empty-grow 450ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i) * 120ms); }
+    .td-empty--stop[data-seen] .td-empty__line { transform-box: fill-box; transform-origin: left; animation: td-empty-grow 450ms var(--ease-standard) both; animation-delay: calc(var(--i) * 120ms); }
     .td-empty--stop[data-seen] .td-empty__dot { animation: td-empty-in 10ms 750ms both, td-empty-blink 700ms steps(1) 750ms 2; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -441,7 +489,7 @@
      crosses it from left to right. CSS only: pressing puts the band at the left edge with no transition, and
      letting go sends it back to its resting place beyond the right edge, with one. The band is behind the
      label (z-index -1 inside the button's own stacking context). */
-  .td-press { position: relative; isolation: isolate; overflow: hidden; transition: scale 200ms ease-out; }
+  .td-press { position: relative; isolation: isolate; overflow: hidden; transition: scale var(--duration-base) ease-out; }
   .td-press::before { content: ""; position: absolute; inset-block: 0; left: 0; z-index: -1; width: 55%; background: color-mix(in oklab, var(--brand-hover), var(--text) 35%); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); transform: translateX(200%); transition: transform 500ms cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none; }
   .td-press:active { scale: 0.96; transition-duration: 60ms; }
   .td-press:active::before { transform: translateX(-110%); transition: none; }
@@ -456,7 +504,7 @@
      data-gap colour, the look of "information missing". A brand scan line crosses it and leaves the name solid
      behind it, the outline goes, and the full stop is stamped in: confirmed. CSS only, so it also plays and
      lifts without JavaScript. Not shown when the reader asks for less motion. */
-  .td-splash { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--bg); animation: td-splash-out 240ms ease-in 2000ms both; }
+  .td-splash { position: fixed; inset: 0; z-index: var(--z-splash); display: grid; place-items: center; background: var(--bg); animation: td-splash-out 240ms ease-in 2000ms both; }
   .td-splash svg { display: block; width: min(62vw, 280px); overflow: visible; }
   .td-splash__outline { fill: none; stroke: var(--tone-gap-border); stroke-width: 0.7; stroke-dasharray: 1.6 1.4; animation: td-splash-in 400ms both, td-splash-gone 250ms 1350ms forwards; }
   .td-splash__name { fill: var(--text); animation: td-splash-fill 750ms cubic-bezier(0.5, 0, 0.3, 1) 600ms both; }

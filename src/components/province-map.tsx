@@ -165,7 +165,7 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
                   onMouseEnter={() => setSelectedSlug(p.slug)}
                   onFocus={() => setSelectedSlug(p.slug)}
                   style={at}
-                  className="absolute top-0 left-(--x) z-10 inline-flex min-h-11 -translate-x-1/2 -translate-y-full items-center gap-2 rounded-lg border border-brand-border bg-surface px-3 text-small font-semibold whitespace-nowrap text-link no-underline shadow-md hover:bg-brand-soft sm:top-(--y) sm:translate-x-0"
+                  className="absolute top-0 left-(--x) z-(--z-raised) inline-flex min-h-11 -translate-x-1/2 -translate-y-full items-center gap-2 rounded-lg border border-brand-border bg-surface px-3 text-small font-semibold whitespace-nowrap text-link no-underline shadow-md hover:bg-brand-soft sm:top-(--y) sm:translate-x-0"
                 >
                   <span>
                     {p.name} <span className="font-normal text-fg-muted tabular-nums">· {p.projectCount} төсөл</span>
@@ -191,11 +191,11 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
               )}
             >
               <span className="font-semibold">{selected.label}</span>
-              <span className="text-on-ink/75">{NO_DATA}</span>
+              <span className="text-on-ink-muted">{NO_DATA}</span>
             </p>
           ) : null}
         </div>
-        <p className="m-0 max-w-[80ch] text-caption text-fg-muted">
+        <p className="m-0 max-w-prose-wide text-caption text-fg-muted">
           Аймгийн хил: Natural Earth, нийтийн өмч. Хялбаршуулсан ерөнхий зураглал; албан ёсны хилийн тодорхойлолт биш.
         </p>
       </div>

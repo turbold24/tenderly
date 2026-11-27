@@ -11,7 +11,7 @@ import { cx } from "@/lib/cx";
 import { STATES } from "@/lib/states";
 import { NO_INFO } from "@/lib/steps";
 import { Badge } from "./badge";
-import { CARD } from "./card";
+import { card } from "./card";
 import { EmptyArt } from "./empty-art";
 
 export function StepCard({ number, title, anchor, state, children }: {
@@ -24,10 +24,10 @@ export function StepCard({ number, title, anchor, state, children }: {
 }) {
   const headingId = `${anchor}-title`;
   return (
-    <article id={anchor} aria-labelledby={headingId} className={cx(CARD, "grid scroll-mt-4 content-start gap-4")}>
+    <article id={anchor} aria-labelledby={headingId} className={card("grid scroll-mt-4 content-start gap-4")}>
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="grid gap-0.5">
-          <p className="m-0 text-[12px] leading-4 font-semibold tracking-[0.04em] text-fg-muted">{number}-р шат</p>
+          <p className="m-0 text-caption tracking-wider text-fg-muted">{number}-р шат</p>
           <h3 id={headingId} className="m-0 text-h3">
             {title}
           </h3>
@@ -67,7 +67,7 @@ function EmptyState({ state }: { state: SearchStatus | null }) {
     <div className={cx("grid grid-cols-[20px_minmax(0,1fr)] gap-3 rounded-md border bg-surface-muted p-4 sm:grid-cols-[20px_minmax(0,1fr)_auto] sm:items-center sm:gap-x-4", box)}>
       <Icon aria-hidden="true" size={20} className={cx("mt-px sm:self-start", icon)} />
       <div>
-        <p className="m-0 text-[15px] leading-[22px] font-semibold">{label}</p>
+        <p className="m-0 text-h4">{label}</p>
         <p className="mt-0.5 mb-0 text-small text-fg-muted">{text}</p>
       </div>
       <EmptyArt kind={key} className="col-start-2 sm:col-start-3" />

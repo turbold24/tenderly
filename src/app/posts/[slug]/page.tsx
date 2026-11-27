@@ -50,8 +50,8 @@ export default async function ArticlePage({ params }: Props) {
             {scope}
             {article.isFixture ? " · Жишээ нийтлэл" : ""}
           </p>
-          <h1 className="m-0 text-[30px] leading-[1.3] font-extrabold break-words sm:text-[36px]">{article.title}</h1>
-          <p className="m-0 text-[18px] leading-7 text-fg-muted">{article.excerpt}</p>
+          <h1 className="m-0 text-h1 font-extrabold break-words sm:text-display">{article.title}</h1>
+          <p className="m-0 text-lead text-fg-muted">{article.excerpt}</p>
           <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line pt-2 pb-6 text-caption font-normal text-fg-muted">
             <span className="font-semibold text-fg">{article.author?.name ?? "Tenderly"}</span>
             <time dateTime={article.publishedAt} className="tabular-nums">
@@ -101,7 +101,7 @@ export default async function ArticlePage({ params }: Props) {
 
         {related.length > 0 ? (
           <section aria-labelledby="related" className="grid gap-2 border-t border-line pt-8">
-            <h2 id="related" className="m-0 text-[18px] leading-7 font-bold">
+            <h2 id="related" className="m-0 text-h3 font-bold">
               Мөн унших
             </h2>
             <ul className="m-0 list-none divide-y divide-line p-0">

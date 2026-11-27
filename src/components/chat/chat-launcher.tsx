@@ -168,8 +168,8 @@ export function ChatLauncher() {
       aria-label={CHAT.title}
       inert={!open}
       className={cx(
-        "fixed inset-0 z-50 flex origin-bottom-right flex-col overflow-hidden bg-bg text-fg sm:inset-auto sm:right-6 sm:bottom-[5.75rem] sm:h-[min(43rem,calc(100dvh-7.25rem))] sm:w-[27rem] sm:rounded-2xl sm:border sm:border-line",
-        "motion-safe:duration-250 motion-safe:ease-[cubic-bezier(0.2,1.2,0.4,1)]",
+        "fixed inset-0 z-(--z-overlay) flex origin-bottom-right flex-col overflow-hidden bg-bg text-fg sm:inset-auto sm:right-6 sm:bottom-[5.75rem] sm:h-[min(43rem,calc(100dvh-7.25rem))] sm:w-[27rem] sm:rounded-2xl sm:border sm:border-line",
+        "motion-safe:duration-(--duration-base) motion-safe:ease-standard",
         // Visibility waits for the fade only on the way out: on the way in the panel must be visible at once, to take focus.
         open ? "motion-safe:transition-[opacity,scale]" : "invisible scale-75 opacity-0 motion-safe:transition-[opacity,scale,visibility]",
         FLOAT_SHADOW,
@@ -180,11 +180,11 @@ export function ChatLauncher() {
         <div className="grid min-w-0 flex-1 gap-0.5">
           <div className="flex items-center gap-2">
             <h2 className="m-0 truncate text-small font-bold">{CHAT.title}</h2>
-            <span className="rounded-full border border-line px-1.5 py-0.5 text-[10px] leading-3 font-semibold tracking-wider text-fg-muted uppercase">
+            <span className="rounded-full border border-line px-1.5 py-0.5 text-micro leading-3 tracking-wider text-fg-muted uppercase">
               {CHAT.trial}
             </span>
           </div>
-          <p className="m-0 flex items-center gap-1.5 text-[12px] leading-4 text-fg-muted">
+          <p className="m-0 flex items-center gap-1.5 text-caption font-normal text-fg-muted">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
             {CHAT.subtitle}
           </p>
@@ -279,10 +279,10 @@ export function ChatLauncher() {
             rows={2}
             maxLength={CHAT_LIMITS.questionChars}
             placeholder={CHAT.placeholder}
-            className="box-border block min-h-[4.5rem] w-full resize-none rounded-xl border-0 bg-transparent px-3.5 py-3 font-[inherit] text-[15px] leading-6 text-fg placeholder:text-fg-muted focus-visible:outline-none"
+            className="box-border block min-h-[4.5rem] w-full resize-none rounded-xl border-0 bg-transparent px-3.5 py-3 font-[inherit] text-body text-fg placeholder:text-fg-muted focus-visible:outline-none"
           />
           <div className="flex items-center justify-between gap-3 px-3 pb-2.5">
-            <span className="text-[12px] leading-4 text-fg-muted">
+            <span className="text-caption font-normal text-fg-muted">
               <kbd className="font-[inherit] font-medium text-fg">Enter</kbd> — {CHAT.enterHint}
               {left <= 100 ? <span className="ml-3 tabular-nums">{left}</span> : null}
             </span>
@@ -297,7 +297,7 @@ export function ChatLauncher() {
             </button>
           </div>
         </div>
-        <p className="m-0 text-center text-[12px] leading-4 text-fg-muted">{CHAT.caution}</p>
+        <p className="m-0 text-center text-caption font-normal text-fg-muted">{CHAT.caution}</p>
       </form>
     </section>
     <button
@@ -309,8 +309,8 @@ export function ChatLauncher() {
       aria-label={open ? CHAT.close : CHAT.open}
       title={open ? CHAT.close : CHAT.open}
       className={cx(
-        "td-launcher-in fixed right-4 bottom-4 z-50 size-12 cursor-pointer rounded-full border-0 bg-brand text-on-brand hover:bg-brand-hover sm:right-6 sm:bottom-6 sm:size-14",
-        "motion-safe:transition-[scale,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.2,1.6,0.4,1)] motion-safe:hover:scale-110 motion-safe:active:scale-90",
+        "td-launcher-in fixed right-4 bottom-4 z-(--z-overlay) size-12 cursor-pointer rounded-full border-0 bg-brand text-on-brand hover:bg-brand-hover sm:right-6 sm:bottom-6 sm:size-14",
+        "motion-safe:transition-[scale,background-color] motion-safe:duration-(--duration-base) motion-safe:ease-overshoot motion-safe:hover:scale-110 motion-safe:active:scale-90",
         // On a phone the open panel fills the screen; its header closes it.
         open && "max-sm:hidden",
         FLOAT_SHADOW,
@@ -328,10 +328,10 @@ export function ChatLauncher() {
 }
 
 /** The launcher's two icons sit on top of each other; one turns into the other. */
-const LAUNCHER_ICON = "absolute inset-0 flex items-center justify-center motion-safe:transition-[opacity,rotate,scale] motion-safe:duration-200";
+const LAUNCHER_ICON = "absolute inset-0 flex items-center justify-center motion-safe:transition-[opacity,rotate,scale] motion-safe:duration-(--duration-base)";
 
 /** Soft and wide: the launcher and the panel float above the page. */
-const FLOAT_SHADOW = "shadow-[0_24px_70px_-24px_rgba(14,21,22,0.28),0_4px_16px_-8px_rgba(14,21,22,0.1)]";
+const FLOAT_SHADOW = "shadow-float";
 
 /** One per example question, in CHAT.examples order. */
 const EXAMPLE_ICONS = [TrendingUp, FileQuestion, Building2];
@@ -344,8 +344,8 @@ function AssistantMark({ large = false }: { large?: boolean }) {
   return (
     <span aria-hidden="true" className={cx("flex flex-none items-center justify-center bg-ink", large ? "size-11 rounded-xl" : "size-9 rounded-lg")}>
       <svg viewBox="0 0 32 32" className={large ? "size-8" : "size-6"}>
-        <path d="M6 6h16v4h-6v16h-4V10H6z" fill="#F2F5F5" />
-        <path d="M22 22h4v4h-4z" fill="#5CC6D0" />
+        <path d="M6 6h16v4h-6v16h-4V10H6z" className="fill-on-ink" />
+        <path d="M22 22h4v4h-4z" className="fill-brand-on-ink" />
       </svg>
     </span>
   );

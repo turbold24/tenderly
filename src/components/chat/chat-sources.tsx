@@ -16,7 +16,7 @@ const ROW =
 export function ChatSources({ sources }: { sources: ChatSource[] }) {
   return (
     <section aria-label={CHAT.sourcesTitle} className="mt-1 grid min-w-0 gap-2 rounded-xl border border-line bg-surface-muted p-3">
-      <p className="m-0 flex items-center gap-1.5 text-[11px] leading-4 font-semibold tracking-wider text-fg-muted uppercase">
+      <p className="m-0 flex items-center gap-1.5 text-micro tracking-wider text-fg-muted uppercase">
         <FileText aria-hidden="true" size={14} className="text-link" />
         {CHAT.sourcesTitle}
         <span className="ml-auto tabular-nums">{sources.length}</span>

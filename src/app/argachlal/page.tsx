@@ -2,7 +2,7 @@ import { CircleCheck } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/badge";
-import { CARD } from "@/components/card";
+import { card } from "@/components/card";
 import { DataTabs } from "@/components/data-tabs";
 import { Link } from "@/components/link";
 import { PageHead } from "@/components/page-head";
@@ -48,7 +48,7 @@ export default function MethodologyPage() {
     <div className="grid gap-8">
       <DataTabs current="/argachlal" />
       <PageHead scope="Өгөгдлийн тухай" title="Аргачлал">
-        <p className="m-0 max-w-[65ch]">
+        <p className="m-0 max-w-prose">
           Tenderly-ийн дохио бүр юуг юутай харьцуулдаг, ямар босготой, хэзээ тооцох боломжгүй болдог, олон улсын аль
           үзүүлэлттэй харгалздагийг энд жагсаав.
         </p>
@@ -57,7 +57,7 @@ export default function MethodologyPage() {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <div className="grid min-w-0 gap-8">
-          <section aria-labelledby="principles" className={`${CARD} grid gap-4`}>
+          <section aria-labelledby="principles" className={card("grid gap-4")}>
             <h2 id="principles" className="m-0 scroll-mt-4 text-h3">
               Баримтлах зарчим
             </h2>
@@ -65,7 +65,7 @@ export default function MethodologyPage() {
               {PRINCIPLES.map((p) => (
                 <li key={p} className="flex gap-3">
                   <CircleCheck aria-hidden="true" size={18} className="mt-[3px] flex-none text-link" />
-                  <span className="max-w-[70ch]">{p}</span>
+                  <span className="max-w-prose">{p}</span>
                 </li>
               ))}
             </ul>
@@ -82,7 +82,7 @@ export default function MethodologyPage() {
                   <p className="m-0 text-small text-fg-muted">{CATEGORY_NOTE[category]}</p>
                 </div>
                 {entries.map((m) => (
-                  <article key={m.ruleId} id={m.ruleId} className={`${CARD} grid scroll-mt-4 gap-4`}>
+                  <article key={m.ruleId} id={m.ruleId} className={card("grid scroll-mt-4 gap-4")}>
                     <div className="flex items-start gap-3">
                       <span aria-hidden="true" className={cx("grid size-9 flex-none place-items-center rounded-lg border", tone)}>
                         <Icon size={18} />
@@ -120,11 +120,11 @@ export default function MethodologyPage() {
           })}
 
           {assistant ? (
-            <section aria-labelledby="assistant" className={`${CARD} grid gap-3`}>
+            <section aria-labelledby="assistant" className={card("grid gap-3")}>
               <h2 id="assistant" className="m-0 scroll-mt-4 text-h3">
                 «{CHAT.title}» туслах
               </h2>
-              <ul className="m-0 grid max-w-[75ch] list-disc gap-2 pl-5">
+              <ul className="m-0 grid max-w-prose-wide list-disc gap-2 pl-5">
                 <li>Туслах нь хиймэл оюун. Асуулт бүрд сайтын өгөгдлийн сангаас хайлт хийж, олдсон бүртгэлээс хариулт бэлтгэнэ; өөр мэдээлэл ашиглахгүй.</li>
                 <li>Тоо, нийлбэр, эрэмбийг програм тооцдог, хиймэл оюун зөвхөн үгээр илэрхийлнэ. Хариултын доорх холбоос нь хайлтад уншсан бүртгэл юм.</li>
                 <li>Хариулт алдаатай байж болно. Холбоосоор орж эх сурвалжаас нь шалгаарай. {DISCLAIMER}</li>
@@ -137,7 +137,7 @@ export default function MethodologyPage() {
             <h2 id="reference" className="m-0 scroll-mt-4 text-h4">
               Харьцуулсан эх сурвалж
             </h2>
-            <p className="m-0 max-w-[75ch]">
+            <p className="m-0 max-w-prose-wide">
               Үзүүлэлтийн код, нэрийг Open Contracting Partnership-ийн{" "}
               <Link href="https://cardinal.readthedocs.io/en/latest/cli/indicators/index.html" external>
                 Cardinal
@@ -151,7 +151,7 @@ export default function MethodologyPage() {
           </section>
         </div>
 
-        <nav aria-label="Энэ хуудсанд" className={`${CARD} hidden gap-4 lg:sticky lg:top-22 lg:grid lg:p-5`}>
+        <nav aria-label="Энэ хуудсанд" className={card("hidden gap-4 lg:sticky lg:top-22 lg:grid", { pad: "md" })}>
           <p className="m-0 text-caption tracking-wider text-fg-muted uppercase">Энэ хуудсанд</p>
           <a href="#principles" className={TOC_LINK}>
             Баримтлах зарчим
@@ -193,7 +193,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
       <dt className="text-small text-fg-muted">{label}</dt>
-      <dd className="m-0 max-w-[70ch]">{children}</dd>
+      <dd className="m-0 max-w-prose">{children}</dd>
     </>
   );
 }

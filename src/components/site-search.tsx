@@ -27,7 +27,7 @@ const PER_KIND = 5;
 /** Kinds of work, never a supplier's name: the search must not point at one company. */
 const SUGGESTIONS = ["Авто зам", "Тохижилт"];
 
-const KBD = "rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg";
+const KBD = "rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-micro font-normal text-fg";
 const SHORTCUT =
   "flex min-h-11 items-center gap-3 rounded-xl border border-line p-3 text-fg no-underline hover:border-brand-border hover:bg-brand-soft";
 
@@ -174,7 +174,7 @@ export function SiteSearch() {
                 setQuery(e.target.value);
                 setActive(0);
               }}
-              className="box-border min-h-12 w-full border-0 bg-transparent pr-4 pl-11 font-[inherit] text-[16px] leading-6 text-fg placeholder:text-fg-muted placeholder:opacity-100 sm:pl-13"
+              className="box-border min-h-12 w-full border-0 bg-transparent pr-4 pl-11 font-[inherit] text-body text-fg placeholder:text-fg-muted placeholder:opacity-100 sm:pl-13"
             />
           </form>
 

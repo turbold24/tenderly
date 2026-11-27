@@ -54,6 +54,16 @@
   --font-sans: var(--font-manrope), system-ui, sans-serif;
   --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
+  /* Added by the app. */
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-on-ink-muted: var(--on-ink-muted);
+  --color-ink-line: var(--ink-line);
+  --color-brand-on-ink: var(--brand-on-ink);
+  --shadow-card: var(--shadow-card);
+  --shadow-float: var(--shadow-float);
+  --ease-standard: var(--ease-standard);
+  --ease-overshoot: var(--ease-overshoot);
 }
 
 @theme {
@@ -93,5 +103,32 @@
   --text-amount-sm: 14px;
   --text-amount-sm--line-height: 20px;
   --text-amount-sm--font-weight: 600;
-  --container-page: 1120px;
+  --container-page: 1280px;
+  /* Added by the app. The h1 grows to 32/40 from 640px: globals.css sets --text-h1 in a media query. */
+  --radius-xl: 16px;
+  --container-prose-wide: 75ch;
+  --text-lead: 18px;
+  --text-lead--line-height: 28px;
+  --text-lead--font-weight: 400;
+  --text-meta: 13px;
+  --text-meta--line-height: 18px;
+  --text-meta--font-weight: 400;
+  --text-micro: 11px;
+  --text-micro--line-height: 16px;
+  --text-micro--font-weight: 600;
+  --text-control: 15px;
+  --text-control--line-height: 20px;
+  --text-control--font-weight: 600;
+  --text-amount-xl: 36px;
+  --text-amount-xl--line-height: 42px;
+  --text-amount-xl--font-weight: 700;
+  --text-amount-xl--letter-spacing: -0.02em;
+  --text-display: 40px;
+  --text-display--line-height: 46px;
+  --text-display--font-weight: 700;
+  --text-display--letter-spacing: -0.02em;
+  --text-display-lg: 48px;
+  --text-display-lg--line-height: 56px;
+  --text-display-lg--font-weight: 700;
+  --text-display-lg--letter-spacing: -0.02em;
 }

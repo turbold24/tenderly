@@ -116,7 +116,7 @@ export function SiteNav() {
             id="site-menu"
             aria-label="Үндсэн цэс"
             hidden={!open}
-            className="absolute inset-x-0 top-full z-10 border-b border-line bg-surface shadow-md"
+            className="absolute inset-x-0 top-full z-(--z-raised) border-b border-line bg-surface shadow-md"
           >
             <ul className="m-0 grid list-none gap-1 px-4 py-2">{links([projects, ...items], cx(LINK, "min-h-11 w-full"))}</ul>
           </nav>
