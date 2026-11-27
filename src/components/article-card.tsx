@@ -1,11 +1,12 @@
 /**
- * An article in a list: its cover image if it has one, its date and district, the title (the whole card is
+ * An article in a list: its cover image if it has one, its date, district and reading time, the title (the whole card is
  * its link) and the excerpt. FixtureTag marks a sample written by AI.
  */
 import { Sparkles } from "lucide-react";
 import NextLink from "next/link";
 import { ArticleImage } from "@/components/article-image";
 import { CARD } from "@/components/card";
+import { readingMinutes } from "@/lib/article-list";
 import type { ArticleSummary } from "@/lib/articles";
 import { cx } from "@/lib/cx";
 import { formatIsoDate, todayInUlaanbaatar } from "@/lib/dates";
@@ -41,6 +42,8 @@ export function ArticleMeta({ article }: { article: ArticleSummary }) {
           <span>{article.author.name}</span>
         </>
       ) : null}
+      <span aria-hidden="true">·</span>
+      <span>{readingMinutes(article.words)} минут уншина</span>
     </p>
   );
 }

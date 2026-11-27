@@ -12,6 +12,7 @@ import { ArrowRight, Menu } from "lucide-react";
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { DISTRICT_PARAM } from "@/lib/article-list";
 import { cx } from "@/lib/cx";
 import { type District, districtFromPath, districtPath, scopePath } from "@/lib/districts";
 import { Button } from "./button";
@@ -40,7 +41,7 @@ function navItems(district: District | undefined): { projects: NavItem; items: N
       ...(district ? [{ href: districtPath(district), label: `${district.name} дүүрэг`, exact: true }] : []),
       { href: to("/gazriin-zurag"), label: "Газрын зураг" },
       { href: to("/niiluulegch"), label: "Нийлүүлэгчид" },
-      { href: "/posts", label: "Нийтлэл" },
+      { href: district ? `/posts?${DISTRICT_PARAM}=${district.slug}` : "/posts", label: "Нийтлэл" },
       district
         ? { href: to("/burdel"), label: "Өгөгдлийн тухай" }
         : { href: "/argachlal", label: "Өгөгдлийн тухай", also: ["/burdel"] },

@@ -32,6 +32,8 @@ export type ArticleSummary = {
   isFixture: boolean;
   author: { name: string; role: string | null } | null;
   cover: ArticleImage | null;
+  /** Words in the body's text, for the reading time (lib/article-list.ts). */
+  words: number;
 };
 
 export type Article = ArticleSummary & {
@@ -50,7 +52,8 @@ const SUMMARY = `
   "districtCode": coalesce(districtCode, null),
   "isFixture": coalesce(isFixture, false),
   "author": author->{ name, "role": coalesce(role, null) },
-  "cover": select(defined(coverImage.asset) => coverImage{ ${IMAGE} }, null)
+  "cover": select(defined(coverImage.asset) => coverImage{ ${IMAGE} }, null),
+  "words": count(string::split(pt::text(coalesce(body, [])), " "))
 `;
 
 const PUBLISHED = `_type == "article" && defined(slug.current) && defined(title) && publishedAt <= now()`;
