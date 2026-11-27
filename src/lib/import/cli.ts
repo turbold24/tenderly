@@ -15,7 +15,8 @@ export const EXIT = { ok: 0, invalidData: 1, usage: 2, refused: 3 } as const;
 export const USAGE = `Usage: pnpm run import <dir> [--as-of=YYYY-MM-DD] [--allow-production] [--allow-empty]
 
 Validates every CSV in <dir>, then replaces all data in the database in a
-single transaction. Nothing is changed if any file has an error.
+single transaction. Nothing is changed if any file has an error. What the
+new data changes is added to the site's "what's new" list.
 
   --as-of=YYYY-MM-DD   "Today" for this import and its signals
                        (default: today in Ulaanbaatar)
@@ -111,6 +112,11 @@ export async function runImportCli(
     io.out(
       `  signals          ${signals.length} (FIRED ${s.FIRED}, NOT_FIRED ${s.NOT_FIRED}, ` +
         `NOT_COMPUTABLE ${s.NOT_COMPUTABLE}; based on UNVERIFIED rows ${s.basedOnUnverified})`,
+    );
+    io.out(
+      summary.changes === null
+        ? "  what's new       nothing to compare with (first import)"
+        : `  what's new       ${summary.changes} change(s) since the previous import`,
     );
     return EXIT.ok;
   } catch (error) {

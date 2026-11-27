@@ -1,8 +1,9 @@
 // Tenderly — data model.
 //
 // Shaped by the PM–developer sheet contract (docs/sheets.md) and the column
-// template in data/template/. All tables except ImportRun are fully replaced
-// by `pnpm run import <dir>`.
+// template in data/template/. All tables except ImportRun and ImportChange are
+// fully replaced by `pnpm run import <dir>`; ImportChange is the one table
+// an import only adds to.
 //
 // Keys that appear in the Google Sheet (AdminUnit.code, SourceDocument.id,
 // Project.id, Tender.id) are the PM's stable text IDs; all other tables use
@@ -110,6 +111,19 @@ enum SignalStatus {
   FIRED
   NOT_FIRED
   NOT_COMPUTABLE
+}
+
+/// What an import can add to the "what's new" list (src/lib/import/changes.ts).
+enum ChangeKind {
+  PROJECT_ADDED
+  PROJECT_REMOVED
+  BUDGET_LINE_ADDED
+  TENDER_ADDED
+  CONTRACT_ADDED
+  CONTRACT_HANDED_OVER
+  PROGRESS_REPORT_ADDED
+  SIGNAL_FIRED
+  SIGNAL_CLEARED
 }
 
 /// Official territorial units. The code list's source is documented in README.md.
@@ -351,4 +365,29 @@ model ImportRun {
   /// "Today" for signal rules. Never the system clock.
   asOfDate  DateTime @db.Date
   sourceDir String
+}
+
+/// One entry of the "what's new" list: something an import changed compared
+/// with the data it replaced. Never deleted by an import, so the list keeps
+/// growing. REJECTED rows never produce an entry.
+model ImportChange {
+  id           Int        @id @default(autoincrement())
+  /// ranAt of the import that made the change; one import's entries share it.
+  importedAt   DateTime
+  /// That import's asOfDate.
+  asOfDate     DateTime   @db.Date
+  kind         ChangeKind
+  /// No relation on purpose: the project may be gone after a later import.
+  projectId    String
+  /// The project's name and district as they were at that import.
+  projectName  String
+  districtCode String
+  /// What the entry points at: a tender code, a supplier name, a resolution
+  /// number, a report date (YYYY-MM-DD) or a signal's ruleId. Null for projects.
+  ref          String?
+  /// The budget line's or contract's amount, where the entry has one.
+  amountMnt    BigInt?
+
+  @@index([importedAt])
+  @@index([districtCode])
 }

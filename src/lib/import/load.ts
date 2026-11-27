@@ -1,4 +1,5 @@
 import type { ImportRun, Prisma, PrismaClient } from "@/generated/prisma/client";
+import { diffSnapshots, readSnapshot } from "./changes";
 import type { Dataset } from "./validate";
 
 export type TransactionClient = Prisma.TransactionClient;
@@ -18,6 +19,11 @@ export type LoadOptions = {
 export type LoadSummary = {
   importRun: ImportRun;
   counts: Record<keyof Dataset, number>;
+  /**
+   * How many "what's new" entries this import added (lib/import/changes.ts).
+   * Null on the first import: with nothing to compare with, nothing is new.
+   */
+  changes: number | null;
 };
 
 // Arbitrary constant: serializes concurrent imports against the same database.
@@ -25,7 +31,8 @@ const IMPORT_LOCK_KEY = 74_271_001;
 
 /**
  * Replaces every data table with `dataset` in one transaction. If anything
- * fails, the previous dataset is left exactly as it was.
+ * fails, the previous dataset is left exactly as it was. What the new data
+ * changes is added to ImportChange, the one table that is never cleared.
  */
 export async function loadDataset(
   prisma: PrismaClient,
@@ -35,6 +42,9 @@ export async function loadDataset(
   return prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK_KEY})`;
+
+      // What the site showed until now, to tell what this import changes.
+      const before = (await tx.importRun.count()) > 0 ? await readSnapshot(tx) : null;
 
       // Children before parents.
       await tx.signal.deleteMany();
@@ -64,8 +74,17 @@ export async function loadDataset(
 
       if (options.afterLoad) await options.afterLoad(tx, importRun);
 
+      // After afterLoad, so the new signals are compared too.
+      const changes = before ? diffSnapshots(before, await readSnapshot(tx)) : null;
+      if (changes && changes.length > 0) {
+        await tx.importChange.createMany({
+          data: changes.map((c) => ({ ...c, importedAt: importRun.ranAt, asOfDate: importRun.asOfDate })),
+        });
+      }
+
       return {
         importRun,
+        changes: changes ? changes.length : null,
         counts: {
           adminUnits: dataset.adminUnits.length,
           sourceDocuments: dataset.sourceDocuments.length,

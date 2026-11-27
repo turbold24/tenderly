@@ -1,12 +1,13 @@
 /**
  * One line above the header on every page: the date and time the data is as
- * of, the three newest articles' titles passing through the centre (from 768px), each a link to its article, and
+ * of (a link to what that import changed), the three newest articles' titles passing through the centre (from 768px), each a link to its article, and
  * the scope switcher. Server component; the switcher is the client part.
  */
 import NextLink from "next/link";
 import { getLatestArticles } from "@/lib/articles";
 import { getDistrictProjectCounts, getLatestImportRun } from "@/lib/data/queries";
 import { formatDate } from "@/lib/format";
+import { WHATS_NEW } from "@/lib/labels";
 import { DistrictSwitcher } from "./district-switcher";
 
 /** The import's clock time in Ulaanbaatar: "14:05". */
@@ -28,9 +29,13 @@ export async function NoticeBar() {
               <span>
                 <span className="sr-only">Өгөгдлийн огноо: </span>
                 <span aria-hidden="true" className="max-sm:hidden">Өгөгдөл: </span>
-                <time dateTime={run.ranAt.toISOString()} className="font-semibold whitespace-nowrap text-fg tabular-nums">
-                  {asOf} {TIME.format(run.ranAt)}
-                </time>
+                {/* The date leads to what that import changed. */}
+                <NextLink href="/shinechlel" title={WHATS_NEW.dateLink} className="rounded-[2px] font-semibold whitespace-nowrap text-fg tabular-nums no-underline hover:text-link hover:underline">
+                  <time dateTime={run.ranAt.toISOString()}>
+                    {asOf} {TIME.format(run.ranAt)}
+                  </time>
+                  <span className="sr-only">. {WHATS_NEW.dateLink}</span>
+                </NextLink>
               </span>
             </p>
           ) : null}
