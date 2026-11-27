@@ -31,5 +31,13 @@ export function stepState(rowCount: number, search: SearchStatus | null): Search
   return search;
 }
 
+/**
+ * Per step, in STEPS order, how many of the projects have data at it. Takes
+ * each project's four step states, as the project list carries them.
+ */
+export function stepCounts(projects: { steps: (SearchStatus | null)[] }[]): number[] {
+  return STEPS.map((_, index) => projects.filter((p) => p.steps[index] === "FOUND").length);
+}
+
 /** A step with nothing recorded about a search: the quietest look, said in words. */
 export const NO_INFO = { label: "Мэдээлэл алга" } as const;
