@@ -1,31 +1,23 @@
-import { ArrowRight, FileSignature, FileText, Gavel, MapPin, Wallet } from "lucide-react";
+import { ArrowRight, MapPin } from "lucide-react";
 import NextLink from "next/link";
 import type { CSSProperties } from "react";
 import { ArticleCard } from "@/components/article-card";
 import { buttonLinkClass } from "@/components/button";
-import { CARD } from "@/components/card";
 import { DistrictCard } from "@/components/district-card";
 import { Link } from "@/components/link";
+import { MoneyPipeline } from "@/components/money-pipeline";
 import { getLatestArticles } from "@/lib/articles";
 import { districtSummaries } from "@/lib/data/district-summaries";
+import { projectListItems } from "@/lib/data/project-items";
 import { getProjectList, getSiteCounts } from "@/lib/data/queries";
 import { DISTRICTS, districtPath } from "@/lib/districts";
-import { cx } from "@/lib/cx";
-import { STEP_LABELS } from "@/lib/labels";
-import { STEPS } from "@/lib/steps";
+import { stepCounts } from "@/lib/steps";
 
-/** What each step of the money trail holds. */
-const STEP_INFO = {
-  budget: { icon: FileText, text: "Батлагдсан төсөвт тусгагдсан төсөл, түүний төсөвт өртөг." },
-  tender: { icon: Gavel, text: "Худалдан авах ажиллагааны зарлал, ирсэн үнийн санал." },
-  contract: { icon: FileSignature, text: "Шалгарсан нийлүүлэгчтэй байгуулсан гэрээ, түүний дүн." },
-  funding: { icon: Wallet, text: "Тухайн жилийн төсвөөс олгосон мөнгө. Ажлын биет гүйцэтгэл биш." },
-} as const;
-
-/** The city home: what the site is, the nine districts, how a project's money is followed and the latest articles. */
+/** The city home: what the site is, the nine districts, the latest articles and how a project's money is followed. */
 export default async function HomePage() {
   const [projects, counts, articles] = await Promise.all([getProjectList(), getSiteCounts(), getLatestArticles(3)]);
   const summaries = districtSummaries(projects);
+  const { items } = projectListItems(projects);
   const active = summaries.filter((s) => s.projectCount > 0);
   const only = active.length === 1 ? active[0]!.district : null;
 
@@ -85,40 +77,6 @@ export default async function HomePage() {
         </ul>
       </section>
 
-      <section aria-labelledby="trail" className="td-rise grid gap-4" style={{ "--i": 2 } as CSSProperties}>
-        <div className="grid gap-1">
-          <h2 id="trail" className="m-0 text-h2">
-            Мөнгөний мөрийг хэрхэн мөрддөг вэ
-          </h2>
-          <p className="m-0 max-w-[65ch] text-small text-fg-muted">
-            Төсөл бүрийн мөнгийг дөрвөн алхмаар мөрдөнө. Алхам бүрийн мэдээлэл эх баримтынхаа холбоостой.
-          </p>
-        </div>
-        <ol className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((step) => {
-            const { icon: Icon, text } = STEP_INFO[step.key];
-            return (
-              <li key={step.key} className={cx(CARD, "grid content-start gap-3")}>
-                <div className="flex items-center justify-between">
-                  <span className="grid size-9 place-items-center rounded-lg bg-brand-soft text-link">
-                    <Icon aria-hidden="true" size={18} />
-                  </span>
-                  <span className="text-caption font-medium text-fg-muted tabular-nums">{step.number} / {STEPS.length}</span>
-                </div>
-                <h3 className="m-0 text-h4">{STEP_LABELS[step.key]}</h3>
-                <p className="m-0 text-small text-fg-muted">{text}</p>
-              </li>
-            );
-          })}
-        </ol>
-        <p className="m-0">
-          <Link href="/argachlal" block>
-            Аргачлалыг унших
-            <ArrowRight aria-hidden="true" size={16} className="ml-1" />
-          </Link>
-        </p>
-      </section>
-
       {articles.length > 0 ? (
         <section aria-labelledby="articles" className="grid gap-4">
           <div className="grid gap-1">
@@ -140,6 +98,8 @@ export default async function HomePage() {
           </p>
         </section>
       ) : null}
+
+      <MoneyPipeline counts={stepCounts(items)} total={items.length} />
     </div>
   );
 }

@@ -111,6 +111,7 @@ Every state is an icon plus a label plus a colour. Colour alone never carries a 
 - Use only `space-1` to `space-12`. Radius: `radius-sm` badges, `radius-md` controls, `radius-lg` buttons and icon tiles, `radius-xl` cards, `radius-full` filter chips only.
 - Anything tappable is at least `tap-min` (44px) high and wide.
 - Focus is a solid 2px `focus` ring, 2px away from the element, on every interactive element. Never remove it.
+- In-page tabs use the `Tabs` component: the selected tab carries a 2px `brand` line (or a `brand` fill on its icon tile), arrow keys move between tabs, and every panel is rendered in the page with the others hidden. Tabs that are separate pages (Аргачлал / Өгөгдлийн бүрдэл) stay plain links.
 
 ## Logo
 
