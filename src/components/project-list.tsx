@@ -21,6 +21,7 @@ import { Badge, BadgeList } from "./badge";
 import { SearchField, SelectField } from "./field";
 import { PageHead, StatTile, StatTiles } from "./page-head";
 import { CompactTrail } from "./money-trail-stepper";
+import { card } from "./card";
 
 export type KhorooOption = { code: string; name: string };
 
@@ -113,7 +114,7 @@ export function ProjectList({
   return (
     <section aria-labelledby="projects" className="grid gap-4">
       <PageHead scope={scope} title="Төслүүд" id="projects">
-        <p className="m-0 max-w-[65ch] text-fg-muted">
+        <p className="m-0 max-w-prose text-fg-muted">
           Төсөл бүрийн мөнгийг төсөв, тендер, гэрээ, санхүүжилт гэсэн дөрвөн алхмаар мөрдөнө.
         </p>
       </PageHead>
@@ -125,7 +126,7 @@ export function ProjectList({
       <form
         role="search"
         aria-label="Төслийн хайлт ба шүүлтүүр"
-        className="grid gap-3 rounded-xl border border-line bg-surface p-4 shadow-card sm:grid-cols-2 sm:items-end lg:sticky lg:top-18 lg:z-10 lg:grid-cols-4"
+        className={card("grid gap-3 sm:grid-cols-2 sm:items-end lg:sticky lg:top-18 lg:z-(--z-raised) lg:grid-cols-4", { pad: "sm" })}
         onSubmit={(e) => e.preventDefault()}
       >
         <div className="sm:col-span-2 lg:col-span-3">
@@ -196,14 +197,14 @@ export function ProjectList({
           ) : null}
         </div>
         {fromName ? (
-          <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+          <p className="m-0 max-w-prose text-small text-fg-muted">
             Хороог төслийн нэрээс уншсан. Хэд хэдэн хороо нэрлэсэн төсөл хороо бүрийн шүүлтэд гарна; нэрэнд нь хороо
             бичигдээгүй төсөл «{UNKNOWN_ADMIN_UNIT}»-д орно.
           </p>
         ) : null}
       </div>
       {shown.length > 0 ? (
-        <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+        <div className={card("overflow-hidden", { pad: "none" })}>
           <div
             aria-hidden="true"
             className="hidden items-center justify-between gap-6 border-b border-line bg-surface-muted px-6 py-2.5 text-caption tracking-wider text-fg-muted uppercase md:flex"
@@ -221,7 +222,7 @@ export function ProjectList({
           </ul>
         </div>
       ) : (
-        <p className="m-0 rounded-xl border border-line bg-surface shadow-card p-4 text-fg-muted sm:p-6">
+        <p className={card("m-0 text-fg-muted")}>
           Энэ шүүлтэд тохирох төсөл алга.
         </p>
       )}
@@ -262,7 +263,7 @@ function ProjectRow({ project: p, showDistrict }: { project: ProjectListItem; sh
           <CompactTrail steps={STEPS.map((s, i) => ({ label: STEP_LABELS[s.key], state: p.steps[i] ?? null }))} />
         </div>
         <div className="grid flex-none text-right md:w-36">
-          <span className="text-[12px] leading-4 text-fg-muted">{p.headline.label}</span>
+          <span className="text-caption font-normal text-fg-muted">{p.headline.label}</span>
           <Amount value={p.headline.amountMnt === null ? null : BigInt(p.headline.amountMnt)} compact />
         </div>
       </div>

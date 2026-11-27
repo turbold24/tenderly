@@ -1,6 +1,6 @@
 import { Amount } from "@/components/amount";
 import { buttonLinkClass } from "@/components/button";
-import { CARD } from "@/components/card";
+import { card } from "@/components/card";
 import { KhorooMapLegend, KhorooMapSvg } from "@/components/khoroo-map";
 import { Link } from "@/components/link";
 import { STEP_PARAM } from "@/lib/steps";
@@ -83,7 +83,7 @@ export async function OverviewPage({ district }: { district: District }) {
       <div className="grid gap-6 sm:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center lg:gap-10">
         <div className="td-rise grid gap-4 sm:gap-5">
           <h1 className="m-0 text-h1 sm:text-display">{district.name} дүүргийн төсвийн мөр</h1>
-          <p className="m-0 max-w-[60ch] text-fg-muted sm:text-[18px] sm:leading-7">
+          <p className="m-0 max-w-prose text-fg-muted sm:text-lead">
             Дүүргийн төсвөөр санхүүжих төсөл бүрийн мөнгийг төсөв, тендер, гэрээ, санхүүжилт хүртэл эх сурвалжтай нь
             мөрдөж, шалгах шаардлагатай зүйлсийг дохиогоор тэмдэглэнэ.
           </p>
@@ -102,7 +102,7 @@ export async function OverviewPage({ district }: { district: District }) {
           <h2 id="totals" className="sr-only">
             Нийт дүн
           </h2>
-          <div className="grid overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+          <div className={card("grid overflow-hidden", { pad: "none" })}>
             <dl className="m-0 grid gap-6 bg-ink p-4 text-on-ink sm:p-6">
               {totals.map((t) => (
                 <Stat
@@ -161,7 +161,7 @@ export async function OverviewPage({ district }: { district: District }) {
           {steps.map(({ step, counts }, i) => {
             const rest = ([...SEARCH_STATES, "NONE"] as const).filter((k) => k !== "FOUND" && counts[k] > 0);
             return (
-              <li key={step.key} className={cx(CARD, "relative grid content-start gap-3 hover:border-line-strong")}>
+              <li key={step.key} className={card("relative grid content-start gap-3", { hover: "line" })}>
                 <h3 className="m-0 flex items-baseline gap-2 text-h4 lg:min-h-11">
                   <span className="text-fg-muted tabular-nums">{step.number}</span>
                   <NextLink href={`${to("/tusul")}?${STEP_PARAM}=${step.key}`} className={CARD_LINK}>
@@ -169,7 +169,7 @@ export async function OverviewPage({ district }: { district: District }) {
                   </NextLink>
                 </h3>
                 <p className="m-0 flex items-baseline gap-2">
-                  <span className="text-[40px] leading-[44px] font-bold tracking-[-0.02em] tabular-nums">{counts.FOUND}</span>
+                  <span className="text-display tabular-nums">{counts.FOUND}</span>
                   <span className="text-small text-fg-muted">/ {items.length} төсөлд олдсон</span>
                 </p>
                 <Bar share={items.length === 0 ? 0 : (counts.FOUND / items.length) * 100} index={i} />
@@ -191,7 +191,7 @@ export async function OverviewPage({ district }: { district: District }) {
             нь үзнэ үү.
           </SectionHead>
           {mapped ? (
-            <figure className={cx(CARD, "m-0 grid gap-4")}>
+            <figure className={card("m-0 grid gap-4")}>
               <KhorooMapSvg
                 map={khorooMap(1000, centre)}
                 counts={khorooCounts}
@@ -207,7 +207,7 @@ export async function OverviewPage({ district }: { district: District }) {
               </figcaption>
             </figure>
           ) : (
-            <p className={cx(CARD, "m-0 text-small text-fg-muted")}>Энэ дүүргийн хорооны хилийн зураг хараахан алга.</p>
+            <p className={card("m-0 text-small text-fg-muted")}>Энэ дүүргийн хорооны хилийн зураг хараахан алга.</p>
           )}
           <MoreLink href={to("/gazriin-zurag")}>Газрын зураг нээх</MoreLink>
         </section>
@@ -244,7 +244,7 @@ function SectionHead({ id, title, children }: { id: string; title: string; child
       <h2 id={id} className="m-0 text-h2">
         {title}
       </h2>
-      <p className="m-0 max-w-[65ch] text-small text-fg-muted">{children}</p>
+      <p className="m-0 max-w-prose text-small text-fg-muted">{children}</p>
     </div>
   );
 }
@@ -275,9 +275,9 @@ function Bar({ share, index = 0 }: { share: number; index?: number }) {
 /** A ranked list: each row's bar is its amount as a share of the largest one. */
 function RankList({ rows, empty }: { rows: Ranked[]; empty: string }) {
   const max = rows[0]?.amountMnt ?? 0n;
-  if (rows.length === 0) return <p className={cx(CARD, "m-0 text-small text-fg-muted")}>{empty}</p>;
+  if (rows.length === 0) return <p className={card("m-0 text-small text-fg-muted")}>{empty}</p>;
   return (
-    <ol className={cx(CARD, "m-0 grid list-none gap-4")}>
+    <ol className={card("m-0 grid list-none gap-4")}>
       {rows.map((row, i) => (
         <li key={row.href} className="relative grid gap-1.5 border-t border-line pt-4 first:border-t-0 first:pt-0">
           <div className="flex items-baseline justify-between gap-4">
@@ -307,13 +307,13 @@ function Stat({ label, value, note = [], className, onInk = false }: {
   /** On the dark panel: the muted text is the light colour at 70%. */
   onInk?: boolean;
 }) {
-  const muted = onInk ? "text-on-ink/70" : "text-fg-muted";
+  const muted = onInk ? "text-on-ink-muted" : "text-fg-muted";
   const notes = note.filter((n): n is string => n !== null);
   return (
     <div className={cx("grid content-start gap-1", className)}>
       <dt className={cx("text-small", muted)}>{label}</dt>
       <dd className="m-0">{value}</dd>
-      {notes.length > 0 ? <dd className={cx("m-0 text-[13px] leading-[18px]", muted)}>{notes.join(" · ")}</dd> : null}
+      {notes.length > 0 ? <dd className={cx("m-0 text-meta", muted)}>{notes.join(" · ")}</dd> : null}
     </div>
   );
 }

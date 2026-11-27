@@ -8,9 +8,9 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/lib/cx";
 
-const LABEL = "text-[14px] leading-5 font-semibold text-fg";
+const LABEL = "text-small font-semibold text-fg";
 const CONTROL =
-  "box-border min-h-11 w-full rounded-md border border-line-strong bg-surface px-3 font-[inherit] text-[16px] leading-6 text-fg";
+  "box-border min-h-11 w-full rounded-md border border-line-strong bg-surface px-3 font-[inherit] text-body text-fg";
 
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
@@ -69,14 +69,14 @@ export function SelectControl({ id, value, options, onChange }: {
           <Select.Value />
         </span>
         <Select.Icon asChild>
-          <ChevronDown aria-hidden="true" size={18} className="flex-none text-fg-muted transition-transform duration-200 group-data-[state=open]:rotate-180" />
+          <ChevronDown aria-hidden="true" size={18} className="flex-none text-fg-muted transition-transform duration-(--duration-base) group-data-[state=open]:rotate-180" />
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal>
         <Select.Content
           position="popper"
           sideOffset={4}
-          className="td-select-pop z-30 max-h-[min(22rem,var(--radix-select-content-available-height))] w-max max-w-[calc(100vw-2rem)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-line bg-surface shadow-md"
+          className="td-select-pop z-(--z-popover) max-h-[min(22rem,var(--radix-select-content-available-height))] w-max max-w-[calc(100vw-2rem)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-line bg-surface shadow-md"
         >
           <Select.Viewport className="p-1">
             {options.map((o) => (

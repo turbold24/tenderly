@@ -18,9 +18,9 @@ export async function NoticeBar() {
   const asOf = formatDate(run?.asOfDate);
   return (
     // Above the sticky header, so the scope menu opens over it.
-    <div className="relative z-40 border-b border-brand-border bg-brand-soft text-fg">
+    <div className="relative z-(--z-notice) border-b border-brand-border bg-brand-soft text-fg">
       {/* Equal side columns keep the title in the bar's centre whatever the sides hold. */}
-      <div className="mx-auto grid max-w-page grid-cols-[auto_1fr] items-center gap-3 px-4 text-[13px] leading-[18px] sm:px-6 md:grid-cols-[1fr_minmax(0,38rem)_1fr] md:gap-6">
+      <div className="mx-auto grid max-w-page grid-cols-[auto_1fr] items-center gap-3 px-4 text-meta sm:px-6 md:grid-cols-[1fr_minmax(0,38rem)_1fr] md:gap-6">
         <div className="flex py-1">
           {asOf && run ? (
             <p className="m-0 flex items-center gap-2 whitespace-nowrap text-fg-muted">

@@ -14,6 +14,7 @@ import { Link } from "./link";
 import { CompactTrail } from "./money-trail-stepper";
 import type { ProjectListItem } from "./project-list";
 import { Tabs } from "./tabs";
+import { card } from "./card";
 
 const VIEW_INFO: Record<FeaturedView, { label: string; icon: typeof TrendingUp; text: string }> = {
   budget: { label: "Өндөр төсөвтэй", icon: TrendingUp, text: "Төсөвт өртгөөр эрэмбэлсэн эхний 3 төсөл." },
@@ -43,8 +44,7 @@ export function FeaturedProjects({ items }: { items: ProjectListItem[] }) {
       <div className="grid">
         <Tabs
           label="Онцлох төслийн ангилал"
-          listClassName="flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-line bg-surface p-1"
-          tabClassName="inline-flex items-center gap-2 rounded-md border-0 bg-transparent px-3 text-small font-medium text-fg-muted hover:bg-surface-muted hover:text-fg aria-selected:bg-brand-soft aria-selected:font-semibold aria-selected:text-link"
+          segmented
           panelClassName="mt-4 grid gap-3"
           items={FEATURED_VIEWS.map((view) => {
             const info = VIEW_INFO[view];
@@ -60,7 +60,7 @@ export function FeaturedProjects({ items }: { items: ProjectListItem[] }) {
               ),
               panel: (
                 <>
-                  <p className="m-0 max-w-[75ch] text-small text-fg-muted">{info.text}</p>
+                  <p className="m-0 max-w-prose-wide text-small text-fg-muted">{info.text}</p>
                   {picked.length > 0 ? (
                     <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-3">
                       {picked.map((p, index) => (
@@ -85,7 +85,7 @@ export function FeaturedProjects({ items }: { items: ProjectListItem[] }) {
 function FeaturedCard({ project: p, rank }: { project: ProjectListItem; rank: number }) {
   const found = p.steps.filter((s) => s === "FOUND").length;
   return (
-    <li className="td-line relative flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-4 shadow-card hover:border-brand sm:p-5">
+    <li className={card("td-line relative flex min-w-0 flex-col gap-4", { pad: "md", hover: "brand" })}>
       <div className="flex items-center justify-between gap-3 text-caption font-medium text-fg-muted tabular-nums">
         <span>{p.id}</span>
         <span className="text-link">{String(rank).padStart(2, "0")}</span>

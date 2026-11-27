@@ -48,7 +48,7 @@ export default {
       },
       borderRadius: { sm: '4px', md: '8px', lg: '12px' },
       boxShadow: { sm: 'var(--shadow-sm)', md: 'var(--shadow-md)' },
-      maxWidth: { page: '1120px' },
+      maxWidth: { page: '1280px' },
       minHeight: { tap: '44px' },
       minWidth: { tap: '44px' },
     },

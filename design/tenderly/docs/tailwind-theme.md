@@ -4,6 +4,8 @@ The utilities read the CSS custom properties, so light and dark need no `dark:` 
 
 Naming: the `text` token becomes `fg` and the `border` token becomes `line`, so classes read `text-fg`, `text-fg-muted`, `border-line`, `bg-surface`, `bg-verified-bg`, `text-verified-text`, `border-verified-border`.
 
+The blocks below are the original handoff. What the app has added since (the ink colours, `shadow-card` and `shadow-float`, `radius-xl`, the extra type steps, the easings) is in `tailwind-v4.css` under "Added by the app" and listed in `assumptions.md`.
+
 Spacing needs no extension: `space-1` to `space-12` equal Tailwind's default keys (`p-4` is 16px, `gap-6` is 24px). The breakpoints equal Tailwind's default `sm`, `md` and `lg`.
 
 ## Tailwind v4
@@ -104,7 +106,7 @@ Spacing needs no extension: `space-1` to `space-12` equal Tailwind's default key
   --text-amount-sm: 14px;
   --text-amount-sm--line-height: 20px;
   --text-amount-sm--font-weight: 600;
-  --container-page: 1120px;
+  --container-page: 1280px;
 }
 ```
 
@@ -163,7 +165,7 @@ export default {
       },
       borderRadius: { sm: '4px', md: '8px', lg: '12px' },
       boxShadow: { sm: 'var(--shadow-sm)', md: 'var(--shadow-md)' },
-      maxWidth: { page: '1120px' },
+      maxWidth: { page: '1280px' },
       minHeight: { tap: '44px' },
       minWidth: { tap: '44px' },
     },

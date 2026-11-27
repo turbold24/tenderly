@@ -102,7 +102,7 @@ export function MoneyPipeline({
                       {step.number} · {STEP_LABELS[step.key]}
                     </p>
                     <h3 className="m-0 text-h3">{info.title}</h3>
-                    <p className="m-0 max-w-[65ch] text-small text-fg-muted">{info.text}</p>
+                    <p className="m-0 max-w-prose text-small text-fg-muted">{info.text}</p>
                     <p className="m-0 mt-1">
                       <NextLink href={`/tusul?${STEP_PARAM}=${step.key}`} className={buttonLinkClass("secondary")}>
                         Холбогдох төслүүд
@@ -127,7 +127,7 @@ export function MoneyPipeline({
         />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-4">
-        <p className="m-0 max-w-[70ch] text-caption text-fg-muted">
+        <p className="m-0 max-w-prose text-caption text-fg-muted">
           Тоо нь тухайн алхмын мэдээлэл олдсон төслийг заана. Ажлын гүйцэтгэл, төлбөрийн хэмжээ биш; алхам бүрийг тусад нь бүртгэнэ.
         </p>
         <Link href="/argachlal" block>

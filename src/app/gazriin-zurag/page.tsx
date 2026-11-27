@@ -29,10 +29,10 @@ export default async function CityMapPage() {
       <div className="grid gap-2">
         <p className="m-0 text-caption tracking-wider text-link uppercase">Улаанбаатар хот</p>
         <h1 className="m-0 text-h1">Дүүргийн газрын зураг</h1>
-        <p className="m-0 max-w-[65ch]">
+        <p className="m-0 max-w-prose">
           Дүүрэг дээр дарж тухайн дүүргийн хорооны газрын зургийг үзнэ үү. Өгөгдөл нь ороогүй дүүрэг тасархай хүрээтэй.
         </p>
-        <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+        <p className="m-0 max-w-prose text-small text-fg-muted">
           Дүүргүүдийн байршлыг ойролцоогоор, масштабгүй харуулсан бүдүүвч. Хилийн зураг биш.
         </p>
       </div>

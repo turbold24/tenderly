@@ -16,7 +16,7 @@ import { AMOUNT_SCOPE, BUDGET_KIND } from "@/lib/labels";
 import { STATES } from "@/lib/states";
 import { NO_INFO } from "@/lib/steps";
 import { Amount } from "./amount";
-import { CARD } from "./card";
+import { card } from "./card";
 import { CompactTrail, type TrailStep } from "./money-trail-stepper";
 
 /** One amount of the trail, or why there is no single amount to show. */
@@ -138,7 +138,7 @@ function Panel({ id, title, sub, className, children }: {
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className={cx(CARD, "grid content-start gap-5", className)}>
+    <section aria-labelledby={id} className={cx(card(), "grid content-start gap-5", className)}>
       <div className="grid gap-0.5">
         <h2 id={id} className="m-0 text-h3">
           {title}
@@ -194,7 +194,7 @@ export function MoneyFlow({ project }: { project: ProjectPageData }) {
             </li>
           ))}
         </ul>
-        <p className="m-0 text-[13px] leading-[18px] text-fg-muted">Мөнгөн гүйлгээг харуулна, ажлын явцыг биш.</p>
+        <p className="m-0 text-meta text-fg-muted">Мөнгөн гүйлгээг харуулна, ажлын явцыг биш.</p>
       </Panel>
 
       {share !== null && total !== null && year !== null ? (

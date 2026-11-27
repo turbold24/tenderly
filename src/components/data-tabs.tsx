@@ -21,7 +21,7 @@ export function DataTabs({ current, district }: { current: (typeof DATA_PAGES)[n
             <NextLink
               href={page.href === "/burdel" ? scopePath(district, page.href) : page.href}
               aria-current={page.href === current ? "page" : undefined}
-              className="-mb-px inline-flex min-h-11 items-center rounded-t-md border-b-2 border-transparent px-3 text-[15px] leading-5 font-medium text-fg-muted no-underline hover:bg-surface-muted hover:text-fg aria-[current=page]:border-brand aria-[current=page]:font-bold aria-[current=page]:text-fg"
+              className="-mb-px inline-flex min-h-11 items-center rounded-t-md border-b-2 border-transparent px-3 text-control font-medium text-fg-muted no-underline hover:bg-surface-muted hover:text-fg aria-[current=page]:border-brand aria-[current=page]:font-bold aria-[current=page]:text-fg"
             >
               {page.label}
             </NextLink>

@@ -58,9 +58,9 @@ export function BidTable({ bids }: { bids: BidRow[] }) {
                 {b.supplierName}
               </Link>
               {b.supplierRegister ? (
-                <span className="block text-[13px] leading-[18px] font-normal text-fg-muted">РД {b.supplierRegister}</span>
+                <span className="block text-meta text-fg-muted">РД {b.supplierRegister}</span>
               ) : null}
-              {b.comment ? <span className="block text-[13px] leading-[18px] font-normal text-fg-muted">{b.comment}</span> : null}
+              {b.comment ? <span className="block text-meta text-fg-muted">{b.comment}</span> : null}
             </td>
             <td role="cell" className="td-bids__status">
               <Result bid={b} />

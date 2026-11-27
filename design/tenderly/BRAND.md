@@ -69,8 +69,8 @@ Rules:
 - `brand` is for the logo, the primary button, money-trail segments that have data, and the focus ring. For teal text use `link`: it holds 4.5:1 on every surface, `brand` does not on tints.
 - On a `brand` fill use `on-brand`. It is white in the light theme and ink in the dark theme, where `brand` is the lighter `#5CC6D0`.
 - Body copy is `text`; secondary copy is `text-muted`. Both hold 4.5:1 on `bg`, `surface` and `surface-muted` in both themes.
-- Every surface has a `border`. Cards also carry `shadow-card`, a soft shadow that lifts them off `bg`; it never replaces the border. `shadow-sm` and `shadow-md` are for overlays only.
-- `ink` is the dark footer surface, with `on-ink` text. It stays dark in both themes. Inside a page it is used once at most, for the headline total on a district overview.
+- Every surface has a `border`. Cards also carry `shadow-card`, a soft shadow that lifts them off `bg`; it never replaces the border. `shadow-md` is for menus and dialogs, `shadow-float` for what floats over the page (the chat panel).
+- `ink` is the dark footer surface, with `on-ink` text, `on-ink-muted` for secondary text, `ink-line` for hairlines and `brand-on-ink` for the brand colour. Do not dim `on-ink` with an opacity. It stays dark in both themes. Inside a page it is used once at most, for the headline total on a district overview.
 - Reach state colours through the state tokens and the Badge component. Do not pick a tone directly.
 
 ## States
@@ -100,17 +100,23 @@ Every state is an icon plus a label plus a colour. Colour alone never carries a 
 ## Type
 
 - One family: Manrope, weights 400, 500, 600 and 700. It has ө, ү and ₮.
-- Headings `h1` 28/34, `h2` 22/28, `h3` 18/24, `h4` 16/22. Text `body` 16/24, `small` 14/20, `caption` 12/16. Amounts `amount-lg` 24/30, `amount` 16/24, `amount-sm` 14/20.
+- Headings `h1` 28/34 (32/40 from 640px), `h2` 22/28, `h3` 18/24, `h4` 16/22. Text `lead` 18/28, `body` 16/24, `small` 14/20, `meta` 13/18, `caption` 12/16, `micro` 11/16. Control labels `control` 15/20. Amounts `amount-xl` 36/42, `amount-lg` 24/30, `amount` 16/24, `amount-sm` 14/20. `display` 40/46 and `display-lg` 48/56 are for the heading of a landing page.
+- Use a step of the scale, never a size of your own. `lead` is the introduction under a page heading; `meta` is a secondary fact under a value (a register number, a retrieved date).
 - Every amount carries `font-variant-numeric: tabular-nums` and never wraps.
-- Body copy is never below 16px on phones. Nothing is below 12px.
+- Body copy is never below 16px on phones. Nothing is below 12px except `micro`, which is for keycaps, counts inside a map tile and overline labels: never a sentence.
 
 ## Layout
 
 - Mobile first: design at 375px, then widen at `screen-sm` 640px, `screen-md` 768px, `screen-lg` 1024px.
 - Page gutter is `space-4` on phones and `space-6` from 640px. Content is at most 1280px wide; running text keeps a measure of about 65 characters.
+- A card is the `card()` class (`components/card.ts`): `surface`, `border`, `radius-xl`, `shadow-card`. Only its padding varies: `lg` 16px and 24px from 640px (the default), `md` 16/20 for a panel beside others, `sm` 16 for a toolbar, `tile` for a one-line fact, `none` where a table or an image runs to the edge.
+- Running text is `max-w-prose` (65ch); `max-w-prose-wide` (75ch) beside figures.
 - Use only `space-1` to `space-12`. Radius: `radius-sm` badges, `radius-md` controls, `radius-lg` buttons and icon tiles, `radius-xl` cards, `radius-full` filter chips only.
 - Anything tappable is at least `tap-min` (44px) high and wide.
 - Focus is a solid 2px `focus` ring, 2px away from the element, on every interactive element. Never remove it.
+- A switch between two to four views of the same thing is the segmented control (`components/segmented-control.tsx`): one bordered box, the chosen item filled `brand-soft` with `link` text. It is `Tabs` with `segmented` when each choice has a panel.
+- Motion: `duration-fast` 120ms, `duration-base` 200ms, `duration-slow` 350ms; `ease-standard` for entrances and `ease-overshoot` for the one thing that pops (the chat launcher). The splash, the ticker and the empty-state drawings are choreographed and keep their own timings. All motion stops under `prefers-reduced-motion`.
+- Layers, lowest first: `z-raised` 10, `z-dropdown` 20, `z-header` and `z-popover` 30, `z-notice` 40, `z-overlay` 50, `z-splash` 60. Use the name, not a number.
 - In-page tabs use the `Tabs` component: the selected tab carries a 2px `brand` line (or a `brand` fill on its icon tile), arrow keys move between tabs, and every panel is rendered in the page with the others hidden. Tabs that are separate pages (Аргачлал / Өгөгдлийн бүрдэл) stay plain links.
 
 ## Logo
