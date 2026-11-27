@@ -5,6 +5,7 @@ import { ChatLauncher } from "@/components/chat/chat-launcher";
 import { NoticeBar } from "@/components/notice-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { StartupSplash } from "@/components/startup-splash";
 import { chatEnabled } from "@/lib/chat/client";
 import { getLatestImportRun, getSiteCounts } from "@/lib/data/queries";
 import { formatDate } from "@/lib/format";
@@ -33,8 +34,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const [run, counts] = await Promise.all([getLatestImportRun(), getSiteCounts()]);
   return (
-    <html lang="mn" className={manrope.variable}>
+    // suppressHydrationWarning: the splash script sets data-splash on <html> before React hydrates.
+    <html lang="mn" className={manrope.variable} suppressHydrationWarning>
       <body className="min-h-screen font-sans antialiased">
+        <StartupSplash />
         <NoticeBar />
         <SiteHeader />
         <main className="mx-auto max-w-page px-4 py-6 sm:px-6 sm:py-8">
