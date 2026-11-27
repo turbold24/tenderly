@@ -384,6 +384,21 @@
   @keyframes td-empty-grow { from { transform: scaleX(0); } to { transform: none; } }
   @keyframes td-empty-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 
+  /* ---------- Primary button: the click sweep ---------- */
+  /* The button dips while it is pressed, and on release a darker band with the money trail's diagonal cut
+     crosses it from left to right. CSS only: pressing puts the band at the left edge with no transition, and
+     letting go sends it back to its resting place beyond the right edge, with one. The band is behind the
+     label (z-index -1 inside the button's own stacking context). */
+  .td-press { position: relative; isolation: isolate; overflow: hidden; transition: scale 200ms ease-out; }
+  .td-press::before { content: ""; position: absolute; inset-block: 0; left: 0; z-index: -1; width: 55%; background: color-mix(in oklab, var(--brand-hover), var(--text) 35%); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); transform: translateX(200%); transition: transform 500ms cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none; }
+  .td-press:active { scale: 0.96; transition-duration: 60ms; }
+  .td-press:active::before { transform: translateX(-110%); transition: none; }
+  .td-press:disabled::before { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .td-press, .td-press:active { scale: none; transition: none; }
+    .td-press::before { display: none; }
+  }
+
   /* ---------- Startup splash ---------- */
   /* Once per browser session (components/startup-splash.tsx). The wordmark starts as a dashed outline in the
      data-gap colour, the look of "information missing". A brand scan line crosses it and leaves the name solid

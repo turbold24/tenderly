@@ -96,7 +96,7 @@ export function SiteNav() {
         <SiteSearch />
         <NextLink
           href={projects.href}
-          className="hidden min-h-11 items-center gap-2 rounded-lg bg-brand px-4 text-small font-semibold text-on-brand no-underline shadow-card hover:bg-brand-hover sm:inline-flex"
+          className="td-press hidden min-h-11 items-center gap-2 rounded-lg bg-brand px-4 text-small font-semibold text-on-brand no-underline shadow-card hover:bg-brand-hover sm:inline-flex"
         >
           Төслүүд үзэх <ArrowRight aria-hidden="true" size={16} />
         </NextLink>
