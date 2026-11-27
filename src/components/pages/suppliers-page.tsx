@@ -1,7 +1,9 @@
 import { Building2, Trophy, Users } from "lucide-react";
 import { Amount } from "@/components/amount";
+import { BidNetwork } from "@/components/bid-network";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { type SupplierItem, SupplierBrowser } from "@/components/supplier-browser";
+import { buildBidNetwork } from "@/lib/data/bid-network";
 import { getSupplierRows } from "@/lib/data/queries";
 import { type Supplier, buildSuppliers } from "@/lib/data/suppliers";
 import { type District, scopeLabel } from "@/lib/districts";
@@ -68,6 +70,8 @@ export async function SuppliersPage({ district }: { district?: District }) {
         />
         <StatTile icon={Users} label="Зөвхөн үнийн санал өгсөн" value={biddersOnly.length} />
       </StatTiles>
+
+      {suppliers.length > 0 ? <BidNetwork network={buildBidNetwork(suppliers)} /> : null}
 
       <SupplierBrowser contracted={contracted.map(item)} biddersOnly={biddersOnly.map(item)} />
     </div>
