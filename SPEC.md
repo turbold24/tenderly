@@ -377,6 +377,19 @@ nine district codes the import accepts.
   closest indicator in Cardinal (the Open Contracting Partnership's red-flag
   library), or a plain statement that there is none. A rule is mapped only to
   an indicator that measures the same or a clearly stated nearby thing.
+- `/dutuu`, `/duureg/[slug]/dutuu` : the gap queue. One row per project with
+  something missing, largest effective TOTAL_COST first, unresolved or
+  missing budgets last: the steps with no rows (tender, contract, financing)
+  with their search status, the tenders whose bidListStatus is not COMPLETE,
+  the number of contracts with no handedOverAt, and a count of UNVERIFIED
+  rows (a count on the row, never entries of their own). REJECTED rows are
+  not counted. A gap is missing data and is worded as "not recorded" or "not
+  searched": never as a finding, and never as something that was not done.
+  When `SUBMIT_FORM_URL` is set, each gap, and each step without data on a
+  project page, links to the team's Google Form prefilled with the project
+  ID and the missing item. The site stores and sends nothing; the reader
+  sends the form, and nothing sent is shown until the team has entered it in
+  the sheet with its source.
 - `/burdel` : data coverage. Counts, per project, of each money-trail step;
   per tender, contract and bid, of the fields the signals need; per stored
   rule, of FIRED / NOT_FIRED / NOT_COMPUTABLE. REJECTED rows are not counted
@@ -428,6 +441,10 @@ data, and any assistant beyond the one described under "Assistant".
 (The methodology page and a khoroo map were out of scope for Steps 1–4 and
 were added afterwards; see "Pages".)
 
+The gap queue's form link does not send anything on a reader's behalf: it
+opens a form the reader fills in and sends. A write route on the site, and
+reading the form's answers automatically, stay out of scope.
+
 ## Tests
 
 Cover: CSV validation errors, the sheet layout (header row, example rows),
@@ -444,7 +461,9 @@ Also covered: supplier identity and grouping, the inquiry letter (every rule
 has its own request; it carries the disclaimer and never accuses), the
 methodology entries (one per rule, thresholds equal to `config.ts`), the
 coverage counts, the JSON export (round-trips as plain JSON, exact amounts),
-and reading khoroo numbers from names.
+reading khoroo numbers from names, the gap queue (every kind of gap, the
+sort, a project with nothing missing left out, wording that never accuses)
+and the form link (off when unset, https only, exact prefill).
 
 ## Conventions
 

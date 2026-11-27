@@ -161,13 +161,23 @@ the reader fills in the addressee and their own name and sends it themselves.
   library (`src/lib/signals/methodology.ts`). Three rules map to a Cardinal
   indicator (R003, R018, R036); the rest have none and say why.
 
-The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachlal` and
-`/burdel` share a row of tabs at the top (`src/components/data-tabs.tsx`).
+The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachlal`,
+`/burdel` and `/dutuu` share a row of tabs at the top
+(`src/components/data-tabs.tsx`).
 
 - `/burdel` — data coverage: how many projects have each step of the money
   trail, how many tenders, contracts and bids have the fields the signals
   need, and per rule how many projects fired, did not fire or could not be
   computed (`src/lib/data/coverage.ts`). REJECTED rows are not counted.
+- `/dutuu`, `/duureg/<slug>/dutuu` — the gap queue ("Дутуу баримт"): one row
+  per project with what its money trail is still missing, largest total cost
+  first (`src/lib/data/gaps.ts`). A row lists the steps with no data (tender,
+  contract, financing, each with its search status), the tenders whose bid
+  list is not marked `COMPLETE`, the contracts with no handover date, and a
+  count of its `UNVERIFIED` rows. A filter narrows the list to one kind of
+  gap. A gap is data the site does not have, never a finding, and the page
+  says so. With the form configured (see "Submissions") every gap carries a
+  "Баримт илгээх" link, and so does a step without data on a project page.
 
 - `/khailt.json` — the index behind the header search (`src/lib/search.ts`):
   every project (name, number), supplier (every spelling, register number)
@@ -267,6 +277,34 @@ over a billion ₮ have no contract recorded?". It is the site's one AI feature
   the panel's wording is `CHAT` in `src/lib/labels.ts` (still to be reviewed,
   like the other labels). `tests/chat.test.ts` covers the lookups, the
   request validation and the prompt; no test calls the API.
+
+## Submissions
+
+The gap queue can ask readers for the documents it is missing. The site
+itself stays read-only: a "Баримт илгээх" link opens the team's Google Form
+in a new tab, already filled in with the project's ID and the missing item
+(`src/lib/submit.ts`). The reader pastes a link to the document and sends the
+form themselves.
+
+- **Turning it on.** Set `SUBMIT_FORM_URL` to the form's public address, and
+  `SUBMIT_FORM_ENTRY_PROJECT` and `SUBMIT_FORM_ENTRY_ITEM` to the numbers
+  after `entry.` in the form's "Get pre-filled link" for the project-ID and
+  missing-item questions (see `.env.example`). Unset, the queue is shown
+  without links; `pnpm build` and `pnpm test` need none of them. Only an
+  `https` address is accepted.
+- **The form.** Four questions are enough: project ID, missing item, a link
+  to the document (required), and where it was found. Do not ask for a name
+  or collect email addresses: the data model holds nothing about private
+  individuals, and neither should the form.
+- **Where answers go.** Link the form's responses to the team's Google Sheet
+  (Responses → Link to Sheets). They arrive in a tab of their own, which
+  `pnpm run sync` does not read.
+- **Review.** Nothing a reader sends is shown until someone on the team has
+  opened the document, added it to `Sources` and entered the fact in the
+  right tab, as `UNVERIFIED` until it is checked. The steps are in
+  [docs/sheets.md](docs/sheets.md).
+- **What leaves the site.** Nothing. The link carries a public project ID
+  and a label; what the reader types goes from their browser to Google.
 
 ## Importing data
 
@@ -463,6 +501,10 @@ against the database:
 - the methodology page (an entry, title and formula per rule), a sample of
   the data coverage counts with the whole signal table, and the khoroo map's
   per-khoroo project counts and links;
+- the gap queue at both scopes: its four counts, a link to every project
+  with something missing and to no other, and the submission links, which
+  must be there with the form configured (the `data/sample` run) and absent
+  without it (the `data/sheets` run);
 - for `data/sample`, hand-written expectations (the 99.3 % formula, the
   unresolved budget, the extension, the hidden rejected rows).
 

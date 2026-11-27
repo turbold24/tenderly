@@ -13,12 +13,14 @@ import {
   BID_LIST_STATUS,
   BUDGET_KIND,
   BUDGET_LEVEL,
+  GAPS,
   MATCH_METHOD,
   MISSING,
   STEP_LABELS,
   TENDER_STATUS,
 } from "@/lib/labels";
 import { STEPS, type StepKey, stepState } from "@/lib/steps";
+import { submitFormHref } from "@/lib/submit";
 import { supplierIdentity } from "@/lib/suppliers";
 import { Amount, Count } from "./amount";
 import { BidTable } from "./bid-table";
@@ -107,8 +109,17 @@ export function ProjectSteps({ project }: { project: ProjectPageData }) {
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         {STEPS.map((s) => {
           const { count, search } = rowsOf(project, s.key);
+          // The budget step has no search status, so the gap queue does not list it; no link here either.
+          const submitHref = s.key === "budget" ? null : submitFormHref({ projectId: project.id, item: GAPS.items[s.key] });
           return (
-            <StepCard key={s.key} number={s.number} title={STEP_LABELS[s.key]} anchor={s.anchor} state={stepState(count, search)}>
+            <StepCard
+              key={s.key}
+              number={s.number}
+              title={STEP_LABELS[s.key]}
+              anchor={s.anchor}
+              state={stepState(count, search)}
+              submitHref={submitHref}
+            >
               {content[s.key]}
             </StepCard>
           );

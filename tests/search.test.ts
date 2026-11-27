@@ -79,6 +79,8 @@ describe("switchScopePath", () => {
     expect(switchScopePath("/niiluulegch", bzd)).toBe("/duureg/bzd/niiluulegch");
     expect(switchScopePath("/duureg/bzd/tusul", undefined)).toBe("/tusul");
     expect(switchScopePath("/duureg/bzd/gazriin-zurag", sbd)).toBe("/duureg/sbd/gazriin-zurag");
+    expect(switchScopePath("/dutuu", bzd)).toBe("/duureg/bzd/dutuu");
+    expect(switchScopePath("/duureg/bzd/dutuu", undefined)).toBe("/dutuu");
   });
 
   it("opens the scope's overview from any other page", () => {
