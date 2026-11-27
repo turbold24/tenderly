@@ -77,10 +77,46 @@ export function riskIndexRows(results: SignalResult[], computedAt: Date): Prisma
 
 /**
  * Stores each project's index beside its signals, in the import transaction,
- * so the next import can tell whether a level changed (lib/import/changes.ts).
+ * so the next import can tell whether a level changed (lib/import/changes.ts),
+ * and adds to the history the page draws the index's past from.
  */
-export async function writeRiskIndexes(tx: TransactionClient, results: SignalResult[], computedAt: Date): Promise<void> {
-  await tx.projectRiskIndex.createMany({ data: riskIndexRows(results, computedAt) });
+export async function writeRiskIndexes(
+  tx: TransactionClient,
+  results: SignalResult[],
+  computedAt: Date,
+  /** The import's asOfDate: the date the history entry is shown under. */
+  asOfDate: Date,
+): Promise<void> {
+  const rows = riskIndexRows(results, computedAt);
+  await tx.projectRiskIndex.createMany({ data: rows });
+
+  // The history gets an entry only where the index differs from the project's last one.
+  const last = await tx.projectRiskIndexHistory.findMany({ distinct: ["projectId"], orderBy: [{ projectId: "asc" }, { computedAt: "desc" }, { id: "desc" }] });
+  const lastOf = new Map(last.map((row) => [row.projectId, row]));
+  const changed = rows.filter((row) => {
+    const before = lastOf.get(row.projectId);
+    return (
+      !before ||
+      before.value !== (row.value ?? null) ||
+      before.level !== (row.level ?? null) ||
+      before.coveredCount !== row.coveredCount ||
+      before.liveCount !== row.liveCount ||
+      before.fingerprint !== row.fingerprint
+    );
+  });
+  await tx.projectRiskIndexHistory.createMany({
+    data: changed.map((row) => ({
+      projectId: row.projectId,
+      asOfDate,
+      value: row.value,
+      level: row.level,
+      coverage: row.coverage,
+      coveredCount: row.coveredCount,
+      liveCount: row.liveCount,
+      fingerprint: row.fingerprint,
+      computedAt,
+    })),
+  });
 }
 
 export type SignalSummary = Record<SignalResult["status"], number> & { basedOnUnverified: number };

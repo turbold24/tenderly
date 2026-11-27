@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * The project index: search, four filters, a sort order and one compact
+ * The project index: search, five filters, a sort order and one compact
  * row per project.
  * Filtering happens in the browser, so the page reads nothing
  * request-specific; every project is in the server-rendered HTML. A link
- * may preselect the step filter with `?alkham=<step key>`.
+ * may preselect the step filter with `?alkham=<step key>` and the category
+ * filter with `?angilal=<category key>`.
  */
 import NextLink from "next/link";
 import { X } from "lucide-react";
@@ -14,6 +15,7 @@ import type { SearchStatus, SignalCategory } from "@/generated/prisma/enums";
 import { cx } from "@/lib/cx";
 import { khorooLine } from "@/lib/khoroo-line";
 import { STEP_LABELS, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
+import { CATEGORY_LABELS, CATEGORY_PARAM, PROJECT_CATEGORIES, type ProjectCategory } from "@/lib/project-category";
 import { SEARCH_STATES, SIGNAL_CATEGORIES, STATES } from "@/lib/states";
 import { STEP_PARAM, STEPS } from "@/lib/steps";
 import { Amount } from "./amount";
@@ -30,6 +32,8 @@ export type ProjectListItem = {
   id: string;
   name: string;
   fiscalYear: number;
+  /** The kind of work, read from the name (lib/project-category.ts). */
+  category: ProjectCategory;
   district: { code: string; name: string };
   /** The project's khoroo(s); empty when none is known. */
   khoroos: KhorooOption[];
@@ -82,12 +86,16 @@ export function ProjectList({
   const [signal, setSignal] = useState(ALL);
   const [search, setSearch] = useState(ALL);
   const [step, setStep] = useState(ALL);
+  const [category, setCategory] = useState(ALL);
   const [sort, setSort] = useState<Sort>("id");
 
   // Read after hydration, so the server-rendered list stays complete.
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get(STEP_PARAM);
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get(STEP_PARAM);
     if (STEPS.some((s) => s.key === wanted)) setStep(wanted as string);
+    const kind = params.get(CATEGORY_PARAM);
+    if (PROJECT_CATEGORIES.some((c) => c.key === kind)) setCategory(kind as string);
   }, []);
   const stepIndex = STEPS.findIndex((s) => s.key === step);
 
@@ -98,15 +106,16 @@ export function ProjectList({
       (district === ALL || p.district.code === district) &&
       (khoroo === ALL || (khoroo === "" ? p.khoroos.length === 0 : p.khoroos.some((k) => k.code === khoroo))) &&
       (signal === ALL || p.categories.includes(signal as SignalCategory)) &&
+      (category === ALL || p.category === category) &&
       (search === ALL || p.steps.includes(search as SearchStatus)) &&
       (stepIndex === -1 || p.steps[stepIndex] === "FOUND"),
   );
   // The items arrive in project-number order.
   const shown = sort === "id" ? filtered : [...filtered].sort(byAmount(sort === "amount-asc" ? 1 : -1));
-  const active = q !== "" || [khoroo, district, signal, search, step].some((v) => v !== ALL);
+  const active = q !== "" || [khoroo, district, signal, search, step, category].some((v) => v !== ALL);
   const reset = () => {
     setQuery("");
-    for (const set of [setKhoroo, setDistrict, setSignal, setSearch, setStep]) set(ALL);
+    for (const set of [setKhoroo, setDistrict, setSignal, setSearch, setStep, setCategory]) set(ALL);
   };
   const found = (index: number) => `${shown.filter((p) => p.steps[index] === "FOUND").length} / ${shown.length}`;
   const fromName = !districts && items.some((p) => p.khorooFromName && p.khoroos.length > 0);
@@ -160,6 +169,17 @@ export function ProjectList({
           />
         )}
         <SelectField
+          id="category"
+          label="Ангилал"
+          value={category}
+          onChange={setCategory}
+          options={[
+            { value: ALL, label: "Бүгд" },
+            // Only the kinds of work the list has.
+            ...PROJECT_CATEGORIES.filter((c) => items.some((p) => p.category === c.key)).map((c) => ({ value: c.key, label: c.label })),
+          ]}
+        />
+        <SelectField
           id="signal"
           label="Дохио"
           value={signal}
@@ -202,6 +222,9 @@ export function ProjectList({
             бичигдээгүй төсөл «{UNKNOWN_ADMIN_UNIT}»-д орно.
           </p>
         ) : null}
+        <p className="m-0 max-w-prose text-small text-fg-muted">
+          Ангиллыг төслийн нэрээс уншсан: албан ёсны ангилал биш, жагсаалтыг шүүхэд зориулсан.
+        </p>
       </div>
       {shown.length > 0 ? (
         <div className={card("overflow-hidden", { pad: "none" })}>
@@ -250,7 +273,7 @@ function ProjectRow({ project: p, showDistrict }: { project: ProjectListItem; sh
         </h2>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="m-0 text-small text-fg-muted">
-            {p.id} · {showDistrict ? `${p.district.name} · ` : ""}
+            {p.id} · {CATEGORY_LABELS[p.category]} · {showDistrict ? `${p.district.name} · ` : ""}
             {khoroo} · {p.fiscalYear} он
           </p>
           {p.categories.length > 0 ? (

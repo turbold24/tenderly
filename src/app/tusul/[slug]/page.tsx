@@ -10,7 +10,7 @@ import { Signals } from "@/components/signals";
 import { SourceFold, SourceLink } from "@/components/source-list";
 import { ProjectSteps, projectTrailSteps } from "@/components/timeline";
 import { physicalMilestones } from "@/lib/data/physical-milestones";
-import { getLatestImportRun, getProjectPage } from "@/lib/data/queries";
+import { getLatestImportRun, getProjectPage, getRiskIndexHistory } from "@/lib/data/queries";
 import { districtPath, getDistrict } from "@/lib/districts";
 import { formatDate } from "@/lib/format";
 import { UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
@@ -36,6 +36,7 @@ export default async function ProjectPage({ params }: Props) {
   const data = await getProjectPage((await params).slug);
   if (!data) notFound();
   const { project, sources } = data;
+  const history = await getRiskIndexHistory(project.id);
   const asOf = formatDate((await getLatestImportRun())?.asOfDate);
   const district = getDistrict(project.districtCode);
   const milestone = physicalMilestones[project.id];
@@ -112,7 +113,7 @@ export default async function ProjectPage({ params }: Props) {
       ) : null}
 
       {/* The index and its signals come after the facts they are computed from. */}
-      <RiskIndexCard signals={project.signals} />
+      <RiskIndexCard signals={project.signals} history={history} />
 
       <Signals
         signals={project.signals}

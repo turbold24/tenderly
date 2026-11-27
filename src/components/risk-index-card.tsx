@@ -11,7 +11,8 @@
 import { Link } from "@/components/link";
 import { card } from "@/components/card";
 import { cx } from "@/lib/cx";
-import { CATEGORY_WEIGHTS, FAMILY_NAMES, MIN_INDEX_COVERAGE } from "@/lib/signals/config";
+import { formatDate } from "@/lib/format";
+import { CATEGORY_WEIGHTS, FAMILY_NAMES, MIN_INDEX_COVERAGE, RISK_LEVELS } from "@/lib/signals/config";
 import { describeSignal } from "@/lib/signals/messages";
 import type { SignalStatus } from "@/generated/prisma/enums";
 import type { Json } from "@/lib/signals/types";
@@ -48,7 +49,24 @@ function missingData(signals: IndexSignal[], index: ReturnType<typeof scoreProje
   return [...reasons].map(([reason, codes]) => ({ reason, codes })).sort((a, b) => b.codes.length - a.codes.length);
 }
 
-export function RiskIndexCard({ signals }: { signals: IndexSignal[] }) {
+/** One recorded entry of the index's past (ProjectRiskIndexHistory). */
+export type IndexHistoryEntry = {
+  asOfDate: Date;
+  value: number | null;
+  level: string | null;
+  coveredCount: number;
+  liveCount: number;
+  fingerprint: string;
+};
+
+export function RiskIndexCard({ signals, history = [] }: {
+  signals: IndexSignal[];
+  /** Oldest first. Only the entries scored by the same rules as the latest one are shown. */
+  history?: IndexHistoryEntry[];
+}) {
+  const current = history[history.length - 1]?.fingerprint;
+  const comparable = history.filter((h) => h.fingerprint === current);
+  const olderRules = history.length - comparable.length;
   const index = scoreProject(signals);
   const families = index.families.filter((f) => f.live > 0);
   const missing = missingData(signals, index);
@@ -149,6 +167,37 @@ export function RiskIndexCard({ signals }: { signals: IndexSignal[] }) {
               </li>
             ))}
           </ul>
+        </div>
+      ) : null}
+
+      {comparable.length > 0 ? (
+        <div className="grid gap-2 border-t border-line pt-4">
+          <h3 className="m-0 text-h4">Түүхэн индекс</h3>
+          <p className="m-0 max-w-prose text-small text-fg-muted">
+            Өгөгдөл шинэчлэгдэх үед индекс өөрчлөгдсөн өдрүүд.
+            {comparable.length === 1 ? " Анх бүртгэснээс хойш өөрчлөгдөөгүй." : null}
+            {olderRules > 0 ? ` Өөр томьёогоор тооцсон өмнөх ${olderRules} бүртгэлийг харьцуулах боломжгүй тул оруулаагүй.` : null}
+          </p>
+          <ol className="m-0 grid list-none gap-1.5 p-0 text-small">
+            {comparable.map((h, i) => (
+              <li key={i} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-baseline gap-x-4">
+                <time dateTime={formatDate(h.asOfDate) ?? undefined} className="text-fg-muted tabular-nums">
+                  {formatDate(h.asOfDate)}
+                </time>
+                <span>
+                  {h.value === null ? (
+                    <span className="text-fg-muted">оноо гаргаагүй</span>
+                  ) : (
+                    <span className="font-semibold tabular-nums">{h.value}</span>
+                  )}
+                  {h.level ? <> · {RISK_LEVELS.find((l) => l.key === h.level)?.label ?? h.level}</> : null}
+                </span>
+                <span className="text-meta text-fg-muted tabular-nums">
+                  {h.coveredCount} / {h.liveCount} индикатор
+                </span>
+              </li>
+            ))}
+          </ol>
         </div>
       ) : null}
     </section>
