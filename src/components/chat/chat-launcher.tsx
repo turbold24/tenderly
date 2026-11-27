@@ -10,8 +10,12 @@
  * pages (the root layout keeps it mounted) and is gone on reload. Escape
  * closes the panel and returns focus to the button. From 640px the panel is a
  * card in the corner; below that it fills the screen.
+ *
+ * The look follows the redesign: the monogram on an ink tile for the
+ * assistant, the reader's question in a brand bubble, the records an answer
+ * used in a box of link rows, and one bordered box for the input.
  */
-import { MessageCircle, RotateCcw, Send, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Building2, Check, Copy, FileQuestion, FileText, MessageCircle, RotateCcw, TrendingUp, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { CHAT_LIMITS, type ChatErrorCode, type ChatEvent, type ChatRole, type ChatSource, type ChatTurn } from "@/lib/chat/protocol";
@@ -72,9 +76,9 @@ export function ChatLauncher() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  // Keep the newest text in view while it streams.
+  // Keep the newest text in view while it streams; the empty panel stays at its top.
   useEffect(() => {
-    if (open) end.current?.scrollIntoView({ block: "end" });
+    if (open && entries.length > 0) end.current?.scrollIntoView({ block: "end" });
   }, [open, entries, working]);
 
   // Stop an answer still streaming when the page goes away.
@@ -155,7 +159,11 @@ export function ChatLauncher() {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="fixed right-4 bottom-4 z-50 inline-flex size-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-brand bg-brand text-[15px] font-semibold text-on-brand shadow-md hover:border-brand-hover hover:bg-brand-hover sm:right-6 sm:bottom-6 sm:w-auto sm:px-4"
+        className={cx(
+          "fixed right-4 bottom-4 z-50 inline-flex size-12 cursor-pointer items-center justify-center gap-2.5 rounded-full border border-brand bg-brand text-[15px] font-semibold text-on-brand hover:border-brand-hover hover:bg-brand-hover sm:right-6 sm:bottom-6 sm:w-auto sm:px-5",
+          "motion-safe:transition-transform motion-safe:hover:-translate-y-0.5",
+          FLOAT_SHADOW,
+        )}
       >
         <MessageCircle aria-hidden="true" size={20} />
         {/* On a phone the round button alone, so it covers little of the page. */}
@@ -164,84 +172,113 @@ export function ChatLauncher() {
     );
   }
 
+  const close = () => {
+    setOpen(false);
+    // The launcher is rendered again on the next paint.
+    requestAnimationFrame(() => launcher.current?.focus());
+  };
+
   return (
     <section
       role="dialog"
       aria-label={CHAT.title}
-      className="fixed inset-0 z-50 flex flex-col bg-surface text-fg sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(640px,calc(100dvh-3rem))] sm:w-[400px] sm:rounded-xl sm:border sm:border-line sm:shadow-md"
+      className={cx(
+        "fixed inset-0 z-50 flex flex-col overflow-hidden bg-bg text-fg sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(43rem,calc(100dvh-3rem))] sm:w-[27rem] sm:rounded-2xl sm:border sm:border-line",
+        FLOAT_SHADOW,
+      )}
     >
-      <header className="flex flex-none items-center justify-between gap-2 border-b border-line py-1 pr-1 pl-4">
-        <h2 className="m-0 text-h4">{CHAT.title}</h2>
-        <div className="flex items-center">
-          {entries.length > 0 ? (
-            <Button variant="ghost" iconOnly aria-label={CHAT.restart} title={CHAT.restart} onClick={restart}>
-              <RotateCcw aria-hidden="true" size={18} />
-            </Button>
-          ) : null}
-          <Button
-            variant="ghost"
-            iconOnly
-            aria-label={CHAT.close}
-            title={CHAT.close}
-            onClick={() => {
-              setOpen(false);
-              // The launcher is rendered again on the next paint.
-              requestAnimationFrame(() => launcher.current?.focus());
-            }}
-          >
+      <header className="flex flex-none items-center gap-3 border-b border-line bg-surface py-2 pr-1 pl-4">
+        <AssistantMark />
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <div className="flex items-center gap-2">
+            <h2 className="m-0 truncate text-small font-bold">{CHAT.title}</h2>
+            <span className="rounded-full border border-line px-1.5 py-0.5 text-[10px] leading-3 font-semibold tracking-wider text-fg-muted uppercase">
+              {CHAT.trial}
+            </span>
+          </div>
+          <p className="m-0 flex items-center gap-1.5 text-[12px] leading-4 text-fg-muted">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
+            {CHAT.subtitle}
+          </p>
+        </div>
+        <div className="flex flex-none items-center">
+          <Button variant="ghost" iconOnly aria-label={CHAT.restart} title={CHAT.restart} onClick={restart} disabled={entries.length === 0} className="text-fg-muted disabled:border-transparent disabled:bg-transparent disabled:opacity-40">
+            <RotateCcw aria-hidden="true" size={18} />
+          </Button>
+          <Button variant="ghost" iconOnly aria-label={CHAT.close} title={CHAT.close} onClick={close} className="text-fg-muted">
             <X aria-hidden="true" size={20} />
           </Button>
         </div>
       </header>
 
-      <div role="log" aria-label={CHAT.title} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 text-small">
+      <div role="log" aria-label={CHAT.title} className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 text-small sm:p-5">
         {entries.length === 0 ? (
-          <div className="flex flex-col gap-3">
-            <p className="m-0 text-fg-muted">{CHAT.intro}</p>
-            <p className="m-0 text-caption text-fg-muted">{CHAT.examplesTitle}</p>
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {examples.map((example) => (
-                <li key={example}>
-                  <button
-                    type="button"
-                    onClick={() => void ask(example)}
-                    className="min-h-11 w-full cursor-pointer rounded-lg border border-line bg-surface px-3 py-2 text-left font-[inherit] text-small text-fg hover:bg-surface-muted"
-                  >
-                    {example}
-                  </button>
-                </li>
-              ))}
+          <div className="flex flex-col pt-2">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <AssistantMark large />
+              <p className="m-0 mt-3 text-caption font-semibold tracking-[0.14em] text-link uppercase">{CHAT.eyebrow}</p>
+              <h3 className="m-0 text-h3">{CHAT.heading}</h3>
+              <p className="m-0 max-w-[34ch] text-fg-muted">{CHAT.intro}</p>
+            </div>
+            <ul aria-label={CHAT.examplesTitle} className="m-0 mt-6 flex list-none flex-col gap-2 p-0">
+              {examples.map((example, i) => {
+                const Icon = onProject && i === 0 ? FileText : (EXAMPLE_ICONS[i] ?? FileText);
+                return (
+                  <li key={example}>
+                    <button
+                      type="button"
+                      onClick={() => void ask(example)}
+                      className="group flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-left font-[inherit] text-small font-medium text-fg shadow-card hover:border-brand-border hover:bg-brand-soft"
+                    >
+                      <Icon aria-hidden="true" size={16} className="flex-none text-link" />
+                      <span className="flex-1">{example}</span>
+                      <ArrowUpRight aria-hidden="true" size={16} className="flex-none text-fg-muted group-hover:text-link" />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : null}
 
         {entries.map((entry, i) => {
           const waiting = working !== null && i === entries.length - 1 && entry.text === "";
+          const streaming = working !== null && i === entries.length - 1;
+          if (entry.role === "user") {
+            return (
+              <div key={entry.id} className="flex flex-col items-end">
+                <span className="sr-only">{CHAT.you}</span>
+                <p className="m-0 max-w-[88%] rounded-2xl rounded-br-md bg-brand px-4 py-3 whitespace-pre-wrap text-on-brand shadow-card">{entry.text}</p>
+              </div>
+            );
+          }
           return (
-            <div key={entry.id} className={cx("flex flex-col gap-1", entry.role === "user" && "items-end")}>
-              <span className="text-caption text-fg-muted">{entry.role === "user" ? CHAT.you : CHAT.assistant}</span>
-              {entry.role === "user" ? (
-                <p className="m-0 max-w-[85%] rounded-lg bg-brand-soft px-3 py-2 whitespace-pre-wrap">{entry.text}</p>
-              ) : entry.error ? (
-                <p className="m-0 rounded-lg border border-dashed border-line-strong bg-surface-muted px-3 py-2 text-fg-muted">{CHAT.errors[entry.error]}</p>
-              ) : waiting ? (
-                <p className="m-0 text-fg-muted" aria-live="polite">
-                  {working}…
-                </p>
-              ) : (
-                <>
-                  <AnswerText text={entry.text} />
-                  {entry.sources && entry.sources.length > 0 ? <ChatSources sources={entry.sources} /> : null}
-                </>
-              )}
+            <div key={entry.id} className="flex gap-2.5">
+              <AssistantMark />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <span className="flex h-9 items-center text-caption font-semibold">{CHAT.assistant}</span>
+                {entry.error ? (
+                  <p className="m-0 rounded-lg border border-dashed border-line-strong bg-surface-muted px-3 py-2 text-fg-muted">{CHAT.errors[entry.error]}</p>
+                ) : waiting ? (
+                  <p className="m-0 text-fg-muted" aria-live="polite">
+                    {working}…
+                  </p>
+                ) : (
+                  <>
+                    <AnswerText text={entry.text} />
+                    {entry.sources && entry.sources.length > 0 ? <ChatSources sources={entry.sources} /> : null}
+                    {streaming ? null : <CopyAnswer text={entry.text} />}
+                  </>
+                )}
+              </div>
             </div>
           );
         })}
         <div ref={end} />
       </div>
 
-      <form onSubmit={onSubmit} className="flex flex-none flex-col gap-2 border-t border-line px-4 pt-3 pb-3">
-        <div className="flex items-end gap-2">
+      <form onSubmit={onSubmit} className="flex flex-none flex-col gap-2 border-t border-line bg-surface p-3">
+        <div className="rounded-xl border border-line-strong bg-bg focus-within:border-brand">
           <label htmlFor="chat-question" className="sr-only">
             {CHAT.inputLabel}
           </label>
@@ -254,17 +291,75 @@ export function ChatLauncher() {
             rows={2}
             maxLength={CHAT_LIMITS.questionChars}
             placeholder={CHAT.placeholder}
-            className="box-border min-h-11 flex-1 resize-none rounded-lg border border-line-strong bg-surface px-3 py-2 font-[inherit] text-[15px] leading-5 text-fg placeholder:text-fg-muted"
+            className="box-border block min-h-[4.5rem] w-full resize-none rounded-xl border-0 bg-transparent px-3.5 py-3 font-[inherit] text-[15px] leading-6 text-fg placeholder:text-fg-muted focus-visible:outline-none"
           />
-          <Button type="submit" variant="primary" iconOnly aria-label={CHAT.send} title={CHAT.send} disabled={working !== null || draft.trim() === ""}>
-            <Send aria-hidden="true" size={18} />
-          </Button>
+          <div className="flex items-center justify-between gap-3 px-3 pb-2.5">
+            <span className="text-[12px] leading-4 text-fg-muted">
+              <kbd className="font-[inherit] font-medium text-fg">Enter</kbd> — {CHAT.enterHint}
+              {left <= 100 ? <span className="ml-3 tabular-nums">{left}</span> : null}
+            </span>
+            <button
+              type="submit"
+              aria-label={CHAT.send}
+              title={CHAT.send}
+              disabled={working !== null || draft.trim() === ""}
+              className="relative inline-flex size-9 flex-none cursor-pointer items-center justify-center rounded-lg border-0 bg-brand text-on-brand after:absolute after:-inset-1 after:content-[''] enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-fg-muted"
+            >
+              <ArrowUp aria-hidden="true" size={16} />
+            </button>
+          </div>
         </div>
-        <p className="m-0 flex justify-between gap-3 text-[12px] leading-4 text-fg-muted">
-          <span>{CHAT.caution}</span>
-          {left <= 100 ? <span className="flex-none tabular-nums">{left}</span> : null}
-        </p>
+        <p className="m-0 text-center text-[12px] leading-4 text-fg-muted">{CHAT.caution}</p>
       </form>
     </section>
+  );
+}
+
+/** Soft and wide: the launcher and the panel float above the page. */
+const FLOAT_SHADOW = "shadow-[0_24px_70px_-24px_rgba(14,21,22,0.28),0_4px_16px_-8px_rgba(14,21,22,0.1)]";
+
+/** One per example question, in CHAT.examples order. */
+const EXAMPLE_ICONS = [TrendingUp, FileQuestion, Building2];
+
+/**
+ * The assistant's face: the "T." monogram on an ink tile, as
+ * design/tenderly/logo/tenderly-monogram-on-dark.svg draws it.
+ */
+function AssistantMark({ large = false }: { large?: boolean }) {
+  return (
+    <span aria-hidden="true" className={cx("flex flex-none items-center justify-center bg-ink", large ? "size-11 rounded-xl" : "size-9 rounded-lg")}>
+      <svg viewBox="0 0 32 32" className={large ? "size-8" : "size-6"}>
+        <path d="M6 6h16v4h-6v16h-4V10H6z" fill="#F2F5F5" />
+        <path d="M22 22h4v4h-4z" fill="#5CC6D0" />
+      </svg>
+    </span>
+  );
+}
+
+/** Copies an answer's text; says so for a moment. Hidden where the clipboard is not available. */
+function CopyAnswer({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      aria-label={CHAT.copy}
+      title={copied ? CHAT.copied : CHAT.copy}
+      className="relative -ml-2 inline-flex size-8 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-fg-muted after:absolute after:-inset-1.5 after:content-[''] hover:bg-surface-muted hover:text-fg"
+    >
+      {copied ? <Check aria-hidden="true" size={14} className="text-link" /> : <Copy aria-hidden="true" size={14} />}
+      <span role="status" className="sr-only">
+        {copied ? CHAT.copied : ""}
+      </span>
+    </button>
   );
 }

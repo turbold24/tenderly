@@ -91,6 +91,12 @@ export const CHAT = {
   open: "Өгөгдлөөс асуух",
   close: "Хаах",
   restart: "Шинээр эхлэх",
+  /** Under the title in the panel's header. */
+  subtitle: "Сайтын өгөгдлөөс хариулна",
+  trial: "Туршилт",
+  /** The empty panel: a line in small capitals, a heading, then the intro. */
+  eyebrow: "Төсвийн мэдээллийн туслах",
+  heading: "Юу мэдэхийг хүсэж байна вэ?",
   intro: "Төсөл, тендер, гэрээ, нийлүүлэгчийн талаар энгийн үгээр асуугаарай. Хариултыг хиймэл оюун сайтад бүртгэгдсэн өгөгдлөөс бэлтгэнэ.",
   examplesTitle: "Жишээ асуулт",
   examples: [
@@ -103,6 +109,10 @@ export const CHAT = {
   inputLabel: "Асуулт",
   placeholder: "Асуултаа бичнэ үү",
   send: "Илгээх",
+  /** Beside the key name "Enter" under the input. */
+  enterHint: "илгээх",
+  copy: "Хариулт хуулах",
+  copied: "Хуулсан",
   you: "Та",
   assistant: "Туслах",
   working: "Өгөгдлөөс хайж байна",
