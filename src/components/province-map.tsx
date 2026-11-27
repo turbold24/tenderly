@@ -3,7 +3,7 @@
 /**
  * The national map on the home page: the 21 aimags and the capital, with a
  * panel for the one under the pointer, in focus or chosen from the list
- * (beside the map from 1024px, under it below). A unit with data carries a
+ * (a strip under the map, which takes the page's full column). A unit with data carries a
  * callout, a button on the map that opens its overview: the capital is a few
  * pixels wide at this scale, so the callout is the target. A unit without
  * data says so in the panel and in a name tag at its shape, and goes nowhere.
@@ -63,8 +63,9 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
   const tagAbove = tagged !== undefined && tagged.centre[1] < calloutLine;
 
   return (
-    <div className="grid border-y border-line lg:grid-cols-[minmax(0,1fr)_19rem]">
-      <div className="grid min-w-0 content-start gap-3 py-4 lg:pr-6">
+    // The map takes the page's full column; the selected unit's panel is a strip under it.
+    <div className="grid border-y border-line">
+      <div className="grid min-w-0 content-start gap-3 py-4">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-caption">
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="inline-flex items-center gap-1.5 font-semibold">
@@ -201,13 +202,22 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
       </div>
 
       {selected ? (
-        <aside aria-live="polite" aria-atomic="true" className="flex flex-col gap-4 border-t border-line py-5 lg:border-t-0 lg:border-l lg:pl-6">
-          <p className={cx("m-0 text-caption font-medium", selected.projectCount > 0 ? "text-link" : "text-fg-muted")}>
-            {selected.projectCount > 0 ? "Өгөгдөлтэй" : NO_DATA}
-          </p>
-          <div className="grid gap-1">
-            <h3 className="m-0 text-h2">{selected.label}</h3>
-            <p className="m-0 text-small text-fg-muted">{selected.note}</p>
+        <aside
+          aria-live="polite"
+          aria-atomic="true"
+          className="grid gap-x-10 gap-y-4 border-t border-line py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_17rem] lg:items-start"
+        >
+          <div className="grid content-start gap-3">
+            <p className={cx("m-0 text-caption font-medium", selected.projectCount > 0 ? "text-link" : "text-fg-muted")}>
+              {selected.projectCount > 0 ? "Өгөгдөлтэй" : NO_DATA}
+            </p>
+            <div className="grid gap-1">
+              <h3 className="m-0 text-h2">{selected.label}</h3>
+              <p className="m-0 text-small text-fg-muted">{selected.note}</p>
+            </div>
+            <p className="m-0 text-caption text-fg-muted tabular-nums">
+              {withData.length} / {provinces.length} орон нутаг өгөгдөлтэй
+            </p>
           </div>
           {selected.projectCount > 0 ? (
             <>
@@ -250,16 +260,13 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
                 Энэ аймгийн төсөл, тендер, гэрээ, санхүүжилтийн мэдээлэл хараахан ороогүй. Өгөгдлийг шат дараатай нэмнэ.
               </p>
               {first ? (
-                <NextLink href={first.href} className={cx(buttonLinkClass("secondary"), "w-full")}>
+                <NextLink href={first.href} className={cx(buttonLinkClass("secondary"), "w-full lg:col-start-3")}>
                   {first.genitive} өгөгдөл
                   <ArrowRight aria-hidden="true" size={16} />
                 </NextLink>
               ) : null}
             </>
           )}
-          <p className="m-0 mt-auto text-caption text-fg-muted tabular-nums">
-            {withData.length} / {provinces.length} орон нутаг өгөгдөлтэй
-          </p>
         </aside>
       ) : null}
     </div>
