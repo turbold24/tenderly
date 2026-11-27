@@ -1,7 +1,7 @@
 /**
  * The link a reader follows to send in a missing document: the team's Google
  * Form, opened with the project and the missing item already filled in. The
- * answers land in the team's sheet for review; the site itself stores and
+ * answers land in a spreadsheet of their own for the team to review; the site itself stores and
  * sends nothing.
  *
  * With no SUBMIT_FORM_URL there is no link and the pages leave it out, the

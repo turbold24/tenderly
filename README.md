@@ -249,9 +249,10 @@ form themselves.
   to the document (required), and where it was found. Do not ask for a name
   or collect email addresses: the data model holds nothing about private
   individuals, and neither should the form.
-- **Where answers go.** Link the form's responses to the team's Google Sheet
-  (Responses → Link to Sheets). They arrive in a tab of their own, which
-  `pnpm run sync` does not read.
+- **Where answers go.** The form's responses are linked to a spreadsheet of
+  their own (Responses → Link to Sheets → Create a new spreadsheet), kept
+  apart from the data sheet so that nothing unreviewed sits beside the data.
+  `pnpm run sync` never reads it.
 - **Review.** Nothing a reader sends is shown until someone on the team has
   opened the document, added it to `Sources` and entered the fact in the
   right tab, as `UNVERIFIED` until it is checked. The steps are in
