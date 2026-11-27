@@ -35,7 +35,7 @@ export function ArticleCard({ article, index, headingLevel: Heading = "h2" }: {
   headingLevel?: "h2" | "h3";
 }) {
   return (
-    <li className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-[translate,border-color] hover:-translate-y-0.5 hover:border-brand motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+    <li className="td-line group relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-[translate,border-color] hover:-translate-y-0.5 hover:border-brand motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       {article.cover ? (
         <div className="overflow-hidden bg-surface-muted">
           <ArticleImage

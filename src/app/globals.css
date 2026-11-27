@@ -348,6 +348,27 @@
   @keyframes td-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes td-grow { from { transform: scaleX(0); } to { transform: none; } }
 
+  /* ---------- Card hover: the line under the title ---------- */
+  /* On a card that is one link (.td-line on the card): an ink line draws under the title from the left, with
+     the logo's full stop at its head, the same shape as the page-loading line. Both are backgrounds of the
+     title link, so a title on two lines is underlined line by line and no text moves. Also on keyboard focus.
+     Not on touch screens, where hover sticks after a tap. */
+  .td-line :is(h2, h3, h4) a {
+    padding-bottom: 5px;
+    background-image: linear-gradient(var(--brand), var(--brand)), linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-position: 0 100%, 0 calc(100% - 2px);
+    background-size: 0 0, 0 2px;
+    transition: background-size 350ms cubic-bezier(0.5, 0, 0.2, 1), background-position 350ms cubic-bezier(0.5, 0, 0.2, 1);
+  }
+  .td-line:has(:focus-visible) :is(h2, h3, h4) a { background-position: 100% 100%, 0 calc(100% - 2px); background-size: 6px 6px, calc(100% - 6px) 2px; }
+  @media (hover: hover) {
+    .td-line:hover :is(h2, h3, h4) a { background-position: 100% 100%, 0 calc(100% - 2px); background-size: 6px 6px, calc(100% - 6px) 2px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-line :is(h2, h3, h4) a { transition: none; }
+  }
+
   /* ---------- Startup splash ---------- */
   /* Once per browser session (components/startup-splash.tsx). The wordmark starts as a dashed outline in the
      data-gap colour, the look of "information missing". A brand scan line crosses it and leaves the name solid
