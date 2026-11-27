@@ -85,7 +85,7 @@ export function FeaturedProjects({ items }: { items: ProjectListItem[] }) {
 function FeaturedCard({ project: p, rank }: { project: ProjectListItem; rank: number }) {
   const found = p.steps.filter((s) => s === "FOUND").length;
   return (
-    <li className="relative flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-4 shadow-card hover:border-brand sm:p-5">
+    <li className="td-line relative flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-4 shadow-card hover:border-brand sm:p-5">
       <div className="flex items-center justify-between gap-3 text-caption font-medium text-fg-muted tabular-nums">
         <span>{p.id}</span>
         <span className="text-link">{String(rank).padStart(2, "0")}</span>

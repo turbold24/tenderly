@@ -43,7 +43,7 @@ export function DistrictCard({
   return (
     <li
       className={cx(
-        "relative grid content-start gap-3 rounded-xl border border-brand-border bg-surface p-4 shadow-card hover:border-brand sm:p-5",
+        "td-line relative grid content-start gap-3 rounded-xl border border-brand-border bg-surface p-4 shadow-card hover:border-brand sm:p-5",
         className,
       )}
       style={style}
