@@ -16,6 +16,7 @@ export async function writeSignals(
         ruleVersion: r.ruleVersion,
         category: r.category,
         status: r.status,
+        indicatorScore: r.indicatorScore,
         inputs: { ...r.inputs, reason: r.reason, evidence: r.evidence },
         basedOnUnverified: r.basedOnUnverified,
         unverifiedSourceIds: r.unverifiedSourceIds,

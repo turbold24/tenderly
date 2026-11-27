@@ -5,6 +5,7 @@ import { buttonLinkClass } from "@/components/button";
 import { card } from "@/components/card";
 import { Link } from "@/components/link";
 import { MoneyFlow, ProjectDates, ProjectKpis } from "@/components/project-overview";
+import { RiskIndexCard } from "@/components/risk-index-card";
 import { Signals } from "@/components/signals";
 import { SourceFold, SourceLink } from "@/components/source-list";
 import { ProjectSteps, projectTrailSteps } from "@/components/timeline";
@@ -92,6 +93,8 @@ export default async function ProjectPage({ params }: Props) {
       </div>
 
       <ProjectKpis project={project} steps={steps} />
+
+      <RiskIndexCard signals={project.signals} />
 
       <Signals
         signals={project.signals}
