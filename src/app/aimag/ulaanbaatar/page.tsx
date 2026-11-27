@@ -13,12 +13,16 @@ import { districtSummaries } from "@/lib/data/district-summaries";
 import { projectListItems } from "@/lib/data/project-items";
 import { getProjectList, getSiteCounts } from "@/lib/data/queries";
 import { DISTRICTS, districtPath } from "@/lib/districts";
-import { stepCounts } from "@/lib/steps";
+import { CATEGORY_PARAM, PROJECT_CATEGORIES } from "@/lib/project-category";
+import { SORT_PARAM, stepCounts } from "@/lib/steps";
 
 export const metadata: Metadata = {
   title: "Улаанбаатар хот",
   description: "Улаанбаатарын дүүргүүдийн төсвийн хөрөнгө оруулалт: төсөв, тендер, гэрээ, санхүүжилт, эх сурвалжтай нь.",
 };
+
+const CHIP =
+  "inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-small font-semibold text-fg no-underline hover:border-brand hover:bg-brand-soft";
 
 /** The capital's overview, one level under the national home: the nine districts, the largest projects, how a project's money is followed and the latest articles. */
 export default async function UlaanbaatarPage() {
@@ -27,6 +31,10 @@ export default async function UlaanbaatarPage() {
   const { items } = projectListItems(projects);
   const active = summaries.filter((s) => s.projectCount > 0);
   const only = active.length === 1 ? active[0]!.district : null;
+  // The kinds of work the projects have, most first (read from their names).
+  const categories = PROJECT_CATEGORIES.map((c) => ({ ...c, count: items.filter((item) => item.category === c.key).length }))
+    .filter((c) => c.count > 0)
+    .sort((a, b) => b.count - a.count);
 
   return (
     <div className="grid gap-10 sm:gap-14">
@@ -77,6 +85,33 @@ export default async function UlaanbaatarPage() {
       <section id="districts" aria-labelledby="districts-title" className="td-rise grid gap-4" style={{ "--i": 1 } as CSSProperties}>
         <DistrictExplorer summaries={summaries} />
       </section>
+
+      {categories.length > 0 ? (
+        <section aria-labelledby="categories" className="grid gap-4">
+          <div className="grid gap-1">
+            <h2 id="categories" className="m-0 text-h2">
+              Төслүүдийн ангилал
+            </h2>
+            <p className="m-0 max-w-prose text-small text-fg-muted">
+              Төслийн нэрээс уншсан ажлын төрөл: албан ёсны ангилал биш. Ангилал дээр дарж төслүүдийг нь үзнэ үү.
+            </p>
+          </div>
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            <li>
+              <NextLink href={`/tusul?${SORT_PARAM}=amount-desc`} className={CHIP}>
+                Өндөр төсөвтэй
+              </NextLink>
+            </li>
+            {categories.map((c) => (
+              <li key={c.key}>
+                <NextLink href={`/tusul?${CATEGORY_PARAM}=${c.key}`} className={CHIP}>
+                  {c.label} <span className="font-normal text-fg-muted tabular-nums">{c.count}</span>
+                </NextLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <FeaturedProjects items={items} />
 

@@ -79,6 +79,19 @@ export const getProjectPage = cache(async (slug: string) => {
   return { project, sources: new Map(documents.map((d) => [d.id, d])) };
 });
 
+/**
+ * Each project's latest non-rejected funding report, with what
+ * lib/funding.ts needs to read the paid amount from it.
+ */
+export async function getLatestFundingReports(districtCode?: string) {
+  return getPrisma().progressReport.findMany({
+    where: { ...notRejected, project: inDistrict(districtCode) },
+    distinct: ["projectId"],
+    orderBy: [{ projectId: "asc" }, { reportDate: "desc" }, { id: "asc" }],
+    select: { projectId: true, reportDate: true, percent: true, note: true, paidAmountMnt: true, yearBudgetAmountMnt: true },
+  });
+}
+
 /** A project's recorded index entries, oldest first (ProjectRiskIndexHistory). */
 export const getRiskIndexHistory = cache(async (projectId: string) =>
   getPrisma().projectRiskIndexHistory.findMany({ where: { projectId }, orderBy: [{ computedAt: "asc" }, { id: "asc" }] }),

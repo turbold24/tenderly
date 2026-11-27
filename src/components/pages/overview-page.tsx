@@ -7,9 +7,11 @@ import { STEP_PARAM } from "@/lib/steps";
 import type { SearchStatus } from "@/generated/prisma/enums";
 import { budgetTotals } from "@/lib/budget/effective";
 import { projectListItems } from "@/lib/data/project-items";
-import { getProjectList, getSupplierRows } from "@/lib/data/queries";
+import { getLatestFundingReports, getLatestImportRun, getProjectList, getSupplierRows } from "@/lib/data/queries";
 import { buildSuppliers } from "@/lib/data/suppliers";
 import { type District, districtPath } from "@/lib/districts";
+import { formatDate } from "@/lib/format";
+import { fundingAmounts } from "@/lib/funding";
 import { MAPPED_DISTRICT, OUTER_KHOROOS, khorooMap, khoroosFromName } from "@/lib/khoroo";
 import { AMOUNT_SCOPE, BUDGET_LEVEL, DISCLAIMER, STEP_LABELS } from "@/lib/labels";
 import { CATEGORY_PARAM, PROJECT_CATEGORIES } from "@/lib/project-category";
@@ -31,7 +33,17 @@ type Ranked = { href: string; name: string; meta: string; amountMnt: bigint };
 
 /** One district's overview: its totals, the four steps, the khoroo map and the largest projects and suppliers. */
 export async function OverviewPage({ district }: { district: District }) {
-  const [projects, supplierRows] = await Promise.all([getProjectList(district.code), getSupplierRows(district.code)]);
+  const [projects, supplierRows, fundingReports, importRun] = await Promise.all([
+    getProjectList(district.code),
+    getSupplierRows(district.code),
+    getLatestFundingReports(district.code),
+    getLatestImportRun(),
+  ]);
+  // What each project's latest report says was paid; a report whose amounts cannot be read is left out and counted.
+  const paid = fundingReports.flatMap((r) => fundingAmounts(r) ?? []);
+  const paidTotal = paid.reduce((sum, a) => sum + a.paidMnt, 0n);
+  const paidYears = new Set(paid.map((a) => a.year));
+  const asOf = formatDate(importRun?.asOfDate);
   const to = (path: string) => districtPath(district, path);
   const mapped = district.code === MAPPED_DISTRICT;
   const { resolved, items } = projectListItems(projects);
@@ -112,6 +124,18 @@ export async function OverviewPage({ district }: { district: District }) {
             ) : null}
             . Үүнээс <Figure>{found("tender")}</Figure> төсөлд тендер, <Figure>{found("contract")}</Figure> төсөлд гэрээ,{" "}
             <Figure>{found("funding")}</Figure> төсөлд санхүүжилтийн мэдээ олдсон.
+            {paid.length > 0 ? (
+              <>
+                {" "}
+                Санхүүжилтийн мэдээтэй <Figure>{paid.length}</Figure> төсөлд{paidYears.size === 1 ? ` ${[...paidYears][0]} онд` : ""} нийт{" "}
+                <Amount value={paidTotal} compact className="font-semibold text-fg" /> олгосон гэж бүртгэгдсэн.
+              </>
+            ) : null}
+          </p>
+          <p className="m-0 max-w-prose text-caption text-fg-muted">
+            Эх сурвалж: батлагдсан төсвийн баримт · Цахим худалдан авах ажиллагааны систем (tender.gov.mn) · Шилэн данс
+            {asOf ? <> · Өгөгдлийн огноо {asOf}</> : null}. Аль баримт нь орсныг <Link href={to("/burdel")}>Өгөгдлийн бүрдэл</Link>{" "}
+            хуудаснаас үзнэ үү. Олгосон мөнгө нь ажлын гүйцэтгэл биш.
           </p>
           <p className="m-0 max-w-prose text-small text-fg-muted">
             Төсөл бүрийн мөнгийг төсөв, тендер, гэрээ, санхүүжилт хүртэл эх сурвалжтай нь мөрдөж, шалгах шаардлагатай
