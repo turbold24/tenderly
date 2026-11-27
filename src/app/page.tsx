@@ -25,6 +25,9 @@ const HOW = [
   { title: "Мөнгөний мөрийг шалгах", text: "Төсвөөс санхүүжилт хүртэлх алхам бүрийг эх баримттай нь харьцуулна." },
 ];
 
+/** What the site links to what, from a district down to the document behind a fact. */
+const CHAIN = ["Дүүрэг бүрийн төсөл", "Төсөл бүрийн тендер", "Тендер бүрийн баримт", "Баримт бүрийн эх сурвалж"];
+
 /**
  * A band as wide as the window inside the page's column: the content keeps the column, the background and
  * borders (set with `before:`) run edge to edge. The body clips the overflow (globals.css).
@@ -84,12 +87,21 @@ export default async function HomePage() {
               <MapPin aria-hidden="true" size={14} className="text-link" /> Монгол улс · {PROVINCES.length - 1} аймаг, нийслэл
             </p>
             <h1 className="m-0 max-w-[24ch] text-h1 sm:text-display lg:text-display-lg">
-              Аймгаа сонгоод <span className="text-link">төсвийн мөрийг</span> нээлттэй хараарай
+              Төсвийн мөнгө <span className="text-link">хаана хүрч</span> байна вэ?
             </h1>
+            {/* The site holds district projects of the capital only: the text promises no national breakdown. */}
             <p className="m-0 max-w-prose text-fg-muted sm:text-lead">
-              Tenderly нь орон нутгийн төсөл, тендер, гэрээ, санхүүжилтийг эх баримттай нь холбож, нэг газраас мөрдөх боломжийг
-              олгоно.
+              Таны амьдарч буй дүүрэгт ямар төсөл хэрэгжиж, төсвийн мөнгө хэрхэн зарцуулагдаж буйг Tenderly эх баримттай
+              нь нэг дороос харуулна. Одоогоор Улаанбаатарын дүүргийн төслүүд орсон; бусад орон нутгийг шат дараатай нэмнэ.
             </p>
+            <ol aria-label="Сайтын өгөгдлийн холбоос" className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-2 p-0">
+              {CHAIN.map((link, index) => (
+                <li key={link} className="flex items-center gap-2">
+                  {index > 0 ? <ArrowRight aria-hidden="true" size={14} className="text-fg-muted" /> : null}
+                  <span className="rounded-full border border-brand-border bg-brand-soft px-3 py-1 text-caption font-medium">{link}</span>
+                </li>
+              ))}
+            </ol>
             <div className="flex flex-wrap gap-3">
               <NextLink href="#map" className={buttonLinkClass("primary")}>
                 Газрын зургийг нээх

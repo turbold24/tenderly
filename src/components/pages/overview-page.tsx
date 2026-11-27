@@ -13,7 +13,7 @@ import { type District, districtPath } from "@/lib/districts";
 import { MAPPED_DISTRICT, OUTER_KHOROOS, khorooMap, khoroosFromName } from "@/lib/khoroo";
 import { AMOUNT_SCOPE, BUDGET_LEVEL, DISCLAIMER, STEP_LABELS } from "@/lib/labels";
 import { SEARCH_STATES, STATES } from "@/lib/states";
-import { NO_INFO, STEPS } from "@/lib/steps";
+import { NO_INFO, STEPS, type StepKey } from "@/lib/steps";
 import { cx } from "@/lib/cx";
 import { ArrowRight } from "lucide-react";
 import NextLink from "next/link";
@@ -47,6 +47,11 @@ export async function OverviewPage({ district }: { district: District }) {
     for (const item of items) counts[item.steps[i] ?? "NONE"] += 1;
     return { step, counts };
   });
+
+  const found = (key: StepKey) => steps.find((s) => s.step.key === key)?.counts.FOUND ?? 0;
+  // The year is named only when every project is of the same one.
+  const years = new Set(items.map((item) => item.fiscalYear));
+  const year = years.size === 1 ? [...years][0]! : null;
 
   // Projects per khoroo, read from the project names as on the map page.
   const khorooCounts = new Map<number, number>();
@@ -83,9 +88,21 @@ export async function OverviewPage({ district }: { district: District }) {
       <div className="grid gap-6 sm:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center lg:gap-10">
         <div className="td-rise grid gap-4 sm:gap-5">
           <h1 className="m-0 text-h1 sm:text-display">{district.name} дүүргийн төсвийн мөр</h1>
+          {/* Counts of records found, step by step: never "tenders announced" or money paid per contract. */}
           <p className="m-0 max-w-prose text-fg-muted sm:text-lead">
-            Дүүргийн төсвөөр санхүүжих төсөл бүрийн мөнгийг төсөв, тендер, гэрээ, санхүүжилт хүртэл эх сурвалжтай нь
-            мөрдөж, шалгах шаардлагатай зүйлсийг дохиогоор тэмдэглэнэ.
+            {district.name} дүүрэгт {year === null ? null : <>{year} онд </>}
+            <Figure>{projects.length}</Figure> төсөл бүртгэгдсэн
+            {totals.length === 1 ? (
+              <>
+                , нийт төсөвт өртөг нь <Amount value={totals[0]!.totalMnt} compact className="font-semibold text-fg" />
+              </>
+            ) : null}
+            . Үүнээс <Figure>{found("tender")}</Figure> төсөлд тендер, <Figure>{found("contract")}</Figure> төсөлд гэрээ,{" "}
+            <Figure>{found("funding")}</Figure> төсөлд санхүүжилтийн мэдээ олдсон.
+          </p>
+          <p className="m-0 max-w-prose text-small text-fg-muted">
+            Төсөл бүрийн мөнгийг төсөв, тендер, гэрээ, санхүүжилт хүртэл эх сурвалжтай нь мөрдөж, шалгах шаардлагатай
+            зүйлсийг дохиогоор тэмдэглэнэ.
           </p>
           <div className="flex flex-wrap gap-3">
             <NextLink href={to("/tusul")} className={buttonLinkClass("primary")}>
@@ -214,7 +231,7 @@ export async function OverviewPage({ district }: { district: District }) {
 
         <div className="grid gap-10">
           <section aria-labelledby="largest-projects" className="grid gap-4">
-            <SectionHead id="largest-projects" title="Хамгийн их өртөгтэй төслүүд">
+            <SectionHead id="largest-projects" title="Өндөр өртөгтэй төслүүд">
               {AMOUNT_SCOPE.TOTAL_COST}, хүчин төгөлдөр дүнгээр.
             </SectionHead>
             <RankList rows={largestProjects} empty="Дүн нь тодорхой төсөл алга." />
@@ -222,7 +239,7 @@ export async function OverviewPage({ district }: { district: District }) {
           </section>
 
           <section aria-labelledby="largest-suppliers" className="grid gap-4">
-            <SectionHead id="largest-suppliers" title="Хамгийн их гэрээний дүнтэй нийлүүлэгчид">
+            <SectionHead id="largest-suppliers" title="Нийлүүлэгчдээр">
               Бүртгэгдсэн гэрээний нийт дүнгээр.
             </SectionHead>
             <RankList rows={largestSuppliers} empty="Гэрээ бүртгэгдээгүй." />
@@ -232,6 +249,11 @@ export async function OverviewPage({ district }: { district: District }) {
       </div>
     </div>
   );
+}
+
+/** A count inside the headline sentence. */
+function Figure({ children }: { children: ReactNode }) {
+  return <span className="font-semibold text-fg tabular-nums">{children}</span>;
 }
 
 function byAmount(a: Ranked, b: Ranked) {

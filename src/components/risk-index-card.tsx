@@ -12,6 +12,9 @@ import { Link } from "@/components/link";
 import { card } from "@/components/card";
 import { cx } from "@/lib/cx";
 import { CATEGORY_WEIGHTS, FAMILY_NAMES, MIN_INDEX_COVERAGE } from "@/lib/signals/config";
+import { describeSignal } from "@/lib/signals/messages";
+import type { SignalStatus } from "@/generated/prisma/enums";
+import type { Json } from "@/lib/signals/types";
 import { type ScoredSignal, scoreProject } from "@/lib/signals/score";
 
 const LEVEL_CLASS: Record<string, string> = {
@@ -21,9 +24,34 @@ const LEVEL_CLASS: Record<string, string> = {
   VERY_HIGH: "bg-risk-very-high text-on-risk-very-high border-risk-very-high",
 };
 
-export function RiskIndexCard({ signals }: { signals: ScoredSignal[] }) {
+/** A stored signal: its score, and the status and inputs its reason is read from. */
+type IndexSignal = ScoredSignal & { status: SignalStatus; inputs: unknown };
+
+/**
+ * Why the indicators without a score have none: each distinct reason once,
+ * with the codes it holds back. Filling these in makes more of the index
+ * computable; it does not promise a better number.
+ */
+function missingData(signals: IndexSignal[], index: ReturnType<typeof scoreProject>) {
+  const reasons = new Map<string, string[]>();
+  for (const indicator of index.families.flatMap((f) => f.indicators)) {
+    if (indicator.entry.state !== "live" || indicator.score !== null) continue;
+    for (const signal of signals) {
+      if (!indicator.ruleIds.includes(signal.ruleId)) continue;
+      const reason = describeSignal({ ruleId: signal.ruleId, status: signal.status, inputs: signal.inputs as Json }).reason;
+      if (reason === null) continue;
+      const codes = reasons.get(reason) ?? [];
+      if (!codes.includes(indicator.entry.code)) codes.push(indicator.entry.code);
+      reasons.set(reason, codes);
+    }
+  }
+  return [...reasons].map(([reason, codes]) => ({ reason, codes })).sort((a, b) => b.codes.length - a.codes.length);
+}
+
+export function RiskIndexCard({ signals }: { signals: IndexSignal[] }) {
   const index = scoreProject(signals);
   const families = index.families.filter((f) => f.live > 0);
+  const missing = missingData(signals, index);
 
   return (
     <section aria-labelledby="risk-index" className={card("grid gap-5")}>
@@ -35,7 +63,7 @@ export function RiskIndexCard({ signals }: { signals: ScoredSignal[] }) {
           <p className="m-0 max-w-prose text-small text-fg-muted">
             Багийн {index.workbookCount} индикаторын жагсаалтаас одоо тооцогдож чадах {index.liveCount}-г
             шалгасан дүн. Шалгах дарааллыг тогтооход туслах хэмжүүр, зөрчлийн нотолгоо биш.{" "}
-            <Link href="/ersdel">Томьёог үзэх</Link>
+            <Link href="/ersdel">Индекс тооцох аргачлал →</Link>
           </p>
         </div>
         {/* A critical indicator sets the level on its own, so the level can
@@ -86,16 +114,43 @@ export function RiskIndexCard({ signals }: { signals: ScoredSignal[] }) {
                 {f.score === null ? "мэдээлэл алга" : f.score.toFixed(2)} · {f.covered}/{f.live}
               </span>
             </div>
-            {/* The bar is the category's score, not its weight: an empty track means nothing was computable. */}
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
-              <div
-                className={cx("h-full rounded-full", f.score === null ? "bg-transparent" : "bg-risk-high")}
-                style={{ width: `${Math.round((f.score ?? 0) * 100)}%` }}
-              />
+            {/* The marker is the category's score from 0 to 1, not its weight: a dashed track with no marker means nothing was computable. */}
+            <div
+              aria-hidden="true"
+              className={cx("relative mx-1.5 my-1.5 h-0.5 rounded-full", f.score === null ? "border-t border-dashed border-line-strong" : "bg-line-strong")}
+            >
+              {f.score === null ? null : (
+                <span
+                  className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-risk-high"
+                  style={{ left: `${Math.round(f.score * 100)}%` }}
+                />
+              )}
             </div>
           </li>
         ))}
       </ul>
+      <p className="m-0 flex justify-between text-meta text-fg-muted" aria-hidden="true">
+        <span>0 · дохио илрээгүй</span>
+        <span>1 · бүх индикатор илэрсэн</span>
+      </p>
+
+      {missing.length > 0 ? (
+        <div className="grid gap-2 border-t border-line pt-4">
+          <h3 className="m-0 text-h4">Индексийг бүрэн тооцоход дутуу мэдээлэл</h3>
+          <p className="m-0 max-w-prose text-small text-fg-muted">
+            Эдгээр мэдээлэл нийтлэгдвэл илүү олон индикатор тооцогдоно. Оноо аль тийш өөрчлөгдөхийг урьдчилан хэлэх
+            боломжгүй.
+          </p>
+          <ul className="m-0 grid list-none gap-1.5 p-0 text-small">
+            {missing.map((m) => (
+              <li key={m.reason} className="flex flex-wrap items-baseline justify-between gap-x-4">
+                <span>{m.reason}</span>
+                <span className="text-meta text-fg-muted tabular-nums">{m.codes.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }
