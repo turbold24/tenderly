@@ -12,6 +12,7 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { SearchStatus, SignalCategory } from "@/generated/prisma/enums";
 import { cx } from "@/lib/cx";
+import { khorooLine } from "@/lib/khoroo-line";
 import { STEP_LABELS, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 import { SEARCH_STATES, SIGNAL_CATEGORIES, STATES } from "@/lib/states";
 import { STEP_PARAM, STEPS } from "@/lib/steps";
@@ -229,12 +230,7 @@ export function ProjectList({
 }
 
 function ProjectRow({ project: p, showDistrict }: { project: ProjectListItem; showDistrict: boolean }) {
-  const khoroo =
-    p.khoroos.length === 0
-      ? `Хороо: ${UNKNOWN_ADMIN_UNIT}`
-      : p.khorooFromName
-        ? `${p.khoroos.map((k) => k.name.replace(/-р хороо$/, "")).join(", ")}-р хороо`
-        : p.khoroos.map((k) => k.name).join(", ");
+  const khoroo = khorooLine(p, `Хороо: ${UNKNOWN_ADMIN_UNIT}`);
   return (
     <li
       className={cx(
