@@ -325,7 +325,30 @@
   @media (prefers-reduced-motion: no-preference) {
     .td-rise { animation: td-rise 480ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
     .td-grow { transform-origin: left center; animation: td-grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(240ms + var(--i, 0) * 70ms); }
+    /* While the startup splash covers the page, the entrance waits for it to lift. */
+    html[data-splash="on"] .td-rise { animation-delay: calc(1500ms + var(--i, 0) * 70ms); }
+    html[data-splash="on"] .td-grow { animation-delay: calc(1740ms + var(--i, 0) * 70ms); }
   }
   @keyframes td-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes td-grow { from { transform: scaleX(0); } to { transform: none; } }
+
+  /* ---------- Startup splash ---------- */
+  /* Once per browser session (components/startup-splash.tsx): an ink bar covers the wordmark like a redacted
+     line, draws back to the right, and what is left of it drops to the baseline and turns into the full stop.
+     CSS only, so it also plays and lifts without JavaScript. Not shown when the reader asks for less motion. */
+  .td-splash { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--bg); animation: td-splash-out 240ms ease-in 1650ms both; }
+  .td-splash svg { display: block; width: min(62vw, 280px); overflow: visible; }
+  .td-splash__name { fill: var(--text); }
+  /* The origin is the stop's own corner of the bar, so the scaled bar lands exactly on the stop. */
+  .td-splash__bar { fill: var(--text); transform-box: fill-box; transform-origin: 100% 70.2%; animation: td-splash-bar 1050ms 350ms both; }
+  html[data-splash="off"] .td-splash { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .td-splash { display: none; }
+  }
+  @keyframes td-splash-bar {
+    0% { transform: none; fill: var(--text); animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1); }
+    76% { transform: scale(0.0315, 1); fill: var(--text); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    100% { transform: scale(0.0315, 0.1327); fill: var(--brand); }
+  }
+  @keyframes td-splash-out { to { opacity: 0; visibility: hidden; } }
 }
