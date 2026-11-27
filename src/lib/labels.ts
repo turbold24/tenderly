@@ -94,6 +94,10 @@ export const REGISTER_BY_NAME_SHORT = "нэрээр тулгасан";
 export const REGISTER_BY_NAME_SIGNAL =
   "Гэрээнүүдийг регистрийн дугаараар нэгтгэсэн. Дугаарыг улсын бүртгэлийн мэдээллээс компанийн нэрээр нь тулгаж авсан.";
 
+/** The same, as a line of the blacklist signal, where the match matters most. */
+export const REGISTER_BY_NAME_BLACKLIST =
+  "Анхаар: гүйцэтгэгчийн регистрийн дугаарыг гэрээнд бичээгүй, улсын бүртгэлээс компанийн нэрээр тулгасан. Хар жагсаалттай тулгалт энэ дугаарт тулгуурласан.";
+
 /**
  * The assistant panel (components/chat). Wording still to be reviewed by the
  * team, like the rest of this file.

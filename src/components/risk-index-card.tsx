@@ -38,9 +38,13 @@ export function RiskIndexCard({ signals }: { signals: ScoredSignal[] }) {
             <Link href="/ersdel">Томьёог үзэх</Link>
           </p>
         </div>
-        {index.value !== null && index.level ? (
+        {/* A critical indicator sets the level on its own, so the level can
+            be there with no number beside it. */}
+        {index.level ? (
           <div className="grid justify-items-end gap-1">
-            <span className="text-h1 leading-none font-bold tabular-nums">{index.value}</span>
+            {index.value !== null ? (
+              <span className="text-h1 leading-none font-bold tabular-nums">{index.value}</span>
+            ) : null}
             <span className={cx("rounded-full border px-2.5 py-0.5 text-small font-medium", LEVEL_CLASS[index.level.key])}>
               {index.level.label}
             </span>
@@ -65,7 +69,8 @@ export function RiskIndexCard({ signals }: { signals: ScoredSignal[] }) {
 
       {index.liftedByCritical ? (
         <p className="m-0 max-w-prose rounded-lg border border-fired-border bg-fired-bg p-3 text-small text-fired-text">
-          Чухал дохио илэрсэн тул түвшинг хамгийн багадаа «Өндөр» болгов.
+          Чухал дохио илэрсэн тул түвшинг хамгийн багадаа «Өндөр» болгов:{" "}
+          {index.criticalFired.map((i) => `${i.entry.code} ${i.entry.title}`).join("; ")}.
         </p>
       ) : null}
 

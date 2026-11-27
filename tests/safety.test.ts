@@ -69,7 +69,7 @@ describe("runImportCli without a database", () => {
   it("refuses an import with no projects (e.g. the untouched template) unless --allow-empty", async () => {
     const t = io();
     expect(await runImportCli([TEMPLATE_DIR], env, t.io)).toBe(EXIT.refused);
-    expect(t.err[0]).toMatch(/No projects to import \(12 ЖИШЭЭ example row\(s\) were skipped\).*--allow-empty/);
+    expect(t.err[0]).toMatch(/No projects to import \(15 ЖИШЭЭ example row\(s\) were skipped\).*--allow-empty/);
   });
 
   it("reports a missing directory as invalid data", async () => {

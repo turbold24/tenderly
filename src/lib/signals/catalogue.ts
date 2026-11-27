@@ -151,7 +151,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 3, critical: true,
     high: "Гомдол хүлээн авсан огноо < гэрээний огноо < гомдол шийдвэрлэсэн огноо", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 30.3.2, 59.6-59.7",
-    state: "needs-data", ruleIds: [], needs: NEED_COMPLAINTS,
+    state: "live", ruleIds: ["contract-during-complaint"], needs: null,
   },
   {
     code: "A4.3", family: "A", group: "A4. Гэрээ байгуулах",
@@ -276,7 +276,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 3, critical: true,
     high: "Гэрээний огноонд хар жагсаалтад байсан", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 7.1.8, 56.8",
-    state: "needs-data", ruleIds: [], needs: "Худалдан авах ажиллагааны хар жагсаалт, огноотой нь.",
+    state: "live", ruleIds: ["supplier-blacklisted"], needs: null,
   },
   {
     code: "D1.2", family: "D", group: "D1. Оролцох эрхгүй этгээд",
@@ -505,7 +505,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "RISK", weight: 1, critical: false,
     high: "Гомдол үндэслэлтэй гэж шийдвэрлэсэн, эсвэл ≥ 2 гомдол", medium: "1 гомдол",
     legalBasis: "ТБОНӨХБАҮХАтХ 57.1",
-    state: "needs-data", ruleIds: [], needs: NEED_COMPLAINTS,
+    state: "live", ruleIds: ["tender-complaint"], needs: null,
   },
   {
     code: "G1.9", family: "G", group: "G1. Мэдээллийн бүрэн байдал",

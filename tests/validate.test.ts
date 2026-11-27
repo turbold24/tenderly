@@ -39,7 +39,7 @@ describe("sample data", () => {
   it("validates with no issues and skips the template's ЖИШЭЭ rows", async () => {
     const result = await validateDatasetDir(SAMPLE_DIR);
     expect(issuesOf(result)).toEqual([]);
-    expect(result.ok && result.skippedExampleRows).toBe(12);
+    expect(result.ok && result.skippedExampleRows).toBe(15);
   });
 
   it("marks every name as fictional and uses only example.org", async () => {

@@ -8,7 +8,7 @@
  */
 import type { SignalStatus } from "@/generated/prisma/enums";
 import { formatMntText } from "@/lib/format";
-import { REGISTER_BY_NAME_SIGNAL } from "@/lib/labels";
+import { REGISTER_BY_NAME_BLACKLIST, REGISTER_BY_NAME_SIGNAL } from "@/lib/labels";
 import type { Json } from "./types";
 
 export const POSSIBLY_OVERDUE_TEXT = {
@@ -51,6 +51,9 @@ export const RULE_TITLES: Record<string, string> = {
   "supplier-category-share": "Нэг нийлүүлэгч тухайн ангиллын зардлын өндөр хувийг эзэлсэн",
   "supplier-repeat-in-category": "Нэг захиалагчаас ижил ангилалд давтан шалгарсан",
   "funding-above-contract": "Олгогдсон санхүүжилт гэрээний дүнгээс их",
+  "supplier-blacklisted": "Гэрээ байгуулах үед гүйцэтгэгч хар жагсаалтад байсан",
+  "contract-during-complaint": "Гомдол шийдвэрлэгдээгүй байхад гэрээ байгуулсан",
+  "tender-complaint": "Тендерт гомдол гаргасан",
 };
 
 export const REASONS: Record<string, string> = {
@@ -84,6 +87,9 @@ export const REASONS: Record<string, string> = {
   no_category: "Тендерийн ангилал бүртгэгдээгүй.",
   too_few_in_category: "Энэ ангилалд бүртгэгдсэн гэрээ цөөн тул эзлэх хувийг тооцоогүй.",
   no_paid_amount: "Олгогдсон мөнгөн дүн бүртгэгдээгүй тул нийт санхүүжилтийг тооцох боломжгүй.",
+  no_blacklist: "Хар жагсаалт бүртгэгдээгүй тул жагсаалтад байгаа эсэхийг хэлэх боломжгүй.",
+  no_supplier_register: "Гүйцэтгэгчийн улсын бүртгэлийн дугаар байхгүй. Зөвхөн нэрээр хар жагсаалттай тулгахгүй.",
+  complaints_not_searched: "Гомдлын бүртгэлийг шалгаагүй тул гомдол байгаагүй гэж үзэх боломжгүй.",
   no_published_date: "Тендер зарласан огноо байхгүй.",
   too_few_same_method: "Ижил аргаар зарласан тендер цөөн тул дундажтай харьцуулаагүй.",
   too_few_bids: "Ирүүлсэн санал цөөн.",
@@ -404,6 +410,30 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
     return count === null
       ? "ангиллыг тооцоогүй"
       : `${stringField(c, "procuringEntity")} захиалагчаас «${stringField(c, "category")}» ангилалд ${numberField(c, "fiscalYear")} онд ${count} гэрээ`;
+  }),
+
+  "supplier-blacklisted": perContract((c) => {
+    const from = stringField(c, "barredFrom");
+    if (from === null) return `улсын бүртгэлийн дугаар ${stringField(c, "supplierRegister")}: жагсаалтад алга`;
+    const until = stringField(c, "barredUntil") ?? "хугацаа заагаагүй";
+    const lines = `хар жагсаалтад ${from} - ${until}, гэрээ ${stringField(c, "signedAt")}`;
+    return isObject(c) && c.registerByName === true ? `${lines}. ${REGISTER_BY_NAME_BLACKLIST}` : lines;
+  }),
+
+  "contract-during-complaint": perContract((c) => {
+    const open = arrayField(c, "complaintsOpenWhenSigned")
+      .map((q) => `${stringField(q, "filedAt")} → ${stringField(q, "resolvedAt") ?? "шийдэгдээгүй"}`)
+      .join("; ");
+    if (open === "") return `гэрээ ${stringField(c, "signedAt")}: шийдэгдээгүй гомдол байгаагүй`;
+    return `гэрээ ${stringField(c, "signedAt")}, тухайн үед хүлээгдэж байсан гомдол: ${open}`;
+  }),
+
+  "tender-complaint": perTender((t) => {
+    const count = numberField(t, "complaintCount") ?? 0;
+    const upheld = numberField(t, "upheldCount") ?? 0;
+    return count === 0
+      ? "гомдол бүртгэгдээгүй"
+      : `гомдол ${count}${upheld > 0 ? `, үүнээс үндэслэлтэй гэж шийдвэрлэсэн ${upheld}` : ""}`;
   }),
 
   "funding-above-contract"(inputs) {

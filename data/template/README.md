@@ -21,6 +21,8 @@ Importing this folder as is loads nothing: every data row is an example.
 | `Bids`       | `bids.csv`             |
 | `Contracts`  | `contracts.csv`        |
 | `Progress`   | `progress_reports.csv` |
+| `Complaints` | `complaints.csv`       |
+| `Blacklist`  | `blacklist.csv`        |
 
 ## Changes from the original workbook
 
@@ -59,5 +61,11 @@ changes on 2026-11-14 (its row-5 headers were checked against these files):
    In the Google Sheet the two new amount columns need the *Plain text*
    number format from row 7 down, like the other amount columns, or decimals
    are rounded on download.
+
+6. Two new tabs, `Complaints` and `Blacklist` (2026-11-27), and
+   `complaint_search_status` on `Tenders` after `reported_bidder_count`.
+   Both tabs are optional: a directory without the file, and a sheet without
+   the tab, read as a tab with no rows. **The live Google Sheet has neither
+   tab yet.**
 
 Column order does not matter to the importer, only the names on row 5.

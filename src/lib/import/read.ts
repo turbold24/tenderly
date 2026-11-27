@@ -3,7 +3,7 @@ import path from "node:path";
 import { parseCsvText, type RawTable } from "./csv";
 import type { ImportIssue } from "./errors";
 import { COLUMNS, OPTIONAL_COLUMNS } from "./schemas";
-import { EXAMPLE_KEY_COLUMN, TABLE_NAMES, type TableName, fileNameOf } from "./tables";
+import { EXAMPLE_KEY_COLUMN, OPTIONAL_TABLES, TABLE_NAMES, type TableName, fileNameOf } from "./tables";
 import {
   type RawDataset,
   type ValidationResult,
@@ -39,11 +39,17 @@ export async function readDatasetDir(dir: string): Promise<DirectoryRead> {
     try {
       text = await readFile(path.join(dir, file), "utf8");
     } catch {
+      // An optional tab the sheet does not have yet reads as a tab with no rows.
+      if (OPTIONAL_TABLES.has(table)) {
+        tables[table] = { file, rows: [], exampleRows: [] };
+        continue;
+      }
+      const required = TABLE_NAMES.filter((t) => !OPTIONAL_TABLES.has(t)).length;
       issues.push({
         file,
         row: null,
         field: null,
-        message: `is missing from ${dir}; every import needs all ${TABLE_NAMES.length} files: download every tab, even one with no data yet`,
+        message: `is missing from ${dir}; every import needs all ${required} required files: download every tab, even one with no data yet`,
       });
       continue;
     }

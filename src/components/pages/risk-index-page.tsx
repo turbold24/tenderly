@@ -66,7 +66,11 @@ export function RiskIndexPage() {
       <StatTiles>
         <StatTile label="Индикатор" value={INDICATOR_CATALOGUE.length} note="багийн хүснэгтэд" />
         <StatTile label="Одоо тооцогдож байгаа" value={live.length} note="бусдад өгөгдөл дутуу" />
-        <StatTile label="Чухал дохио" value={`${criticalLive.length} / ${critical.length}`} note="одоогоор аль нь ч тооцогдохгүй" />
+        <StatTile
+          label="Чухал дохио"
+          value={`${criticalLive.length} / ${critical.length}`}
+          note={criticalLive.length === 0 ? "одоогоор аль нь ч тооцогдохгүй" : "түвшинг дангаараа өргөх индикатор"}
+        />
       </StatTiles>
 
       <section className={card("grid gap-4")} aria-labelledby="principles">
@@ -108,8 +112,10 @@ export function RiskIndexPage() {
           </li>
           <li>
             <strong>Чухал дохио.</strong> «Чухал» гэж тэмдэглэсэн {critical.length} индикаторын аль нэг нь 1
-            оноо авбал индексээс үл хамааран түвшинг хамгийн багадаа «Өндөр» болгоно. Эдгээрийн аль нь ч одоогоор
-            тооцогдохгүй байгаа тул энэ дүрэм хараахан ажиллахгүй.
+            оноо авбал индексээс үл хамааран түвшинг хамгийн багадаа «Өндөр» болгоно.{" "}
+            {criticalLive.length === 0
+              ? "Эдгээрийн аль нь ч одоогоор тооцогдохгүй байгаа тул энэ дүрэм хараахан ажиллахгүй."
+              : `Одоогоор ${criticalLive.length} нь тооцогдож байна: ${criticalLive.map((e) => e.code).join(", ")}. Үлдсэнд нь хар жагсаалт, шүүхийн шийдвэр, улсын бүртгэлийн эзэмшигчийн өгөгдөл шаардлагатай.`}
           </li>
           <li>
             <strong>Хамрах хүрээ.</strong> Онооны индикаторын тоо ÷ тооцогдож чадах {live.length} индикатор.{" "}
