@@ -1,0 +1,50 @@
+# Google Sheet → site. Run it from the repository's Actions tab:
+# "Sync data from Google Sheet" → Run workflow.
+#
+# Secrets it needs (Settings → Secrets and variables → Actions):
+#   GOOGLE_SHEET_ID               the id in the sheet's URL
+#   GOOGLE_SERVICE_ACCOUNT_JSON   the service account's JSON key (or its base64)
+#   DATABASE_URL                  the production database
+name: Sync data from Google Sheet
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = only look for errors; publish = also update the site"
+        type: choice
+        options: [publish, check]
+        default: publish
+
+# Two imports must never run at once: each replaces all data.
+concurrency:
+  group: sync-data
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_ENV: production
+      GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # NODE_ENV=production would skip tsx and prisma (devDependencies).
+      - run: pnpm install --frozen-lockfile --prod=false
+      - name: Check the sheet only
+        if: inputs.mode == 'check'
+        run: pnpm run sync --check --out="$RUNNER_TEMP/sheets"
+      - name: Check the sheet and update the site
+        if: inputs.mode == 'publish'
+        run: pnpm run sync --allow-production --out="$RUNNER_TEMP/sheets"

@@ -256,6 +256,37 @@ What the import does (`scripts/import.ts`, code in `src/lib/import/`):
 Exit codes: `0` imported, `1` invalid data or database error (nothing
 changed), `2` bad command line, `3` refused for safety.
 
+### Syncing straight from the Google Sheet
+
+```bash
+pnpm run sync            # pull, validate, write the result to the sheet, import
+pnpm run sync --check    # the same, without importing
+```
+
+`pnpm run sync` (`scripts/sync.ts`, code in `src/lib/sync/`) replaces the
+manual "download each tab as CSV" step, so the people filling in the sheet
+never touch files or the repository:
+
+1. Reads the eight data tabs through the Google Sheets API, as displayed, and
+   writes them to `data/sheets/` (or `--out=<dir>`) exactly as a CSV download
+   would, so row numbers still match the sheet.
+2. Validates them with the importer above.
+3. Rewrites the sheet's `Импортын алдаа` tab (created on the first run): a
+   status line with the time in Ulaanbaatar and, if anything is wrong, one row
+   per problem with the tab, row, column, a link to the cell, and the reason.
+4. If there were no problems and `--check` was not given, runs the import.
+   `--as-of`, `--allow-production` and `--allow-empty` are passed on.
+
+Setup, once: create a Google Cloud service account with the Sheets API
+enabled, share the sheet with its email as **Editor**, and set
+`GOOGLE_SHEET_ID` and `GOOGLE_SERVICE_ACCOUNT_JSON` (see `.env.example`).
+`.github/workflows/sync.yml` runs the same command from the repository's
+Actions tab ("Sync data from Google Sheet" → Run workflow, mode `check` or
+`publish`); it needs those two values and `DATABASE_URL` as repository
+secrets. Exit codes are the import's, plus `4`: the sheet could not be read.
+`tests/sync.test.ts` covers it against a stand-in for Google; no test calls
+the real API.
+
 An import with no projects (for example the untouched template, where every
 row is an example) is refused, because it would empty the site; pass
 `--allow-empty` if that is really intended.
