@@ -295,8 +295,11 @@
   .td-trail--compact .td-trail__step--not-searched .td-trail__seg { background: repeating-linear-gradient(90deg, var(--border-strong) 0 2px, transparent 2px 6px) top / 100% 2px no-repeat, repeating-linear-gradient(90deg, var(--border-strong) 0 2px, transparent 2px 6px) bottom / 100% 2px no-repeat; }
 
   /* ---------- Select ---------- */
-  /* The chevron is two 5px triangles in text-muted, as in the reference. */
-  .td-select { appearance: none; -webkit-appearance: none; padding-right: 40px; background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%); background-position: calc(100% - 19px) 19px, calc(100% - 14px) 19px; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+  /* The list of a SelectField (Radix) fades in under its trigger. */
+  @media (prefers-reduced-motion: no-preference) {
+    .td-select-pop[data-state="open"] { animation: td-select-in 120ms ease-out; }
+  }
+  @keyframes td-select-in { from { opacity: 0; transform: translateY(-4px); } }
 
   /* ---------- Bid table ---------- */
   /* A real table. Below 640px each row restacks into a block, so there is no horizontal scroll. */

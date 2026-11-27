@@ -1,9 +1,12 @@
 /**
  * Search input and select, each with a visible label. Inputs are 16px so
- * phones do not zoom on focus; borders are `border-strong`.
+ * phones do not zoom on focus; borders are `border-strong`. The select is
+ * Radix's listbox, its rows styled like the district switcher's.
  */
-import { Search } from "lucide-react";
+import * as Select from "@radix-ui/react-select";
+import { Check, ChevronDown, Search } from "lucide-react";
 import type { ReactNode } from "react";
+import { cx } from "@/lib/cx";
 
 const LABEL = "text-[14px] leading-5 font-semibold text-fg";
 const CONTROL =
@@ -53,13 +56,45 @@ export function SelectField({ id, label, value, options, onChange }: {
 }) {
   return (
     <Field id={id} label={label}>
-      <select id={id} className={`${CONTROL} td-select`} value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value} disabled={o.disabled}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <Select.Root value={value} onValueChange={onChange}>
+        <Select.Trigger
+          id={id}
+          className={cx(
+            CONTROL,
+            "group flex cursor-pointer items-center justify-between gap-2 text-left transition-colors hover:border-fg-muted data-[state=open]:border-brand",
+          )}
+        >
+          <span className="min-w-0 truncate">
+            <Select.Value />
+          </span>
+          <Select.Icon asChild>
+            <ChevronDown aria-hidden="true" size={18} className="flex-none text-fg-muted transition-transform duration-200 group-data-[state=open]:rotate-180" />
+          </Select.Icon>
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Content
+            position="popper"
+            sideOffset={4}
+            className="td-select-pop z-30 max-h-[min(22rem,var(--radix-select-content-available-height))] w-max max-w-[calc(100vw-2rem)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-line bg-surface shadow-md"
+          >
+            <Select.Viewport className="p-1">
+              {options.map((o) => (
+                <Select.Item
+                  key={o.value}
+                  value={o.value}
+                  disabled={o.disabled}
+                  className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-3 text-small font-medium text-fg outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-fg-muted data-[highlighted]:bg-surface-muted data-[state=checked]:bg-brand-soft data-[state=checked]:font-semibold data-[state=checked]:text-link"
+                >
+                  <Select.ItemText>{o.label}</Select.ItemText>
+                  <Select.ItemIndicator>
+                    <Check aria-hidden="true" size={16} className="flex-none" />
+                  </Select.ItemIndicator>
+                </Select.Item>
+              ))}
+            </Select.Viewport>
+          </Select.Content>
+        </Select.Portal>
+      </Select.Root>
     </Field>
   );
 }
