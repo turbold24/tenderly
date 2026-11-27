@@ -1,12 +1,14 @@
 /**
  * Primary (once per view at most), secondary, ghost and plain buttons, and
- * the icon-only form. Always a real <button>, at least 44px high.
+ * the icon-only form. Always a real <button>, at least 44px high. A click on
+ * a primary button or link is answered by the slanted sweep (.td-press in
+ * globals.css).
  */
 import type { ComponentProps } from "react";
 import { cx } from "@/lib/cx";
 
 const VARIANT = {
-  primary: "border-brand bg-brand text-on-brand enabled:hover:border-brand-hover enabled:hover:bg-brand-hover",
+  primary: "td-press border-brand bg-brand text-on-brand enabled:hover:border-brand-hover enabled:hover:bg-brand-hover",
   secondary: "border-line-strong bg-surface text-fg enabled:hover:bg-surface-muted",
   ghost: "border-transparent bg-transparent text-link enabled:hover:bg-surface-muted",
   plain: "border-transparent bg-transparent",
@@ -17,7 +19,7 @@ const BASE =
 
 /** The button look for a link that acts as a call to action (the home page's hero). */
 const LINK_VARIANT = {
-  primary: "border-brand bg-brand text-on-brand hover:border-brand-hover hover:bg-brand-hover",
+  primary: "td-press border-brand bg-brand text-on-brand hover:border-brand-hover hover:bg-brand-hover",
   secondary: "border-line-strong bg-surface text-fg hover:bg-surface-muted",
 } as const;
 
