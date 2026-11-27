@@ -1,6 +1,8 @@
-/** The wordmark and the main navigation. Server component; the nav is the client part. */
+/** The wordmark, the main navigation and the page-loading line. Server component; the nav and the line are the client parts. */
 import NextLink from "next/link";
+import { Suspense } from "react";
 import { Logo } from "./logo";
+import { NavProgress } from "./nav-progress";
 import { SiteNav } from "./site-nav";
 
 export function SiteHeader() {
@@ -16,6 +18,10 @@ export function SiteHeader() {
         </NextLink>
         <SiteNav />
       </div>
+      {/* Reads the search params, so it needs its own boundary. */}
+      <Suspense fallback={null}>
+        <NavProgress />
+      </Suspense>
     </header>
   );
 }
