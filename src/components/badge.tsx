@@ -9,7 +9,7 @@ import { cx } from "@/lib/cx";
 import { STATES, type StateKey } from "@/lib/states";
 
 const SHAPE =
-  "box-border inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap rounded-sm border py-[3px] pr-2 pl-1.5 align-middle text-caption";
+  "box-border inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-md border py-1 pr-2.5 pl-2 align-middle text-meta font-semibold";
 
 export function Badge({ state }: { state: StateKey }) {
   const { Icon, label, className } = STATES[state];

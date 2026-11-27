@@ -1,5 +1,5 @@
 /**
- * Primary (once per view at most), secondary, ghost and plain buttons, and
+ * Primary (once per view at most), ink, soft, secondary, ghost and plain buttons, and
  * the icon-only form. Always a real <button>, at least 44px high. A click on
  * a primary button or link is answered by the slanted sweep (.td-press in
  * globals.css).
@@ -9,6 +9,10 @@ import { cx } from "@/lib/cx";
 
 const VARIANT = {
   primary: "td-press border-brand bg-brand text-on-brand enabled:hover:border-brand-hover enabled:hover:bg-brand-hover",
+  /* On or beside an ink surface. */
+  ink: "border-ink bg-ink text-on-ink enabled:hover:border-fg enabled:hover:bg-fg",
+  /* A second action that still belongs to the brand. */
+  soft: "border-brand-soft bg-brand-soft text-teal-800 enabled:hover:border-teal-200 enabled:hover:bg-teal-200",
   secondary: "border-line-strong bg-surface text-fg enabled:hover:bg-surface-muted",
   ghost: "border-transparent bg-transparent text-link enabled:hover:bg-surface-muted",
   plain: "border-transparent bg-transparent",

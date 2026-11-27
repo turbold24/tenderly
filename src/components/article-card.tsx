@@ -22,7 +22,7 @@ export function articleDate(publishedAt: string): string {
 
 export function FixtureTag() {
   return (
-    <span className="box-border inline-flex min-h-6 items-center gap-1.5 rounded-sm border border-line-strong bg-surface py-[3px] pr-2 pl-1.5 text-caption text-fg-muted">
+    <span className="box-border inline-flex min-h-7 items-center gap-1.5 rounded-md border border-line-strong bg-surface py-1 pr-2.5 pl-2 text-meta font-semibold text-fg-muted">
       <Sparkles aria-hidden="true" size={14} className="flex-none" />
       {FIXTURE_LABEL}
     </span>
