@@ -27,6 +27,7 @@
     "@portabletext/react": "^8.0.1",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@radix-ui/react-select": "^2.4.1",
     "@sanity/client": "^8.17.0",
     "@sanity/image-url": "^2.2.0",
     "csv-parse": "^7.0.3",
