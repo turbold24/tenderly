@@ -54,34 +54,63 @@ changes on 2026-11-14 (its row-5 headers were checked against these files):
 5. `Tenders` gained three columns after `opened_at`, and `Progress` four
    after `percent` (2026-11-27), for the risk index (README, "The risk
    index"). The importer accepts both tabs without them and reads every cell
-   as blank; **the live Google Sheet has not been changed yet**.
+   as blank. **Added to the live Google Sheet on 2026-11-27** (see "The live
+   sheet" below).
    - `Tenders`: `awarded_at`, `award_notice_published_at`, `category`
    - `Progress`: `paid_amount`, `paid_amount_unit`, `year_budget_amount`,
      `year_budget_amount_unit`
-   In the Google Sheet the two new amount columns need the *Plain text*
-   number format from row 7 down, like the other amount columns, or decimals
-   are rounded on download.
+   In the Google Sheet the two new amount columns have the *Plain text*
+   number format from row 7 down, like the other amount columns, so decimals
+   are not rounded on download.
 
 6. Two new tabs, `Complaints` and `Blacklist` (2026-11-27), and
    `complaint_search_status` on `Tenders` after `reported_bidder_count`.
    Both tabs are optional: a directory without the file, and a sheet without
    the tab, read as a tab with no rows. **The live Google Sheet has neither
-   tab yet.**
+   tab yet**; `complaint_search_status` was added to it on 2026-11-27.
 
 7. Eight more optional columns (2026-11-27), for the risk index: on
    `Tenders`, after `complaint_search_status`: `deadline_extension_count`,
    `documents_amended_at`, `evaluation_extended`,
    `award_notice_search_status`, `retender_of`; on `Contracts`, after
    `extended_end_date`: `extension_count`, `supplier_changed`,
-   `supplier_founded_at`. **The live Google Sheet has none of them yet.**
-   `evaluation_extended` and `supplier_changed` must be TRUE/FALSE
-   *dropdowns*, not checkboxes: an unticked checkbox downloads as FALSE and
-   cannot say "not known".
+   `supplier_founded_at`. **Added to the live Google Sheet on 2026-11-27.**
+   `evaluation_extended` and `supplier_changed` are TRUE/FALSE *dropdowns*
+   there, not checkboxes: an unticked checkbox downloads as FALSE and cannot
+   say "not known".
 
 8. Three more optional columns on `Tenders` (2026-11-28): `bid_deadline_at`
    after `published_at`, `opened_time` after `opened_at`, and
    `cancellation_reason_search_status` after `retender_of`. **The live
-   Google Sheet has none of them yet.** The two time columns need the *Plain
-   text* format from row 7 down, or Sheets rewrites the time on download.
+   Google Sheet has none of them yet**: the importer refuses a column name it
+   does not know, so they can only be added once the code that reads them is
+   deployed. The two time columns need the *Plain text* format from row 7
+   down, or Sheets rewrites the time on download.
 
 Column order does not matter to the importer, only the names on row 5.
+
+## The live sheet
+
+The sixteen columns of items 5 to 7 were added to the live Google Sheet on
+2026-11-27, and a `--check` run of the sync found no problems afterwards.
+They differ from these files in one way: in the live sheet they sit **at
+the right end of each tab, after `notes`**, in the order below, not beside
+the columns they relate to. Inserting them in the middle would have given
+them the date formats and dropdowns of their neighbours.
+
+- `Tenders`: `awarded_at`, `award_notice_published_at`, `category`,
+  `complaint_search_status`, `deadline_extension_count`,
+  `documents_amended_at`, `evaluation_extended`,
+  `award_notice_search_status`, `retender_of`
+- `Contracts`: `extension_count`, `supplier_changed`, `supplier_founded_at`
+- `Progress`: `paid_amount`, `paid_amount_unit`, `year_budget_amount`,
+  `year_budget_amount_unit`
+
+Every data cell in them is *Plain text*, so a date, a count or an amount is
+read exactly as typed. The two search-status columns, the two TRUE/FALSE
+columns and the two amount-unit columns are dropdowns that may be left
+blank. All cells are still empty: the indicators that read them stay
+"Тооцох боломжгүй" until the team fills them in.
+
+**Add a column to the live sheet only after the code that knows it is
+deployed.** An unknown name on row 5 stops every import.

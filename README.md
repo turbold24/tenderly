@@ -259,8 +259,9 @@ Seven columns were added to the importer on 2026-11-27, all optional
 (`OPTIONAL_COLUMNS` in `src/lib/import/schemas.ts`): a tab without them is
 read as if every cell were blank, so nothing breaks before the team fills
 them in. [docs/sheets.md](docs/sheets.md) is the contract;
-`data/template/README.md` records that the live Google Sheet does not have
-them yet.
+`data/template/README.md` records which of them the live Google Sheet has:
+sixteen were added on 2026-11-27, at the right end of each tab, and are
+still empty.
 
 | Tab | Column | Unlocks |
 | --- | ------ | ------- |
@@ -883,6 +884,15 @@ and an import with no projects (unless `--allow-empty`).
 `pnpm install --frozen-lockfile && pnpm build`, then `pnpm db:deploy` if
 `prisma/migrations/` changed, then restart `pnpm start`. Apply migrations
 before starting the new code.
+
+On a host that deploys on every push to `main` (Vercel), nothing applies the
+migrations for you: the build only runs `prisma generate`, and the sync
+workflow only imports. A pull request that adds a migration therefore needs
+`pnpm db:deploy` run against production **before it is merged**, or every
+data page shows "Өгөгдөл ачаалахад алдаа гарлаа" until it is (this happened
+on 2026-11-27). The migrations here only add columns and tables, so applying
+them ahead of the code is safe. Follow with a publish run of the sync so the
+signals are recomputed by the new rules.
 
 ### Backups and access
 
