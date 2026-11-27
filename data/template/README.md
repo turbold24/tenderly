@@ -68,4 +68,14 @@ changes on 2026-11-14 (its row-5 headers were checked against these files):
    the tab, read as a tab with no rows. **The live Google Sheet has neither
    tab yet.**
 
+7. Eight more optional columns (2026-11-27), for the risk index: on
+   `Tenders`, after `complaint_search_status`: `deadline_extension_count`,
+   `documents_amended_at`, `evaluation_extended`,
+   `award_notice_search_status`, `retender_of`; on `Contracts`, after
+   `extended_end_date`: `extension_count`, `supplier_changed`,
+   `supplier_founded_at`. **The live Google Sheet has none of them yet.**
+   `evaluation_extended` and `supplier_changed` must be TRUE/FALSE
+   *dropdowns*, not checkboxes: an unticked checkbox downloads as FALSE and
+   cannot say "not known".
+
 Column order does not matter to the importer, only the names on row 5.

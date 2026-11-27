@@ -171,6 +171,19 @@ export const booleanField = () =>
     return fail(ctx, `must be TRUE or FALSE (got "${s}")`);
   });
 
+/**
+ * TRUE / FALSE where blank means "not known" rather than FALSE: a dropdown in
+ * the sheet, not a checkbox, because an unticked checkbox cannot say which.
+ */
+export const optionalBooleanField = () =>
+  z.string().transform((s, ctx): boolean | null => {
+    if (s === "") return null;
+    const upper = s.toUpperCase();
+    if (upper === "TRUE") return true;
+    if (upper === "FALSE") return false;
+    return fail(ctx, `must be TRUE, FALSE or blank for "not known" (got "${s}")`);
+  });
+
 function parseUrlCell(s: string, ctx: z.RefinementCtx): string {
   let url: URL;
   try {

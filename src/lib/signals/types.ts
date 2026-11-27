@@ -17,6 +17,7 @@ import type {
   SearchStatus,
   SignalCategory,
   SignalStatus,
+  TenderStatus,
   VerificationStatus,
 } from "@/generated/prisma/enums";
 import type { IndicatorFamily } from "./config";
@@ -36,6 +37,10 @@ export type BudgetLineFact = {
 
 export type BidFact = {
   supplierName: string;
+  /** Supplier identity key (lib/suppliers.ts): the register, or the folded name. */
+  supplierKey: string;
+  /** The name with its legal form and spacing folded away, for a cautious "same company?". */
+  supplierSimilarKey: string;
   priceMnt: bigint | null;
   evaluationStatus: EvaluationStatus;
   isWinner: boolean;
@@ -61,6 +66,17 @@ export type TenderFact = {
   awardNoticePublishedAt: Date | null;
   /** Whether the complaints register was checked for this tender. */
   complaintSearchStatus: SearchStatus;
+  status: TenderStatus;
+  /** Times the bid deadline was moved later. Null = not known; 0 = checked, never. */
+  deadlineExtensionCount: number | null;
+  /** When the tender documents were last changed. Null = not known. */
+  documentsAmendedAt: Date | null;
+  /** Whether the evaluation period was formally extended. Null = not known. */
+  evaluationExtended: boolean | null;
+  /** Whether anyone looked for the award notice. */
+  awardNoticeSearchStatus: SearchStatus;
+  /** The cancelled tender this one re-announces, in the same project. */
+  retenderOfId: string | null;
   sourceDocumentId: string;
   verificationStatus: VerificationStatus;
   bids: BidFact[];
@@ -90,6 +106,12 @@ export type ContractFact = {
   startDate: Date | null;
   endDate: Date | null;
   extendedEndDate: Date | null;
+  /** Times the end date was moved later. Null = not known. */
+  extensionCount: number | null;
+  /** Whether the contract passed to a different company. Null = not known. */
+  supplierChanged: boolean | null;
+  /** When the supplier was founded, from the state registry. Null = not known. */
+  supplierFoundedAt: Date | null;
   handedOverAt: Date | null;
   sourceDocumentId: string;
   sourcePage: string | null;

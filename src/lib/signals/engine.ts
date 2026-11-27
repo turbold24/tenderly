@@ -222,10 +222,17 @@ export function factsFromDataset(dataset: Dataset): ProjectFacts[] {
     awardedAt: optionalDate(t.awardedAt),
     awardNoticePublishedAt: optionalDate(t.awardNoticePublishedAt),
     complaintSearchStatus: t.complaintSearchStatus ?? "NOT_SEARCHED",
+    status: t.status,
+    deadlineExtensionCount: t.deadlineExtensionCount ?? null,
+    documentsAmendedAt: optionalDate(t.documentsAmendedAt),
+    evaluationExtended: t.evaluationExtended ?? null,
+    awardNoticeSearchStatus: t.awardNoticeSearchStatus ?? "NOT_SEARCHED",
+    retenderOfId: t.retenderOfId ?? null,
     sourceDocumentId: t.sourceDocumentId,
     verificationStatus: t.verificationStatus,
     bids: (bidsByTender.get(t.id) ?? []).map((b) => ({
       supplierName: b.supplierName,
+      ...bidIdentity(b),
       priceMnt: optionalBigInt(b.priceMnt),
       evaluationStatus: b.evaluationStatus,
       isWinner: b.isWinner,
@@ -259,6 +266,11 @@ export function factsFromDataset(dataset: Dataset): ProjectFacts[] {
   }));
 }
 
+function bidIdentity(b: Prisma.BidCreateManyInput): { supplierKey: string; supplierSimilarKey: string } {
+  const identity = supplierIdentity({ supplierRegister: b.supplierRegister ?? null, supplierName: b.supplierName });
+  return { supplierKey: identity.key, supplierSimilarKey: identity.similarKey };
+}
+
 function toBudgetLineFact(b: Prisma.BudgetLineCreateManyInput): BudgetLineFact {
   return {
     kind: b.kind,
@@ -287,6 +299,9 @@ function toContractFact(c: Prisma.ContractCreateManyInput): ContractFact {
     startDate: optionalDate(c.startDate),
     endDate: optionalDate(c.endDate),
     extendedEndDate: optionalDate(c.extendedEndDate),
+    extensionCount: c.extensionCount ?? null,
+    supplierChanged: c.supplierChanged ?? null,
+    supplierFoundedAt: optionalDate(c.supplierFoundedAt),
     handedOverAt: optionalDate(c.handedOverAt),
     sourceDocumentId: c.sourceDocumentId,
     sourcePage: c.sourcePage ?? null,

@@ -43,7 +43,6 @@ const NEED_COMPLAINTS = "Гомдлын бүртгэл, шийдвэрийн о�
 const NEED_NOTICE = "Шалгаруулалтын мэдэгдлийн огноо хүснэгтэд байхгүй.";
 const NEED_EVALUATION = "Тендер шалгаруулсан (үнэлгээ дууссан) огноо хүснэгтэд байхгүй.";
 const NEED_THRESHOLDS = "Засгийн газрын тогтоосон аргын босго үнэ, хүчин төгөлдөр болсон огноотой нь.";
-const NEED_AMENDMENTS = "Гэрээ, тендерийн хугацааны өөрчлөлтийн түүх. Одоо зөвхөн нэг сунгасан огноо хадгалдаг.";
 
 export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
   // ------------------------------------------------------------- A. Хугацаа
@@ -87,7 +86,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     high: "Эцсийн хугацаанаас ≤ 3 ажлын өдрийн өмнө өөрчилсөн, сунгаагүй",
     medium: "4-5 ажлын өдрийн өмнө өөрчилсөн, сунгаагүй",
     legalBasis: "ТБОНӨХБАҮХАтХ 11.12, 19.2",
-    state: "needs-data", ruleIds: [], needs: NEED_AMENDMENTS,
+    state: "live", ruleIds: ["late-document-amendment"], needs: null,
   },
   {
     code: "A2.3", family: "A", group: "A2. Тодруулга, өөрчлөлт",
@@ -103,7 +102,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "RISK", weight: 1, critical: false,
     high: "≥ 3 удаа сунгасан", medium: "2 удаа сунгасан",
     legalBasis: "ТБОНӨХБАҮХАтХ 11.12",
-    state: "needs-data", ruleIds: [], needs: NEED_AMENDMENTS,
+    state: "live", ruleIds: ["deadline-extended-repeatedly"], needs: null,
   },
   {
     code: "A3.1", family: "A", group: "A3. Нээлт, үнэлгээ",
@@ -119,7 +118,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 1, critical: false,
     high: "Сунгалтгүйгээр > 15 ажлын өдөр", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 24.1",
-    state: "needs-data", ruleIds: [], needs: "Үнэлгээний хугацааг сунгасан бүртгэл. Сунгалтгүй гэдгийг мэдэхгүйгээр 24.1-ийн богино хязгаарыг хэрэглэх боломжгүй; сунгалттай ч хамаарах 24.3-ын хязгаарыг A3.3 шалгана.",
+    state: "live", ruleIds: ["evaluation-unextended-over-limit"], needs: null,
   },
   {
     code: "A3.3", family: "A", group: "A3. Нээлт, үнэлгээ",
@@ -240,8 +239,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     high: "Дахин зарлаж, анхны шаардлага хангасан оролцогчоос өөр компани шалгарсан",
     medium: "Дахин зарласан",
     legalBasis: "ТБОНӨХБАҮХАтХ 28.4",
-    state: "needs-data", ruleIds: [],
-    needs: "Цуцалсан тендерийг дахин зарласантай нь холбох талбар.",
+    state: "live", ruleIds: ["retender-after-valid-bids"], needs: null,
   },
   {
     code: "C2.1", family: "C", group: "C2. Техникийн шаардлага",
@@ -342,7 +340,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "RISK", weight: 2, critical: false,
     high: "Байгуулагдаад < 1 жил", medium: "1-3 жил",
     legalBasis: "ТБОНӨХБАҮХАтХ 17.2",
-    state: "needs-data", ruleIds: [], needs: "Улсын бүртгэлийн үүсгэн байгуулагдсан огноо (регистрийн дугаараар хайж болно).",
+    state: "live", ruleIds: ["young-supplier"], needs: null,
   },
   {
     code: "D3.2", family: "D", group: "D3. Компанийн профайл",
@@ -430,7 +428,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 3, critical: false,
     high: "Гүйцэтгэгч өөрчлөгдсөн", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 40.2.2",
-    state: "needs-data", ruleIds: [], needs: "Гэрээний гүйцэтгэгч өөрчлөгдсөн түүх.",
+    state: "live", ruleIds: ["contract-supplier-changed"], needs: null,
   },
   {
     code: "F1.2", family: "F", group: "F1. Гэрээний өөрчлөлт",
@@ -438,7 +436,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "RISK", weight: 1, critical: false,
     high: "≥ 3 удаа сунгасан", medium: "2 удаа",
     legalBasis: "ТБОНӨХБАҮХАтХ 40.1",
-    state: "needs-data", ruleIds: [], needs: NEED_AMENDMENTS,
+    state: "live", ruleIds: ["contract-extended-repeatedly"], needs: null,
   },
 
   // ------------------------------------------------------ G. Ил тод байдал
@@ -472,7 +470,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 2, critical: false,
     high: "Мэдэгдэл олдохгүй", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 28.3",
-    state: "needs-data", ruleIds: [], needs: "«Хайсан, олдоогүй» гэсэн тодорхой тэмдэглэгээ. Мэдэгдлийн огнооны багана нэмэгдсэн ч хоосон нүд нь «мэдэхгүй» гэсэн үг болохоос «нийтлэгдээгүй» гэсэн үг биш.",
+    state: "live", ruleIds: ["award-notice-not-found"], needs: null,
   },
   {
     code: "G1.5", family: "G", group: "G1. Мэдээллийн бүрэн байдал",

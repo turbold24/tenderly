@@ -265,6 +265,18 @@ model Tender {
   /// complaint rules may only decide once it says so: an empty register is
   /// not the same as one nobody looked at.
   complaintSearchStatus SearchStatus     @default(NOT_SEARCHED)
+  /// How many times the bid deadline was moved later. Null = not known; 0 is
+  /// a finding ("checked, never extended"), so it is never assumed.
+  deadlineExtensionCount Int?
+  /// When the tender documents were last changed. Null = not known.
+  documentsAmendedAt  DateTime?          @db.Date
+  /// Whether the evaluation period was formally extended (24.3). Null = not known.
+  evaluationExtended  Boolean?
+  /// Whether anyone looked for the award notice. Only SEARCHED_NOT_FOUND
+  /// may be read as "not published"; a blank notice date never is.
+  awardNoticeSearchStatus SearchStatus   @default(NOT_SEARCHED)
+  /// The cancelled tender this one re-announces, in the same project.
+  retenderOfId        String?
   bidListStatus       BidListStatus
   /// Number of bidders stated in a source document. Null = not known.
   reportedBidderCount Int?
@@ -365,6 +377,13 @@ model Contract {
   startDate                 DateTime?          @db.Date
   endDate                   DateTime?          @db.Date
   extendedEndDate           DateTime?          @db.Date
+  /// How many times the end date was moved later. Null = not known.
+  extensionCount            Int?
+  /// Whether the contract passed to a different company after signing.
+  /// Null = not known; FALSE is a finding and is never assumed.
+  supplierChanged           Boolean?
+  /// When the supplier was founded, from the state registry. Companies only.
+  supplierFoundedAt         DateTime?          @db.Date
   /// Amendment that sets extendedEndDate.
   amendmentSourceDocumentId String?
   amendmentSourcePage       String?

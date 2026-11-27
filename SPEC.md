@@ -506,6 +506,12 @@ returns NOT_COMPUTABLE; it must never read a blank as "did not happen".
 on, and `data/template/README.md` records that the live sheet does not have
 the column yet.
 
+The same holds for a count or a yes/no column: `0` and `FALSE` are findings
+("checked, none"), so the cell is a number or a TRUE/FALSE dropdown that may
+be blank, never a checkbox, and blank is NOT_COMPUTABLE. Where "not found"
+is itself the indicator (G1.4), the column is a search status and only
+`SEARCHED_NOT_FOUND` may fire it.
+
 ## Out of scope (do not build)
 
 Signals list page, CSV export, a map library or street tiles, document

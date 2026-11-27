@@ -85,6 +85,19 @@ export const SIGNAL_CONFIG = {
 
   /** G1.8: complaints about one tender. One upheld complaint scores 1 on its own. */
   complaintCount: { high: 2, medium: 1 },
+
+  // ------------- indicators the amendment and registry columns unlock
+
+  /** A2.2: working days from the last change of the tender documents to the opening, with no extension. */
+  lateAmendmentWorkingDays: { high: 3, medium: 5 },
+  /** A2.4: times the bid deadline was moved later. */
+  deadlineExtensions: { high: 3, medium: 2 },
+  /** A3.2: working days from the opening to the award where the evaluation was not extended (24.1). */
+  maxEvaluationWorkingDaysUnextended: 15,
+  /** D3.1: full years from the supplier's founding to the contract; below `high` scores 1, below `medium` 0.5. */
+  youngSupplierYears: { high: 1, medium: 3 },
+  /** F1.2: times a contract's end date was moved later. */
+  contractExtensions: { high: 3, medium: 2 },
 } as const;
 
 /**

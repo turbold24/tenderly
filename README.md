@@ -173,25 +173,29 @@ them; `src/lib/signals/score.ts` is the formula.
 | Critical override | one of the six "Чухал дохио" indicators scoring 1 lifts the level to at least "Өндөр" |
 | Levels | 0-19.9 Бага · 20-39.9 Дунд · 40-59.9 Өндөр · 60-100 Маш өндөр |
 
-**27 of the 55 are computed today**; the rest say on `/ersdel` what they
-would need. Twenty-four rules were added for them (`rules.ts`, "Workbook
-indicators", "Indicators the new sheet columns unlock" and "Indicators the
-Complaints and Blacklist tabs unlock"): A1.3, A3.3, A3.4, A4.1, A4.2, A4.3,
-A5.1, B1.3, C1.1, C1.4, D1.1, D2.2, D3.2, D3.3, D3.4, D3.6, E1.1, E1.3,
-G1.2, G1.3, G1.5, G1.6, G1.8 and G1.9. Four rules that existed
+**35 of the 55 are computed today**; the rest say on `/ersdel` what they
+would need. Thirty-two rules were added for them (`rules.ts`, "Workbook
+indicators", "Indicators the new sheet columns unlock", "Indicators the
+Complaints and Blacklist tabs unlock" and "Indicators the amendment and
+registry columns unlock"): A1.3, A2.2, A2.4, A3.2, A3.3, A3.4, A4.1, A4.2,
+A4.3, A5.1, B1.3, C1.1, C1.4, C1.5, D1.1, D2.2, D3.1, D3.2, D3.3, D3.4,
+D3.6, E1.1, E1.3, F1.1, F1.2, G1.2, G1.3, G1.4, G1.5, G1.6, G1.8 and G1.9.
+Four rules that existed
 already score A1.1, A4.3, C1.3 and E1.2. The four data-gap rules of the spec
 and `weak-competition-near-budget` score nothing: the last is C1.1 and E1.1
 together, which the workbook scores apart, and counting it too would weigh
 the same facts twice.
 
-Seven of those indicators rest on columns added to the sheet on 2026-11-27
-(see "Sheet columns for the index" below). Until the Google Sheet has them
-every cell reads as blank and those seven return "Тооцох боломжгүй"; the
-sample data exercises them.
+Fifteen of those indicators rest on columns added to the sheet on
+2026-11-27 (see "Sheet columns for the index" below). Until the Google Sheet
+has them every cell reads as blank and those fifteen return "Тооцох
+боломжгүй"; the sample data exercises them. Category F (contract changes)
+had no computable indicator before the second batch of columns; it now has
+both of its two.
 
 Two things to know before reading an index:
 
-- **Coverage** is the covered indicators over the 27 a rule can score, and it
+- **Coverage** is the covered indicators over the 35 a rule can score, and it
   is always shown beside the number. Below `MIN_INDEX_COVERAGE` (40%) the
   number is not shown at all: resting on two or three indicators it would
   read as a finding rather than a measurement. The categories and the
@@ -269,6 +273,39 @@ The importer refuses `awarded_at` before `opened_at`, and
 `award_notice_published_at` before `awarded_at`. `paid_amount` without
 `year_budget_amount` is refused too: a figure with no denominator cannot be
 checked against the row's percent.
+
+Eight more followed the same day, for the indicators about changes to a
+tender or a contract and about the company's age:
+
+| Tab | Column | Unlocks |
+| --- | ------ | ------- |
+| `Tenders` | `deadline_extension_count` | A2.4 bid deadline extended two or more times; also needed by A2.2 |
+| `Tenders` | `documents_amended_at` | A2.2 documents changed within five working days of the opening, deadline not moved |
+| `Tenders` | `evaluation_extended` | A3.2 evaluation over 15 working days with no extension |
+| `Tenders` | `award_notice_search_status` | G1.4 award notice looked for and not found |
+| `Tenders` | `retender_of` | C1.5 cancelled and re-announced although a qualifying bid had come |
+| `Contracts` | `extension_count` | F1.2 contract extended two or more times |
+| `Contracts` | `supplier_changed` | F1.1 contract passed to another company |
+| `Contracts` | `supplier_founded_at` | D3.1 supplier founded less than three years before signing |
+
+Three things these rules will not do:
+
+- **Read a blank as "no".** `0` extensions and `FALSE` are findings somebody
+  made; a blank cell is NOT_COMPUTABLE. The two TRUE/FALSE columns are
+  dropdowns that may be blank, never checkboxes.
+- **Treat a blank notice date as an unpublished notice.** Only
+  `award_notice_search_status = SEARCHED_NOT_FOUND` fires G1.4, and not
+  while the notice is still inside the five working days the law gives.
+- **Guess the order of events.** A2.2 is decided only where the deadline is
+  known never to have moved; with an extension on record we cannot tell
+  whether it came before or after the change to the documents.
+
+Two limits worth knowing. C1.5 can only fire or stay uncomputed: a tender
+with no `retender_of` is not known to be a first announcement, so it never
+scores 0 on that indicator. And D3.1 is about the company's age only — a
+founding date is recorded for a supplier identified by its register number,
+and nothing about its founders or directors is stored (see "Category D and
+personal data").
 
 `src/lib/funding.ts` now prefers the two Progress amount columns and falls
 back to reading the Shilen Dans sentence out of `note` only while they are
