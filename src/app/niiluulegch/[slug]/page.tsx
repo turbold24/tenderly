@@ -2,17 +2,20 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Amount } from "@/components/amount";
 import { Tag } from "@/components/badge";
+import { BidNetwork } from "@/components/bid-network";
 import { card } from "@/components/card";
 import { Link } from "@/components/link";
 import { StatTile, StatTiles } from "@/components/page-head";
 import { Signals } from "@/components/signals";
 import { SourceLink, SourceList } from "@/components/source-list";
 import { BlockTitle, Facts, FactsFoot } from "@/components/step-card";
+import { egoNetwork, supplierNodeId } from "@/lib/data/bid-network";
+import { getBidNetwork } from "@/lib/data/network";
 import { getLatestImportRun, getSupplierRows } from "@/lib/data/queries";
 import { type Supplier, type SupplierBid, buildSuppliers, supplierSources } from "@/lib/data/suppliers";
 import { getDistrict } from "@/lib/districts";
 import { formatDate, formatPercent } from "@/lib/format";
-import { EVALUATION_STATUS, MISSING, NO_REGISTER, NO_REGISTER_SHORT, REGISTER_BY_NAME, REGISTER_BY_NAME_SHORT } from "@/lib/labels";
+import { EVALUATION_STATUS, MISSING, NO_REGISTER, NETWORK_ORGANIZER_NOTE, NO_REGISTER_SHORT, REGISTER_BY_NAME, REGISTER_BY_NAME_SHORT } from "@/lib/labels";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -51,6 +54,10 @@ export default async function SupplierPage({ params }: Props) {
     ...new Set([...supplier.contracts.map((c) => c.project.districtCode), ...supplier.bids.map((b) => b.tender.project.districtCode)]),
   ].flatMap((code) => getDistrict(code) ?? []);
   const CHIP = "rounded-md bg-surface-muted px-2 py-1";
+  // Its neighbourhood in the city-wide network; drawn only when there is someone or something beside it.
+  const focus = supplierNodeId(supplier);
+  const ego = egoNetwork(await getBidNetwork(), focus);
+  const showEgo = ego !== null && (ego.suppliers.length > 1 || ego.projects.length > 1);
 
   return (
     <div className="grid gap-8">
@@ -107,6 +114,16 @@ export default async function SupplierPage({ params }: Props) {
           Зөвхөн Tenderly-д бүртгэгдсэн гэрээ, үнийн санал. Энэ компанийн бүх гэрээ биш.
         </p>
       </section>
+
+      {showEgo ? (
+        <BidNetwork network={ego} focus={focus} heading="Өрсөлдөгчдийн сүлжээ">
+          <p className="m-0">
+            Голд нь энэ компани. Түүнийг тойрсон дөрвөлжин нь оролцсон төсөл, тендер; бусад дугуй нь тэдгээрт хамт оролцсон компани. Хамт оролцсон нь
+            зөрчил гэсэн үг биш.
+          </p>
+          {ego.suppliers.some((s) => s.slug === null) || ego.projects.some((p) => p.kind === "tender") ? <p className="m-0">{NETWORK_ORGANIZER_NOTE}</p> : null}
+        </BidNetwork>
+      ) : null}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="grid min-w-0 gap-8">
