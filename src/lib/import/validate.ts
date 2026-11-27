@@ -157,6 +157,9 @@ export function validateDataset(raw: RawDataset): ValidationResult {
   }
   checkRef("contracts", "amendment_source_document_id", documentIds, "source_documents", "source_document_id");
   checkRef("contracts", "handover_source_document_id", documentIds, "source_documents", "source_document_id");
+  for (const table of ["bids", "contracts"] as const) {
+    checkRef(table, "register_source_document_id", documentIds, "source_documents", "source_document_id");
+  }
   checkRef("bids", "tender_id", tenderIds, "tenders", "tender_id");
   checkRef("contracts", "tender_id", tenderIds, "tenders", "tender_id");
 

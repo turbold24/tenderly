@@ -157,7 +157,9 @@ model SourceDocument {
   budgetLines        BudgetLine[]
   tenders            Tender[]
   bids               Bid[]
+  bidRegisters       Bid[]            @relation("BidRegisterSource")
   contracts          Contract[]       @relation("ContractSource")
+  contractRegisters  Contract[]       @relation("ContractRegisterSource")
   contractAmendments Contract[]       @relation("ContractAmendmentSource")
   contractHandovers  Contract[]       @relation("ContractHandoverSource")
   progressReports    ProgressReport[]
@@ -256,23 +258,27 @@ model Tender {
 }
 
 model Bid {
-  id               Int              @id @default(autoincrement())
-  tenderId         String
+  id                       Int              @id @default(autoincrement())
+  tenderId                 String
   /// 7-digit company register number, null when the source does not give
   /// it. Never an individual.
-  supplierRegister String?
-  supplierName     String
-  priceMnt         BigInt?
-  priceUnit        AmountUnit?
-  priceText        String?
-  evaluationStatus EvaluationStatus
-  isWinner         Boolean
-  comment          String?
-  sourceDocumentId String
-  notes            String?
+  supplierRegister         String?
+  /// Set when the register is not in this row's own document: the document
+  /// (a state-registry record) it was taken from, matched by the name.
+  registerSourceDocumentId String?
+  supplierName             String
+  priceMnt                 BigInt?
+  priceUnit                AmountUnit?
+  priceText                String?
+  evaluationStatus         EvaluationStatus
+  isWinner                 Boolean
+  comment                  String?
+  sourceDocumentId         String
+  notes                    String?
 
-  tender         Tender         @relation(fields: [tenderId], references: [id])
-  sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
+  tender                 Tender          @relation(fields: [tenderId], references: [id])
+  sourceDocument         SourceDocument  @relation(fields: [sourceDocumentId], references: [id])
+  registerSourceDocument SourceDocument? @relation("BidRegisterSource", fields: [registerSourceDocumentId], references: [id])
 
   // NULL registers never collide here; the importer checks duplicates by
   // name when the register is blank.
@@ -285,6 +291,9 @@ model Contract {
   tenderId                  String?
   /// 7-digit company register number, null when the source does not give it.
   supplierRegister          String?
+  /// Set when the register is not in the contract itself: the document (a
+  /// state-registry record) it was taken from, matched by the name.
+  registerSourceDocumentId  String?
   supplierName              String
   amountMnt                 BigInt
   amountUnit                AmountUnit
@@ -311,6 +320,7 @@ model Contract {
   sourceDocument          SourceDocument  @relation("ContractSource", fields: [sourceDocumentId], references: [id])
   amendmentSourceDocument SourceDocument? @relation("ContractAmendmentSource", fields: [amendmentSourceDocumentId], references: [id])
   handoverSourceDocument  SourceDocument? @relation("ContractHandoverSource", fields: [handoverSourceDocumentId], references: [id])
+  registerSourceDocument  SourceDocument? @relation("ContractRegisterSource", fields: [registerSourceDocumentId], references: [id])
 
   @@index([projectId])
   @@index([tenderId])

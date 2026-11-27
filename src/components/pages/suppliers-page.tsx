@@ -36,6 +36,7 @@ export async function SuppliersPage({ district }: { district?: District }) {
     slug: s.identity.slug,
     name: s.name,
     register: s.identity.register,
+    registerByName: s.registerByName,
     contractCount: s.contracts.length,
     projectCount: s.projectCount,
     bidCount: s.bids.length,
@@ -48,7 +49,7 @@ export async function SuppliersPage({ district }: { district?: District }) {
   return (
     <div className="grid gap-6">
       <PageHead scope={scopeLabel(district)} title="Нийлүүлэгчид">
-        <p className="m-0 max-w-[65ch]">
+        <p className="m-0 max-w-prose">
           {district ? `${district.name} дүүргийн төслүүдийн` : "Tenderly-д бүртгэгдсэн"} гэрээ, үнийн саналд нэр нь гарсан компаниуд. Компани бүрийн хуудсанд авсан гэрээ, оролцсон
           тендерийг эх сурвалжтай нь харуулна.
         </p>

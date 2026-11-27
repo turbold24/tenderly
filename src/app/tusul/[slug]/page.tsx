@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ArrowLeft, Download } from "lucide-react";
 import { notFound } from "next/navigation";
 import { buttonLinkClass } from "@/components/button";
-import { CARD } from "@/components/card";
+import { card } from "@/components/card";
 import { Link } from "@/components/link";
 import { MoneyFlow, ProjectDates, ProjectKpis } from "@/components/project-overview";
 import { Signals } from "@/components/signals";
@@ -70,7 +70,7 @@ export default async function ProjectPage({ params }: Props) {
               {district ? <> · {district.name} дүүрэг</> : null} · Хороо: {project.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT} ·{" "}
               {project.fiscalYear} он
             </p>
-            <h1 className="m-0 text-h1 break-words sm:text-[32px] sm:leading-10">{project.name}</h1>
+            <h1 className="m-0 text-h1 break-words">{project.name}</h1>
             {project.lat !== null && project.lng !== null ? (
               <p className="m-0 text-small text-fg-muted">
                 Байршил: {project.lat}, {project.lng}
@@ -108,7 +108,7 @@ export default async function ProjectPage({ params }: Props) {
       {milestone ? (
         <section aria-labelledby="physical-milestone" className="grid gap-4">
           <h2 id="physical-milestone" className="m-0 text-h2">Биет ажлын баримт</h2>
-          <div className={`${CARD} grid gap-2`}>
+          <div className={card("grid gap-2")}>
             <time dateTime={milestone.date} className="text-small tabular-nums text-fg-muted">{milestone.date}</time>
             <p className="m-0 text-body">{milestone.description}</p>
             <p className="m-0 text-small"><SourceLink document={milestone.source} /></p>

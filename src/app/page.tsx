@@ -83,10 +83,10 @@ export default async function HomePage() {
             <p className="m-0 inline-flex w-fit items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-caption font-medium text-fg-muted">
               <MapPin aria-hidden="true" size={14} className="text-link" /> Монгол улс · {PROVINCES.length - 1} аймаг, нийслэл
             </p>
-            <h1 className="m-0 max-w-[24ch] text-h1 sm:text-display lg:text-[48px] lg:leading-[56px]">
+            <h1 className="m-0 max-w-[24ch] text-h1 sm:text-display lg:text-display-lg">
               Аймгаа сонгоод <span className="text-link">төсвийн мөрийг</span> нээлттэй хараарай
             </h1>
-            <p className="m-0 max-w-[58ch] text-fg-muted sm:text-[18px] sm:leading-7">
+            <p className="m-0 max-w-prose text-fg-muted sm:text-lead">
               Tenderly нь орон нутгийн төсөл, тендер, гэрээ, санхүүжилтийг эх баримттай нь холбож, нэг газраас мөрдөх боломжийг
               олгоно.
             </p>
@@ -140,7 +140,7 @@ export default async function HomePage() {
           <h2 id="map-title" className="m-0 text-h2">
             Аймаг, хотоо сонгоно уу
           </h2>
-          <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+          <p className="m-0 max-w-prose text-small text-fg-muted">
             Өгөгдөл нь орсон орон нутгийг дарж нээнэ. Бусад аймгийн өгөгдлийг шат дараатай нэмнэ.
           </p>
         </div>
@@ -155,7 +155,7 @@ export default async function HomePage() {
             <h2 id="articles" className="m-0 text-h2">
               Сүүлийн нийтлэл
             </h2>
-            <p className="m-0 max-w-[65ch] text-small text-fg-muted">Сайтын өгөгдлөөс гаргасан тойм, тайлбар.</p>
+            <p className="m-0 max-w-prose text-small text-fg-muted">Сайтын өгөгдлөөс гаргасан тойм, тайлбар.</p>
           </div>
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {articles.map((article, index) => (

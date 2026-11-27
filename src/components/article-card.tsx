@@ -11,6 +11,7 @@ import { readingMinutes } from "@/lib/article-list";
 import type { ArticleSummary } from "@/lib/articles";
 import { formatIsoDate, todayInUlaanbaatar } from "@/lib/dates";
 import { getDistrict, scopeLabel } from "@/lib/districts";
+import { card } from "./card";
 
 export const FIXTURE_LABEL = "Жишээ нийтлэл · хиймэл оюунаар үүсгэсэн";
 
@@ -35,14 +36,14 @@ export function ArticleCard({ article, index, headingLevel: Heading = "h2" }: {
   headingLevel?: "h2" | "h3";
 }) {
   return (
-    <li className="td-line group relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-[translate,border-color] hover:-translate-y-0.5 hover:border-brand motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+    <li className={card("td-line group relative flex flex-col overflow-hidden transition-[translate,border-color] hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0", { pad: "none", hover: "brand" })}>
       {article.cover ? (
         <div className="overflow-hidden bg-surface-muted">
           <ArticleImage
             image={article.cover}
             aspect={16 / 9}
             sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
-            className="transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="transition-transform duration-(--duration-slow) group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         </div>
       ) : null}
@@ -53,7 +54,7 @@ export function ArticleCard({ article, index, headingLevel: Heading = "h2" }: {
             {String(index + 1).padStart(2, "0")}
           </span>
         </p>
-        <Heading className="m-0 text-[18px] leading-[26px] font-bold">
+        <Heading className="m-0 text-h3 font-bold">
           <NextLink
             href={`/posts/${article.slug}`}
             className="rounded-[2px] text-fg no-underline after:absolute after:inset-0 after:rounded-xl after:content-[''] group-hover:text-link"

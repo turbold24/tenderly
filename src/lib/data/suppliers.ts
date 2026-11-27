@@ -16,6 +16,14 @@ export type Supplier = {
   name: string;
   /** Every spelling in the rows, most used first. */
   names: string[];
+  /**
+   * True when the supplier has a register number and none of its rows' own
+   * documents give it: every row took it from another document (a state-registry
+   * record), joined by the supplier's name. The pages say so.
+   */
+  registerByName: boolean;
+  /** The documents the register number was taken from, when not the rows' own. */
+  registerSources: SourceDocumentData[];
   contracts: SupplierContract[];
   bids: SupplierBid[];
   projectCount: number;
@@ -43,6 +51,14 @@ export function buildSuppliers(rows: SupplierRows): Supplier[] {
   for (const c of rows.contracts) draftFor(c).contracts.push(c);
   for (const b of rows.bids) draftFor(b).bids.push(b);
 
+  // A register is "by name" only while no row's own document gives it.
+  const registerByNameOf = new Map(
+    [...drafts.values()].map((d) => {
+      const withRegister = [...d.contracts, ...d.bids].filter((row) => row.supplierRegister);
+      return [d.identity.key, withRegister.length > 0 && withRegister.every((row) => Boolean(row.registerSourceDocument))] as const;
+    }),
+  );
+
   const facts: SupplierContractFact[] = rows.contracts.map((c) => {
     const identity = supplierIdentity(c);
     return {
@@ -50,6 +66,7 @@ export function buildSuppliers(rows: SupplierRows): Supplier[] {
       supplierKey: identity.key,
       similarKey: identity.similarKey,
       byName: identity.byName,
+      registerByName: registerByNameOf.get(identity.key) ?? false,
       amountMnt: c.amountMnt,
       sourceDocumentId: c.sourceDocumentId,
       sourcePage: c.sourcePage,
@@ -68,6 +85,12 @@ export function buildSuppliers(rows: SupplierRows): Supplier[] {
       identity: d.identity,
       name: d.name,
       names: d.names,
+      registerByName: registerByNameOf.get(d.identity.key) ?? false,
+      registerSources: [
+        ...new Map(
+          [...d.contracts, ...d.bids].flatMap((row) => (row.registerSourceDocument ? [[row.registerSourceDocument.id, row.registerSourceDocument] as const] : [])),
+        ).values(),
+      ],
       contracts: d.contracts,
       bids: d.bids,
       projectCount: new Set(d.contracts.map((c) => c.projectId)).size,
@@ -86,6 +109,6 @@ export function buildSuppliers(rows: SupplierRows): Supplier[] {
 
 /** Every source document the supplier's rows cite, keyed by id. */
 export function supplierSources(supplier: Supplier): Map<string, SourceDocumentData> {
-  const documents = [...supplier.contracts.map((c) => c.sourceDocument), ...supplier.bids.map((b) => b.sourceDocument)];
+  const documents = [...supplier.contracts.map((c) => c.sourceDocument), ...supplier.bids.map((b) => b.sourceDocument), ...supplier.registerSources];
   return new Map(documents.map((d) => [d.id, d]));
 }

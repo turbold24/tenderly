@@ -13,7 +13,7 @@ import type { Json } from "@/lib/signals/types";
 import { Badge, BadgeList } from "./badge";
 import { InquiryBox } from "./inquiry-box";
 import { Link } from "./link";
-import { CARD } from "./card";
+import { card } from "./card";
 
 /** A stored project signal, or one computed for a page (the supplier's repeat-winner). */
 export type Signal = Pick<
@@ -47,7 +47,7 @@ export function SignalCard({ signal, sources, context }: { signal: Signal; sourc
   const badges = signal.status === "FIRED" ? [signal.category, signal.status] : [signal.status];
   return (
     <article
-      className={cx(CARD, "grid gap-3", signal.status === "NOT_COMPUTABLE" && "border-dashed border-not-computable-border")}
+      className={cx(card(), "grid gap-3", signal.status === "NOT_COMPUTABLE" && "border-dashed border-not-computable-border")}
     >
       <BadgeList>{badges.map((state) => <Badge key={state} state={state} />)}</BadgeList>
       <p className="m-0 text-body font-semibold">{text.title}</p>
@@ -60,7 +60,7 @@ export function SignalCard({ signal, sources, context }: { signal: Signal; sourc
       ) : null}
       {text.reason ? <p className="m-0 text-small text-fg-muted">{text.reason}</p> : null}
       {signal.basedOnUnverified ? (
-        <p className="m-0 flex items-start gap-2 rounded-sm border border-dashed border-line-strong bg-surface-muted px-2.5 py-2 text-[13px] leading-[18px] font-medium text-fg-muted">
+        <p className="m-0 flex items-start gap-2 rounded-sm border border-dashed border-line-strong bg-surface-muted px-2.5 py-2 text-meta font-medium text-fg-muted">
           <CircleDashed aria-hidden="true" size={14} className="mt-0.5 flex-none" />
           <span>
             {UNVERIFIED_BASIS}

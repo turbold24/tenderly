@@ -42,12 +42,12 @@ const projectPageInclude = {
   budgetLines: { where: notRejected, include: { sourceDocument: true }, orderBy: [{ decidedAt: "asc" }, { id: "asc" }] },
   tenders: {
     where: notRejected,
-    include: { sourceDocument: true, bids: { include: { sourceDocument: true }, orderBy: { id: "asc" } } },
+    include: { sourceDocument: true, bids: { include: { sourceDocument: true, registerSourceDocument: true }, orderBy: { id: "asc" } } },
     orderBy: { id: "asc" },
   },
   contracts: {
     where: notRejected,
-    include: { sourceDocument: true, amendmentSourceDocument: true, handoverSourceDocument: true },
+    include: { sourceDocument: true, amendmentSourceDocument: true, handoverSourceDocument: true, registerSourceDocument: true },
     orderBy: { id: "asc" },
   },
   progressReports: { where: notRejected, include: { sourceDocument: true }, orderBy: [{ reportDate: "desc" }, { id: "asc" }] },
@@ -68,8 +68,8 @@ export const getProjectPage = cache(async (slug: string) => {
   const documents = [
     project.sourceDocument,
     ...project.budgetLines.map((l) => l.sourceDocument),
-    ...project.tenders.flatMap((t) => [t.sourceDocument, ...t.bids.map((b) => b.sourceDocument)]),
-    ...project.contracts.flatMap((c) => [c.sourceDocument, c.amendmentSourceDocument, c.handoverSourceDocument]),
+    ...project.tenders.flatMap((t) => [t.sourceDocument, ...t.bids.flatMap((b) => [b.sourceDocument, b.registerSourceDocument])]),
+    ...project.contracts.flatMap((c) => [c.sourceDocument, c.amendmentSourceDocument, c.handoverSourceDocument, c.registerSourceDocument]),
     ...project.progressReports.map((r) => r.sourceDocument),
   ].filter((d): d is SourceDocumentData => d !== null);
   return { project, sources: new Map(documents.map((d) => [d.id, d])) };
@@ -116,12 +116,12 @@ export const getSupplierRows = cache(async (districtCode?: string) => {
   const [contracts, bids] = await Promise.all([
     prisma.contract.findMany({
       where: { ...notRejected, project: scope },
-      include: { project, sourceDocument: true },
+      include: { project, sourceDocument: true, registerSourceDocument: true },
       orderBy: [{ projectId: "asc" }, { id: "asc" }],
     }),
     prisma.bid.findMany({
       where: { tender: { ...notRejected, project: scope } },
-      include: { sourceDocument: true, tender: { select: { id: true, tenderCode: true, verificationStatus: true, project } } },
+      include: { sourceDocument: true, registerSourceDocument: true, tender: { select: { id: true, tenderCode: true, verificationStatus: true, project } } },
       orderBy: [{ tenderId: "asc" }, { id: "asc" }],
     }),
   ]);

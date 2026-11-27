@@ -76,6 +76,8 @@ export function projectExport(project: ProjectPageData, sources: Map<string, Sou
       bids: t.bids.map((b) => ({
         supplierName: b.supplierName,
         supplierRegister: b.supplierRegister,
+        // Set when the register was taken from that document (a state-registry record), matched by the supplier's name.
+        registerSourceDocumentId: b.registerSourceDocumentId,
         priceMnt: amount(b.priceMnt),
         evaluationStatus: b.evaluationStatus,
         isWinner: b.isWinner,
@@ -87,6 +89,7 @@ export function projectExport(project: ProjectPageData, sources: Map<string, Sou
       tenderId: c.tenderId,
       supplierName: c.supplierName,
       supplierRegister: c.supplierRegister,
+      registerSourceDocumentId: c.registerSourceDocumentId,
       amountMnt: amount(c.amountMnt),
       signedAt: date(c.signedAt),
       startDate: date(c.startDate),

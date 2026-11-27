@@ -164,7 +164,7 @@
   --screen-md: 768px;
   --screen-lg: 1024px;
   --tap-min: 44px;
-  --container-max: 1120px;
+  --container-max: 1280px;
 }
 
 /* Follow the operating system when no theme is set. Same values as [data-theme="dark"]. */
@@ -238,4 +238,32 @@
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
     --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.6);
   }
+}
+
+/* ------------------------------------------------------------------------
+   Added by the app (src/app/globals.css), light theme only. The app ships
+   light only; these have no dark values.
+   ------------------------------------------------------------------------ */
+:root {
+  /* The dark (ink) surface of the footer and the figure cards. */
+  --ink: #13262A;
+  --on-ink: #F2F5F5;
+  --on-ink-muted: #BAC1C2;
+  --ink-line: #344548;
+  --brand-on-ink: #5CC6D0;
+  --shadow-card: 0 1px 2px rgba(14, 21, 22, 0.04), 0 4px 16px -8px rgba(14, 21, 22, 0.1);
+  --shadow-float: 0 24px 70px -24px rgba(14, 21, 22, 0.28), 0 4px 16px -8px rgba(14, 21, 22, 0.1);
+  --radius-xl: 16px;
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 350ms;
+  --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-overshoot: cubic-bezier(0.2, 1.6, 0.4, 1);
+  --z-raised: 10;
+  --z-dropdown: 20;
+  --z-header: 30;
+  --z-popover: 30;
+  --z-notice: 40;
+  --z-overlay: 50;
+  --z-splash: 60;
 }

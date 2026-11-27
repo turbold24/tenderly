@@ -1,4 +1,4 @@
-import { CARD } from "@/components/card";
+import { card } from "@/components/card";
 import { DataTabs } from "@/components/data-tabs";
 import { Link } from "@/components/link";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
@@ -17,11 +17,11 @@ export async function CoveragePage({ district }: { district?: District }) {
     <div className="grid gap-8">
       <DataTabs current="/burdel" district={district} />
       <PageHead scope={scopeLabel(district)} title="Өгөгдлийн бүрдэл">
-        <p className="m-0 max-w-[65ch]">
+        <p className="m-0 max-w-prose">
           Tenderly-д юу бүртгэгдсэн, юу дутуу байгааг энд тоогоор харуулав. Дохио зөвхөн бүртгэгдсэн өгөгдөл дээр
           тооцогддог тул дутуу талбар нь «Тооцох боломжгүй» дохио болж харагдана.
         </p>
-        <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+        <p className="m-0 max-w-prose text-small text-fg-muted">
           Хоосон талбар нь «мэдээлэл олдоогүй, эсвэл хараахан оруулаагүй» гэсэн үг. Ямар нэг зүйл болоогүй гэсэн
           нотолгоо биш. «Татгалзсан» мөрийг тоолоогүй.
         </p>
@@ -41,9 +41,9 @@ export async function CoveragePage({ district }: { district?: District }) {
             <h2 id={`coverage-${group.id}`} className="m-0 text-h2">
               {group.title}
             </h2>
-            {group.note ? <p className="m-0 max-w-[65ch] text-small text-fg-muted">{group.note}</p> : null}
+            {group.note ? <p className="m-0 max-w-prose text-small text-fg-muted">{group.note}</p> : null}
           </div>
-          <ul className={`${CARD} m-0 grid list-none gap-4`}>
+          <ul className={card("m-0 grid list-none gap-4")}>
             {group.items.map((item) => (
               <CoverageRow key={item.label} item={item} unit={group.unit} />
             ))}
@@ -57,12 +57,12 @@ export async function CoveragePage({ district }: { district?: District }) {
           <h2 id="coverage-signals" className="m-0 text-h2">
             Дохио тооцогдсон байдал
           </h2>
-          <p className="m-0 max-w-[65ch] text-small text-fg-muted">
+          <p className="m-0 max-w-prose text-small text-fg-muted">
             Дүрэм бүр хэдэн төсөлд тооцогдож, хэдэд нь мэдээлэл дутуугаас тооцогдоогүйг харуулна. Дүрмийн тайлбарыг{" "}
             <Link href="/argachlal">Аргачлал</Link> хуудаснаас үзнэ үү.
           </p>
         </div>
-        <div className={`${CARD} overflow-x-auto`}>
+        <div className={card("overflow-x-auto")}>
           <table className="w-full border-collapse text-small tabular-nums">
             <caption className="sr-only">Дүрэм бүрийн үр дүн, төслийн тоогоор</caption>
             <thead>

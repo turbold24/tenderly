@@ -51,7 +51,7 @@ export function FinancingBar({ id, yearBudget, paid, reportDate }: {
           </span>
         </li>
       </ul>
-      <p className="m-0 text-[13px] leading-[18px] text-fg-muted">
+      <p className="m-0 text-meta text-fg-muted">
         {paid === null ? "Төлсөн дүн тодорхойгүй. " : null}Тайлангийн огноо: {date}. Мөнгөн гүйлгээг харуулна, ажлын
         явцыг биш.
       </p>

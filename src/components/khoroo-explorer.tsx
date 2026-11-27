@@ -13,6 +13,8 @@ import { useState } from "react";
 import { cx } from "@/lib/cx";
 import type { KhorooMap } from "@/lib/khoroo";
 import { KhorooMapLegend, KhorooMapSvg, MAP_STEPS } from "./khoroo-map";
+import { card } from "./card";
+import { SegmentedControl } from "./segmented-control";
 
 export type KhorooProject = { slug: string; id: string; name: string };
 
@@ -34,31 +36,21 @@ export function KhorooExplorer({ districtName, numbers, projects, maps }: {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-      <section aria-labelledby="picker" className="grid gap-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
+      <section aria-labelledby="picker" className={card("grid gap-4", { pad: "md" })}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="picker" className="m-0 text-h4">
             Хороод
           </h2>
           {maps ? (
-            <div role="group" aria-label="Харагдац" className="inline-flex rounded-lg border border-line bg-surface p-1">
-              {(
-                [
-                  { key: "map", label: "Газрын зураг", icon: MapIcon },
-                  { key: "grid", label: "Хүснэгт", icon: Grid3x3 },
-                ] as const
-              ).map(({ key, label, icon: Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={view === key}
-                  onClick={() => setView(key)}
-                  className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-3 font-[inherit] text-small font-medium text-fg-muted hover:text-fg aria-pressed:bg-brand aria-pressed:text-on-brand"
-                >
-                  <Icon aria-hidden="true" size={16} />
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              label="Харагдац"
+              value={view}
+              onChange={setView}
+              options={[
+                { key: "map", label: "Газрын зураг", icon: MapIcon },
+                { key: "grid", label: "Хүснэгт", icon: Grid3x3 },
+              ]}
+            />
           ) : null}
         </div>
         <KhorooMapLegend />
@@ -112,7 +104,7 @@ export function KhorooExplorer({ districtName, numbers, projects, maps }: {
                     <span aria-hidden="true" className="absolute inset-0 bg-brand" style={{ opacity: step?.opacity ?? 0 }} />
                     <span className={cx("relative grid leading-tight", step && step.min >= 5 ? "text-on-brand" : "text-fg")}>
                       <span className="text-small font-semibold">{n}</span>
-                      {count > 0 ? <span className="text-[11px] font-medium">{count}</span> : null}
+                      {count > 0 ? <span className="text-micro font-medium">{count}</span> : null}
                     </span>
                   </button>
                 </li>
@@ -122,7 +114,7 @@ export function KhorooExplorer({ districtName, numbers, projects, maps }: {
         )}
       </section>
 
-      <aside aria-live="polite" className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5 lg:sticky lg:top-22">
+      <aside aria-live="polite" className={card("lg:sticky lg:top-22", { pad: "md" })}>
         {selected === null ? (
           <div className="grid justify-items-center gap-2 py-8 text-center">
             <MapPin aria-hidden="true" size={28} className="text-link" />

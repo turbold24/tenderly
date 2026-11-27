@@ -8,6 +8,7 @@
  */
 import type { SignalStatus } from "@/generated/prisma/enums";
 import { formatMntText } from "@/lib/format";
+import { REGISTER_BY_NAME_SIGNAL } from "@/lib/labels";
 import type { Json } from "./types";
 
 export const POSSIBLY_OVERDUE_TEXT = {
@@ -226,6 +227,9 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
     }
     if (isObject(inputs) && inputs.identityByName === true) {
       lines.push("Регистрийн дугаар бүртгэгдээгүй тул гэрээнүүдийг нийлүүлэгчийн нэрээр нэгтгэсэн.");
+    }
+    if (isObject(inputs) && inputs.registerByName === true) {
+      lines.push(REGISTER_BY_NAME_SIGNAL);
     }
     const similar = numberField(inputs, "similarNameContractCount") ?? 0;
     if (similar > 0) lines.push(`Төстэй нэртэй нийлүүлэгчийн гэрээ: ${similar} (энэ тооцоонд ороогүй)`);

@@ -31,15 +31,15 @@
 | `Sources` | `source_documents.csv` | `SourceDocument` | Нэг эх сурвалжийн баримтыг нэг л удаа оруулна. |
 | `Budgets` | `budget_lines.csv` | `BudgetLine` | `APPROVED` ба `AMENDED`-г нийлүүлж болохгүй. |
 | `Tenders` | `tenders.csv` | `Tender` | `tender_id` нь PM-ийн тогтвортой, дахин давтагдахгүй import key. |
-| `Bids` | `bids.csv` | `Bid` | `tender_id`-аар Tender-тэй холбогдоно. `supplier_register` хоосон байж болно. |
-| `Contracts` | `contracts.csv` | `Contract` | 19 багана (доор). `tender_id`, `supplier_register` хоосон байж болно. Анхны гэрээ, сунгалт, хүлээлгэн өгөлт тус бүр өөрийн нотолгоотой. |
+| `Bids` | `bids.csv` | `Bid` | `tender_id`-аар Tender-тэй холбогдоно. `supplier_register`, `register_source_document_id` хоосон байж болно. |
+| `Contracts` | `contracts.csv` | `Contract` | 20 багана (доор). `tender_id`, `supplier_register`, `register_source_document_id` хоосон байж болно. Анхны гэрээ, сунгалт, хүлээлгэн өгөлт тус бүр өөрийн нотолгоотой. |
 | `Progress` | `progress_reports.csv` | `ProgressReport` | `percent` нь 0–100, бутархай байж болно (`13.8`). Санхүүжилтийн гүйцэтгэл, биет явц биш (доор). |
 
-## Contracts tab: 19 багана
+## Contracts tab: 20 багана
 
 5-р мөрийн дараалал (`data/template/contracts.csv`-тэй яг ижил):
 
-1. `project_id`, `tender_id`, `supplier_register`, `supplier_name`
+1. `project_id`, `tender_id`, `supplier_register`, `register_source_document_id`, `supplier_name`
 2. `contract_amount`, `contract_amount_unit`
 3. `signed_at`, `start_date`, `end_date`
 4. `extended_end_date`, `amendment_source_document_id`, `amendment_source_page` — сунгалт ба түүнийг тогтоосон нэмэлт өөрчлөлт
@@ -78,6 +78,7 @@
 - Sheet-ийн дүнгийн баганууд: `amount`, `budget_amount`, `price`, `contract_amount`. Тэдгээрийн нэгж `amount_unit`, `budget_amount_unit`, `price_unit`, `contract_amount_unit`: `MNT`, `THOUSAND_MNT`, `MILLION_MNT`. Importer бүх дүнг MNT BigInt болгон normalise хийж, original text-г хадгална. `*_mnt` / `*Mnt` нь зөвхөн normalise хийсний дараах Prisma талбар.
 - `invitation_id` болон `supplier_register` текст хэлбэртэй. Эхний `0` болон урт цифрийг Excel/Sheets тоо болгон хөрвүүлэхгүй.
 - `supplier_register` нь компанийн 7 оронтой дугаар, эсвэл эх сурвалж өгөөгүй бол хоосон. Хувь хүний регистрийн дугаар хэзээ ч болохгүй. Хоосон үед нэг тендерт нэг компани хоёр санал өгсөн эсэхийг `supplier_name`-ээр (том жижиг үсэг, илүү зайг үл тооцон) шалгана.
+- `register_source_document_id` (`Bids`, `Contracts`): `supplier_register`-ийг тухайн мөрийн баримт өөрөө өгсөн бол **хоосон** үлдээнэ. Баримтад регистр байхгүй, улсын бүртгэлийн нээлттэй өгөгдлөөс (opendata.burtgel.gov.mn) компанийн нэрээр хайж олсон бол тэр бүртгэлийн мэдээллийг `Sources`-д нэг мөр болгон нэмж, ID-г нь энд бичнэ. Зөвхөн яг ижил нэртэй **ганц** хуулийн этгээд гарсан үед л бөглөнө; хэд хэдэн компани гарвал таамаглахгүй, `supplier_register`-ийг хоосон үлдээнэ. Сайт ийм дугаарыг «нэрээр тулгасан» гэж тэмдэглэж, бүртгэлийн мэдээллийн холбоосыг харуулна. `supplier_register` хоосон байхад энэ баганыг бөглөх, эсвэл мөрийн өөрийн `source_document_id`-г давтаж бичихийг importer reject хийнэ.
 
 ## Importer шаардлага
 

@@ -37,7 +37,7 @@ Every choice below was made without being specified. Change any of them and the 
 
 ## Scales and behaviour
 
-- Spacing 4, 8, 12, 16, 24, 32, 48. Radius 4, 8, 12 and a pill. Two shadows. Border widths 1 and 2. Breakpoints 640, 768, 1024. Content width 1120.
+- Spacing 4, 8, 12, 16, 24, 32, 48. Radius 4, 8, 12 and a pill. Two shadows. Border widths 1 and 2. Breakpoints 640, 768, 1024. Content width 1120 (the app uses 1280: see below).
 - Focus ring: 2px solid `focus`, 2px offset.
 - The financing bar is two compared bars (budget outlined, paid solid) with no percentage.
 - The bid table is one table that restacks below 640px.
@@ -53,3 +53,18 @@ Every choice below was made without being specified. Change any of them and the 
 - The logo is the wordmark with the teal full stop and no symbol, matched to the reference image: Manrope ExtraBold, letter-spacing -0.01em. The system was first built around a symbol (logo D); its palette is unchanged.
 - The "T." monogram for sizes where the name cannot fit is mine: it was not in the reference image.
 - The 45° slit in MoneyTrailStepper came from that symbol. It stays as the stepper's own motif.
+
+## What the app changed
+
+The app (`src/app/globals.css`, `src/components`) is the source of truth. It differs from the original handoff as follows; `tokens.css`, `tailwind-v4.css` and `BRAND.md` carry these changes.
+
+- Light only. `globals.css` holds the light values and sets `color-scheme: light`; the dark values in `tokens.css` and `docs/` are the original proposal and are not maintained. Tokens the app added have no dark values.
+- Content width is 1280, not 1120.
+- Colour: `ink`, `on-ink`, `on-ink-muted`, `ink-line` and `brand-on-ink` for the dark footer and figure cards.
+- Shadows: `shadow-card` on every card, `shadow-float` on the chat panel. `shadow-sm` is not used.
+- Radius: `radius-xl` 16 for cards.
+- Type: `lead` 18/28, `meta` 13/18, `micro` 11/16, `control` 15/20, `amount-xl` 36/42, `display` 40/46, `display-lg` 48/56; `h1` is 32/40 from 640px.
+- Motion and layers are tokens: three durations, two easings, seven named layers.
+- Width: `max-w-prose` (65ch) and `max-w-prose-wide` (75ch) for running text.
+- Components built since, without a folder under `components/` here: the card class, `Tabs`, the segmented control, `Pagination`, `PageHead` and `StatTile`, the chat panel, the maps, the empty-state drawings.
+- Not carried into the app's stylesheet, because nothing reads them there: `--screen-*`, `--tap-min`, `--container-max`, `--radius-full`, `--shadow-sm`. Their values still hold (Tailwind's `sm`/`md`/`lg`, `min-h-11`, `max-w-page`, `rounded-full`).

@@ -64,7 +64,7 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
           setSearch(window.location.search);
           setOpen((v) => !v);
         }}
-        className="inline-flex min-h-11 flex-none cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2 font-[inherit] text-[13px] leading-[18px] font-semibold md:min-h-9 text-fg hover:text-link"
+        className="inline-flex min-h-11 flex-none cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2 font-[inherit] text-meta font-semibold md:min-h-9 text-fg hover:text-link"
       >
         <MapPin aria-hidden="true" size={14} className="flex-none text-link" />
         <span className="sm:hidden">{current?.short ?? (national ? "МУ" : "УБ")}</span>
@@ -76,7 +76,7 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
         id="scope-menu"
         hidden={!open}
         // Below 640px the panel spans the notice bar (the positioned ancestor); from 640px it hangs under the button.
-        className="absolute inset-x-4 top-full z-20 mt-1 rounded-lg border border-line bg-surface p-1 shadow-md sm:inset-x-auto sm:right-0 sm:w-64"
+        className="absolute inset-x-4 top-full z-(--z-dropdown) mt-1 rounded-lg border border-line bg-surface p-1 shadow-md sm:inset-x-auto sm:right-0 sm:w-64"
       >
         <nav aria-label="Хамрах хүрээ">
           <ul className="m-0 grid list-none gap-0.5 p-0">

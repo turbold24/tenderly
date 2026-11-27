@@ -119,7 +119,7 @@ export function DistrictMap({ map, districts }: { map: DistrictMapData; district
             })}
           </g>
         </svg>
-        <p className="m-0 max-w-[80ch] text-caption text-fg-muted">
+        <p className="m-0 max-w-prose-wide text-caption text-fg-muted">
           Дүүргийн хил: Үндэсний статистикийн хороо, OCHA (2021), geoBoundaries-аар дамжуулан авсан, CC BY 3.0 IGO. Статистикийн
           зориулалттай хил; албан ёсны хилийн тодорхойлолт биш.
         </p>

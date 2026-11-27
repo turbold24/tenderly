@@ -25,7 +25,7 @@ export function DataTabs({ current, district }: { current: (typeof DATA_PAGES)[n
             <NextLink
               href={page.href === "/argachlal" ? page.href : scopePath(district, page.href)}
               aria-current={page.href === current ? "page" : undefined}
-              className="inline-flex min-h-11 items-center rounded-t-md border-b-2 border-transparent px-2 text-[14px] leading-5 sm:px-3 sm:text-[15px] font-medium text-fg-muted no-underline hover:bg-surface-muted hover:text-fg aria-[current=page]:border-brand aria-[current=page]:font-bold aria-[current=page]:text-fg"
+              className="inline-flex min-h-11 items-center rounded-t-md border-b-2 border-transparent px-2 text-small font-medium text-fg-muted no-underline hover:bg-surface-muted hover:text-fg aria-[current=page]:border-brand aria-[current=page]:font-bold aria-[current=page]:text-fg sm:px-3 sm:text-control"
             >
               {page.label}
             </NextLink>

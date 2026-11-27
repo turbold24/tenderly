@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import NextLink from "next/link";
 import { ArticleCard } from "@/components/article-card";
-import { CARD } from "@/components/card";
+import { card } from "@/components/card";
 import { Link } from "@/components/link";
 import { PageHead } from "@/components/page-head";
 import { Pagination } from "@/components/pagination";
@@ -46,7 +46,7 @@ export default async function ArticlesPage({ searchParams }: Props) {
   return (
     <div className="grid gap-8">
       <PageHead scope={scopeLabel(district)} title="Нийтлэл">
-        <p className="m-0 max-w-[65ch]">
+        <p className="m-0 max-w-prose">
           Сайтын өгөгдлөөс гаргасан тойм, тайлбар. Нийтлэл дэх тоо бүр тухайн нийтлэлд заасан өдрийн өгөгдлөөс
           тооцогдсон бөгөөд холбогдох хуудаснаас нь шалгаж болно.
         </p>
@@ -74,7 +74,7 @@ export default async function ArticlesPage({ searchParams }: Props) {
         </nav>
       ) : null}
       {shown.length === 0 ? (
-        <div className={cx(CARD, "grid gap-2 text-small text-fg-muted")}>
+        <div className={card("grid gap-2 text-small text-fg-muted")}>
           <p className="m-0">{district ? `${district.name} дүүргийн тухай нийтлэл хараахан алга.` : "Нийтлэл хараахан алга."}</p>
           {district && articles.length > 0 ? (
             <p className="m-0">

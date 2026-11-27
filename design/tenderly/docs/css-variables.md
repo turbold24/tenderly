@@ -1,6 +1,6 @@
 # CSS custom properties
 
-Every token, light and dark. Paste into `app/globals.css`. Themes switch on `data-theme` on `<html>`; with no attribute the light values apply.
+Every token of the original handoff, light and dark. The app's own additions (ink, card and float shadows, motion, layers) are at the end of `tokens.css` and listed in `assumptions.md`. Paste into `app/globals.css`. Themes switch on `data-theme` on `<html>`; with no attribute the light values apply.
 
 ```css
 :root,
@@ -163,7 +163,7 @@ Every token, light and dark. Paste into `app/globals.css`. Themes switch on `dat
   --screen-md: 768px;
   --screen-lg: 1024px;
   --tap-min: 44px;
-  --container-max: 1120px;
+  --container-max: 1280px;
 }
 ```
 
