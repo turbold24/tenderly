@@ -7,7 +7,7 @@
  * exists at both scopes. The districts with no projects yet have no pages,
  * so they are named in one line under the list, not as rows.
  */
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, MapPin } from "lucide-react";
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -61,8 +61,9 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
           setSearch(window.location.search);
           setOpen((v) => !v);
         }}
-        className="inline-flex min-h-11 flex-none cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 font-[inherit] text-small font-semibold text-fg hover:text-link"
+        className="inline-flex min-h-11 flex-none cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2 font-[inherit] text-small font-semibold text-fg hover:text-link"
       >
+        <MapPin aria-hidden="true" size={14} className="flex-none text-link" />
         <span className="sm:hidden">{current?.short ?? "УБ"}</span>
         <span className="hidden max-w-36 truncate sm:inline">{current?.name ?? "Улаанбаатар"}</span>
         <ChevronDown aria-hidden="true" size={16} className={cx("flex-none text-fg-muted", open && "rotate-180")} />

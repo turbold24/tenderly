@@ -16,6 +16,7 @@ export async function NoticeBar() {
   const [lead, rest] = NOTICE;
   const [counts, run] = await Promise.all([getDistrictProjectCounts(), getLatestImportRun()]);
   const withData = [...counts.keys()];
+  const asOf = formatDate(run?.asOfDate);
   return (
     // Above the sticky header, so the scope menu opens over it.
     <div className="relative z-40 border-b border-brand-border bg-brand-soft text-fg">
@@ -27,10 +28,19 @@ export async function NoticeBar() {
           </p>
         </aside>
         <div className="flex flex-none items-center gap-2 sm:gap-3">
-          {run ? (
-            <p className="m-0 hidden text-fg-muted md:block">
-              Өгөгдлийн огноо: <span className="font-medium text-fg tabular-nums">{formatDate(run.asOfDate)}</span>
-            </p>
+          {asOf ? (
+            <>
+              <p className="m-0 hidden items-center gap-2 text-fg-muted md:flex">
+                <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-brand" />
+                <span>
+                  Өгөгдлийн огноо:{" "}
+                  <time dateTime={asOf} className="font-semibold text-fg tabular-nums">
+                    {asOf}
+                  </time>
+                </span>
+              </p>
+              <span aria-hidden="true" className="hidden h-4 w-px bg-line-strong md:block" />
+            </>
           ) : null}
           <DistrictSwitcher withData={withData} />
         </div>
