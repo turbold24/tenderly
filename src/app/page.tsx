@@ -14,7 +14,7 @@ import { getProjectList, getSiteCounts } from "@/lib/data/queries";
 import { DISTRICTS, districtPath } from "@/lib/districts";
 import { stepCounts } from "@/lib/steps";
 
-/** The city home: what the site is, the nine districts, the latest articles and how a project's money is followed. */
+/** The city home: what the site is, the nine districts, how a project's money is followed and the latest articles. */
 export default async function HomePage() {
   const [projects, counts, articles] = await Promise.all([getProjectList(), getSiteCounts(), getLatestArticles(3)]);
   const summaries = districtSummaries(projects);
@@ -68,6 +68,8 @@ export default async function HomePage() {
 
       <FeaturedProjects items={items} />
 
+      <MoneyPipeline counts={stepCounts(items)} total={items.length} />
+
       {articles.length > 0 ? (
         <section aria-labelledby="articles" className="grid gap-4">
           <div className="grid gap-1">
@@ -89,8 +91,6 @@ export default async function HomePage() {
           </p>
         </section>
       ) : null}
-
-      <MoneyPipeline counts={stepCounts(items)} total={items.length} />
     </div>
   );
 }
