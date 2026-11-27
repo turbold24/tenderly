@@ -75,6 +75,11 @@ export const getProjectPage = cache(async (slug: string) => {
   return { project, sources: new Map(documents.map((d) => [d.id, d])) };
 });
 
+/** A project's recorded index entries, oldest first (ProjectRiskIndexHistory). */
+export const getRiskIndexHistory = cache(async (projectId: string) =>
+  getPrisma().projectRiskIndexHistory.findMany({ where: { projectId }, orderBy: [{ computedAt: "asc" }, { id: "asc" }] }),
+);
+
 export async function getProjectList(districtCode?: string) {
   return getPrisma().project.findMany({
     where: inDistrict(districtCode),

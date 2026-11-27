@@ -103,7 +103,7 @@ export async function runImportCli(
       sourceDir,
       afterLoad: async (tx, run) => {
         await writeSignals(tx, signals, run.ranAt);
-        await writeRiskIndexes(tx, signals, run.ranAt);
+        await writeRiskIndexes(tx, signals, run.ranAt, run.asOfDate);
       },
     });
     io.out(`Imported ${sourceDir} (as of ${formatIsoDate(asOfDate)}):`);

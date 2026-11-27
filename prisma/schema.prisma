@@ -473,6 +473,28 @@ model Signal {
   @@unique([projectId, ruleId])
 }
 
+/// A project's index each time an import found it different from the last
+/// one recorded here: the first import, and every later one where the value,
+/// the level, the covered indicators or the rules changed. With ImportChange,
+/// the only table an import never clears.
+model ProjectRiskIndexHistory {
+  id           Int      @id @default(autoincrement())
+  /// No relation on purpose: the Project rows are replaced on every import.
+  projectId    String
+  /// asOfDate of the import that recorded it.
+  asOfDate     DateTime @db.Date
+  value        Float?
+  level        String?
+  coverage     Float
+  coveredCount Int
+  liveCount    Int
+  /// Two entries are only compared when this is the same (ProjectRiskIndex).
+  fingerprint  String
+  computedAt   DateTime
+
+  @@index([projectId, computedAt])
+}
+
 /// Only the latest successful import is kept.
 /// A project's risk index as the import computed it (src/lib/signals/score.ts),
 /// kept so the next import can tell whether the level changed. Pages do not
