@@ -347,11 +347,31 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
   };
 });
 
+/**
+ * A register number that the row's own document does not give is taken from
+ * another document, named in register_source_document_id, and joined to the
+ * row by the supplier's name. So the column needs a register to be about,
+ * and naming the row's own document there would say nothing.
+ */
+function registerSource(ctx: z.RefinementCtx, register: string | null, registerSourceId: string | null, ownSourceId: string): void {
+  if (registerSourceId === null) return;
+  if (register === null) {
+    issue(ctx, "register_source_document_id", "is filled in but supplier_register is blank: it names the document the register number was taken from");
+  } else if (registerSourceId === ownSourceId) {
+    issue(
+      ctx,
+      "register_source_document_id",
+      "is the same document as source_document_id; leave it blank when the row's own document gives the register number",
+    );
+  }
+}
+
 // ----------------------------------------------------------------------- bids
 
 export const bidColumns = z.object({
   tender_id: idField(),
   supplier_register: optionalCompanyRegisterField(),
+  register_source_document_id: optionalIdField(),
   supplier_name: requiredText(),
   price: optionalAmountField(),
   price_unit: optionalEnumField(AmountUnit),
@@ -367,9 +387,11 @@ export const bidRow = bidColumns.transform((r, ctx): Prisma.BidCreateManyInput =
   if (r.is_winner && r.evaluation_status !== "VALID") {
     issue(ctx, "is_winner", `a winning bid must have evaluation_status VALID (got ${r.evaluation_status})`);
   }
+  registerSource(ctx, r.supplier_register, r.register_source_document_id, r.source_document_id);
   return {
     tenderId: r.tender_id,
     supplierRegister: r.supplier_register,
+    registerSourceDocumentId: r.register_source_document_id,
     supplierName: r.supplier_name,
     priceMnt: price?.mnt ?? null,
     priceUnit: price?.unit ?? null,
@@ -388,6 +410,7 @@ export const contractColumns = z.object({
   project_id: idField(),
   tender_id: optionalIdField(),
   supplier_register: optionalCompanyRegisterField(),
+  register_source_document_id: optionalIdField(),
   supplier_name: requiredText(),
   contract_amount: amountField(),
   contract_amount_unit: enumField(AmountUnit),
@@ -429,10 +452,12 @@ export const contractRow = contractColumns.transform((r, ctx): Prisma.ContractCr
     { column: "handover_source_page", value: r.handover_source_page },
     "handover",
   );
+  registerSource(ctx, r.supplier_register, r.register_source_document_id, r.source_document_id);
   return {
     projectId: r.project_id,
     tenderId: r.tender_id,
     supplierRegister: r.supplier_register,
+    registerSourceDocumentId: r.register_source_document_id,
     supplierName: r.supplier_name,
     amountMnt: convertAmount(ctx, "contract_amount", r.contract_amount, r.contract_amount_unit),
     amountUnit: r.contract_amount_unit,
@@ -509,6 +534,8 @@ export const COLUMNS: Record<TableName, readonly string[]> = {
  */
 export const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   projects: ["district_code"],
+  bids: ["register_source_document_id"],
+  contracts: ["register_source_document_id"],
 };
 
 export type RowOutput<T extends TableName> = z.output<(typeof ROW_SCHEMAS)[T]>;

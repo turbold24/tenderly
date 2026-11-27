@@ -16,6 +16,7 @@ import {
   GAPS,
   MATCH_METHOD,
   MISSING,
+  REGISTER_BY_NAME_SHORT,
   STEP_LABELS,
   TENDER_STATUS,
 } from "@/lib/labels";
@@ -258,7 +259,18 @@ function ContractStep({ project }: { project: ProjectPageData }) {
             <Facts
               rows={[
                 ["Гэрээний дүн", <Amount value={c.amountMnt} />],
-                ["Гүйцэтгэгчийн регистр", c.supplierRegister],
+                [
+                  "Гүйцэтгэгчийн регистр",
+                  c.supplierRegister && c.registerSourceDocument ? (
+                    <>
+                      {c.supplierRegister}{" "}
+                      {/* The registry record itself is in the page's source list. */}
+                      <span className="font-normal text-fg-muted">({REGISTER_BY_NAME_SHORT})</span>
+                    </>
+                  ) : (
+                    c.supplierRegister
+                  ),
+                ],
                 ["Тендер", orMissing(c.tenderId)],
                 ["Байгуулсан огноо", orMissing(formatDate(c.signedAt))],
                 ["Эхлэх огноо", orMissing(formatDate(c.startDate))],

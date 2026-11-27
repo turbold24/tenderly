@@ -20,6 +20,7 @@ function contract(supplier: string, amountMnt: bigint, over: Partial<SupplierCon
     supplierKey: identity.key,
     similarKey: identity.similarKey,
     byName: identity.byName,
+    registerByName: false,
     amountMnt,
     sourceDocumentId: `SRC-${seq}`,
     sourcePage: null,
@@ -174,6 +175,20 @@ describe("repeat-winner wording", () => {
     expect(text.lines[3]).toContain("нэрээр нэгтгэсэн");
   });
 
+  it("says so when the register number was matched from the registry by name", () => {
+    const registered = (over: Partial<SupplierContractFact>) => contract("Альфа", 150_000_000n, { supplierKey: "r:5012345", byName: false, ...over });
+    const lines = (rows: SupplierContractFact[]) => {
+      const signal = evaluateSupplier("r:5012345", [...rows, ...others(MIN_CONTRACTS, { amountMnt: 100_000_000n })]);
+      return describeSignal({ ruleId: signal.ruleId, status: signal.status, inputs: signal.inputs, reason: signal.reason }).lines;
+    };
+    const matched = lines([registered({ registerByName: true }), registered({ registerByName: true })]);
+    expect(matched.some((line) => line.includes("нэрээр нь тулгаж авсан"))).toBe(true);
+    expect(matched.some((line) => line.includes("нэрээр нэгтгэсэн"))).toBe(false);
+    // A register the documents themselves give needs no such line.
+    const stated = lines([registered({}), registered({})]);
+    expect(stated.some((line) => line.includes("тулгаж"))).toBe(false);
+  });
+
   it("gives the reason, and no formula, when it could not be computed", () => {
     const signal = evaluateSupplier(keyOf("Альфа"), [contract("Альфа", 1n)]);
     const text = describeSignal({ ruleId: signal.ruleId, status: signal.status, inputs: signal.inputs, reason: signal.reason });
@@ -187,8 +202,10 @@ describe("repeat-winner wording", () => {
 describe("buildSuppliers", () => {
   const doc = (id: string) => ({ id, title: id, url: `https://example.org/${id}` }) as SupplierContract["sourceDocument"];
   const project = (n: number) => ({ id: `P-${n}`, slug: `p-${n}`, name: `Project ${n}` });
-  const contractRow = (id: number, name: string, amountMnt: bigint, register: string | null = null) =>
+  const contractRow = (id: number, name: string, amountMnt: bigint, register: string | null = null, registerSource: string | null = null) =>
     ({
+      registerSourceDocumentId: registerSource,
+      registerSourceDocument: registerSource ? doc(registerSource) : null,
       id,
       projectId: `P-${id}`,
       project: project(id),
@@ -201,11 +218,13 @@ describe("buildSuppliers", () => {
       sourceDocument: doc(`C-${id}`),
       verificationStatus: "UNVERIFIED",
     }) as unknown as SupplierContract;
-  const bidRow = (id: number, name: string, isWinner = false) =>
+  const bidRow = (id: number, name: string, isWinner = false, register: string | null = null, registerSource: string | null = null) =>
     ({
       id,
       tenderId: `T-${id}`,
-      supplierRegister: null,
+      supplierRegister: register,
+      registerSourceDocumentId: registerSource,
+      registerSourceDocument: registerSource ? doc(registerSource) : null,
       supplierName: name,
       isWinner,
       sourceDocument: doc(`B-${id}`),
@@ -232,5 +251,31 @@ describe("buildSuppliers", () => {
     expect(suppliers[2]!.similar.map((o) => o.name)).toEqual(["Булган Өндөр ХХК"]);
     expect(suppliers[2]!.contracts).toHaveLength(0);
     expect(suppliers[3]!.signal.reason).toBe("no_contract");
+    expect(suppliers.every((s) => !s.registerByName && s.registerSources.length === 0)).toBe(true);
+  });
+
+  it("merges spellings that share a register, and remembers when the register was matched by name", () => {
+    const [supplier, ...rest] = buildSuppliers({
+      contracts: [contractRow(1, "Булган Өндөр ХХК", 4000n, "6039502", "REG-1")],
+      bids: [bidRow(1, "Булган өндөр", true, "6039502", "REG-1")],
+    });
+    expect(rest).toEqual([]);
+    expect(supplier!.identity.slug).toBe("rd-6039502");
+    expect(supplier!.identity.byName).toBe(false);
+    expect(supplier!.names).toEqual(["Булган Өндөр ХХК", "Булган өндөр"]);
+    expect(supplier!.registerByName).toBe(true);
+    expect(supplier!.registerSources.map((d) => d.id)).toEqual(["REG-1"]);
+    expect(supplier!.signal.inputs).toMatchObject({ identityByName: false, registerByName: true });
+  });
+
+  it("does not call a register name-matched once one row's own document gives it", () => {
+    const [supplier] = buildSuppliers({
+      contracts: [contractRow(1, "Альфа ХХК", 100n, "5012345"), contractRow(2, "Альфа", 100n, "5012345", "REG-2")],
+      bids: [],
+    });
+    expect(supplier!.contracts).toHaveLength(2);
+    expect(supplier!.registerByName).toBe(false);
+    // The registry record is still listed as a source.
+    expect(supplier!.registerSources.map((d) => d.id)).toEqual(["REG-2"]);
   });
 });

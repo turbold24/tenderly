@@ -28,7 +28,7 @@ import { CITY_PATH, PROVINCES, provinceLabel } from "@/lib/provinces";
 import { formatMnt } from "@/lib/format";
 import { EXIT, runImportCli } from "@/lib/import/cli";
 import { KHOROO_COUNT, khoroosFromName } from "@/lib/khoroo";
-import { GAPS, UNKNOWN_AMOUNT, UNVERIFIED_BASIS } from "@/lib/labels";
+import { GAPS, REGISTER_BY_NAME, UNKNOWN_AMOUNT, UNVERIFIED_BASIS } from "@/lib/labels";
 import { RULE_TITLES, describeSignal } from "@/lib/signals/messages";
 import { METHODOLOGY } from "@/lib/signals/methodology";
 import { RULES } from "@/lib/signals/rules";
@@ -109,8 +109,10 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean, withFor
       include: {
         sourceDocument: true,
         budgetLines: { include: { sourceDocument: true } },
-        tenders: { include: { sourceDocument: true, bids: { include: { sourceDocument: true } } } },
-        contracts: { include: { sourceDocument: true, amendmentSourceDocument: true, handoverSourceDocument: true } },
+        tenders: { include: { sourceDocument: true, bids: { include: { sourceDocument: true, registerSourceDocument: true } } } },
+        contracts: {
+          include: { sourceDocument: true, amendmentSourceDocument: true, handoverSourceDocument: true, registerSourceDocument: true },
+        },
         progressReports: { include: { sourceDocument: true } },
         signals: true,
       },
@@ -262,11 +264,12 @@ type ProjectRow = {
     tenderCode: string | null;
     verificationStatus: string;
     bidListStatus: string;
-    bids: { supplierName: string; supplierRegister: string | null; priceMnt: bigint | null }[];
+    bids: { supplierName: string; supplierRegister: string | null; registerSourceDocument: { url: string } | null; priceMnt: bigint | null }[];
   }[];
   contracts: {
     supplierName: string;
     supplierRegister: string | null;
+    registerSourceDocument: { url: string } | null;
     amountMnt: bigint;
     signedAt: Date | null;
     handedOverAt: Date | null;
@@ -280,16 +283,41 @@ const kept = <T extends { verificationStatus: string }>(rows: T[]): T[] => rows.
 
 /** The supplier list and every supplier page, grouped here from the rows rather than by the page's own code. */
 async function checkSuppliers(base: string, projects: ProjectRow[]): Promise<void> {
-  type Group = { slug: string; names: Set<string>; contracts: number; amountMnt: bigint; projectSlugs: Set<string>; onProjectPages: Set<string> };
+  type Group = {
+    slug: string;
+    names: Set<string>;
+    contracts: number;
+    amountMnt: bigint;
+    projectSlugs: Set<string>;
+    onProjectPages: Set<string>;
+    /** Rows that carry a register number, and how many of them took it from a registry record. */
+    registered: number;
+    registryUrls: string[];
+  };
   const groups = new Map<string, Group>();
   const rejectedOnly = new Map<string, string>();
-  const add = (row: { supplierName: string; supplierRegister: string | null }, project: ProjectRow, contractAmount: bigint | null) => {
+  const add = (
+    row: { supplierName: string; supplierRegister: string | null; registerSourceDocument: { url: string } | null },
+    project: ProjectRow,
+    contractAmount: bigint | null,
+  ) => {
     const identity = supplierIdentity(row);
     let group = groups.get(identity.key);
     if (!group) {
-      group = { slug: identity.slug, names: new Set(), contracts: 0, amountMnt: 0n, projectSlugs: new Set(), onProjectPages: new Set() };
+      group = {
+        slug: identity.slug,
+        names: new Set(),
+        contracts: 0,
+        amountMnt: 0n,
+        projectSlugs: new Set(),
+        onProjectPages: new Set(),
+        registered: 0,
+        registryUrls: [],
+      };
       groups.set(identity.key, group);
     }
+    if (row.supplierRegister) group.registered += 1;
+    if (row.registerSourceDocument) group.registryUrls.push(row.registerSourceDocument.url);
     group.names.add(norm(row.supplierName));
     group.projectSlugs.add(project.slug);
     if (contractAmount !== null) {
@@ -328,6 +356,10 @@ async function checkSuppliers(base: string, projects: ProjectRow[]): Promise<voi
     if (g.contracts > 0) check(res.text.includes(formatMnt(g.amountMnt)), `${where} shows the contract total ${formatMnt(g.amountMnt)}`);
     for (const slug of g.projectSlugs) check(hasLink(res.html, `/tusul/${slug}`), `${where} links to /tusul/${slug}`);
     check(res.text.includes(norm(RULE_TITLES[REPEAT_WINNER.id] ?? "")), `${where} shows the repeat-winner signal`);
+    // A register no bid or contract document gives is said to be a match by name, with the registry record it came from.
+    const byName = g.registered > 0 && g.registryUrls.length === g.registered;
+    check(res.text.includes(REGISTER_BY_NAME) === byName, `${where} ${byName ? "says" : "does not say"} its register was matched by name`);
+    for (const url of g.registryUrls) check(res.html.includes(`href="${url}"`), `${where} links to the registry record ${url}`);
     // The project pages link back (checked on the first project only, to keep the page count down).
     const first = [...g.projectSlugs][0]!;
     const project = await page(`${base}/tusul/${first}`);

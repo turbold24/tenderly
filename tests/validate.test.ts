@@ -256,6 +256,33 @@ describe("companies only", () => {
   });
 });
 
+describe("where a register number comes from", () => {
+  it("keeps the document a name-matched register was taken from (sample P003)", async () => {
+    const result = validateDataset(await sampleRaw());
+    expect(issuesOf(result)).toEqual([]);
+    if (!result.ok) return;
+    const fromRegistry = (rows: { supplierRegister?: string | null; registerSourceDocumentId?: string | null }[]) =>
+      rows.filter((r) => r.registerSourceDocumentId != null).map((r) => [r.supplierRegister, r.registerSourceDocumentId]);
+    expect(fromRegistry(result.dataset.bids)).toEqual([["0000004", "SAMPLE-SRC-017"]]);
+    expect(fromRegistry(result.dataset.contracts)).toEqual([["0000004", "SAMPLE-SRC-017"]]);
+  });
+
+  it("rejects a register source without a register number", async () => {
+    const raw = setCell(await sampleRaw(), "bids", 11, "supplier_register", "");
+    expectOnlyIssue(raw, { file: "bids.csv", row: 11, field: "register_source_document_id", message: /supplier_register is blank/ });
+  });
+
+  it("rejects the row's own document as the register source", async () => {
+    const raw = setCell(await sampleRaw(), "contracts", 9, "register_source_document_id", "SAMPLE-SRC-012");
+    expectOnlyIssue(raw, { file: "contracts.csv", row: 9, field: "register_source_document_id", message: /same document as source_document_id/ });
+  });
+
+  it("rejects a register source that is not in Sources", async () => {
+    const raw = setCell(await sampleRaw(), "bids", 8, "register_source_document_id", "SAMPLE-SRC-999");
+    expectOnlyIssue(raw, { file: "bids.csv", row: 8, field: "register_source_document_id", message: /does not match any source_document_id/ });
+  });
+});
+
 describe("winner / evaluation consistency", () => {
   it("rejects a winner that is not VALID", async () => {
     const raw = setCell(await sampleRaw(), "bids", 8, "evaluation_status", "ELIMINATED");

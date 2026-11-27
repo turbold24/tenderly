@@ -81,6 +81,17 @@ export const UNKNOWN_ADMIN_UNIT = "Тодорхойгүй";
 export const NO_REGISTER =
   "Регистрийн дугаар бүртгэгдээгүй. Нэр нь ижил бичигдсэн мөрүүдийг нэгтгэсэн; нэг компани мөн эсэх нь баталгаажаагүй.";
 export const NO_REGISTER_SHORT = "Регистргүй, нэрээр нэгтгэсэн";
+/**
+ * A register number that no bid or contract document gives: it was looked up
+ * in the state registry by the company's name, so it is a match, not a
+ * statement of the source. Still to be reviewed by the team.
+ */
+export const REGISTER_BY_NAME =
+  "Энэ регистрийн дугаар тендер, гэрээний баримтад байхгүй. Улсын бүртгэлийн мэдээллээс компанийн нэрээр нь тулгаж авсан; яг энэ компани мөн эсэх нь баталгаажаагүй.";
+export const REGISTER_BY_NAME_SHORT = "нэрээр тулгасан";
+/** The same, as a line of the repeat-winner signal. */
+export const REGISTER_BY_NAME_SIGNAL =
+  "Гэрээнүүдийг регистрийн дугаараар нэгтгэсэн. Дугаарыг улсын бүртгэлийн мэдээллээс компанийн нэрээр нь тулгаж авсан.";
 
 /**
  * The assistant panel (components/chat). Wording still to be reviewed by the

@@ -127,6 +127,15 @@ for it; until then its address is a 404 and the city pages show it as
   that differ only by legal form ("… ХХК") are listed as look-alikes and
   never merged.
 
+  A register number is only as good as where it comes from. When the bid or
+  contract document itself gives it, it is shown as is. When no document
+  gives it and it was looked up in the state registry by the company's name
+  (`register_source_document_id` names the registry record), the supplier
+  page, the supplier list, the bid table, the contract facts and the
+  repeat-winner card all say "нэрээр тулгасан" and the registry record is in
+  the source list. Spellings that share such a register become one supplier,
+  and its address changes from `n-<hash>` to `rd-<register>`.
+
   repeat-winner (`src/lib/signals/supplier-rules.ts`, thresholds in
   `config.ts`) fires when the supplier holds contracts on at least 2 projects
   and they are at least 10% of the amount of all recorded contracts. It is
@@ -450,6 +459,15 @@ See `prisma/schema.prisma`; the sheet side is [docs/sheets.md](docs/sheets.md).
   official khoroo codes are not entered yet) and a blank `supplier_register`
   (tender.gov.mn result tables and OpenDataLab give company names only). With
   a blank register, duplicate bids are detected by company name.
+- **A register taken from the state registry**: Bids and Contracts have an
+  optional `register_source_document_id`. Blank means the row's own document
+  gives `supplier_register` (or there is none). Filled in, it names the
+  Sources row of the registry record the number was taken from, after a
+  search by the company's exact name found exactly one legal entity. That is
+  a match by name, not something a tender document states, and the site says
+  so wherever the number is shown. The import rejects it without a register
+  number, or when it repeats the row's own `source_document_id`. A sheet that
+  does not have the column yet is read as if every cell were blank.
 - **Signals** count VERIFIED and UNVERIFIED rows and ignore REJECTED ones. A
   FIRED or NOT_FIRED result that would change without its UNVERIFIED rows is
   stored with `basedOnUnverified` and those rows' source documents. No rule

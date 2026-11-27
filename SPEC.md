@@ -89,11 +89,13 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   bidListStatus (COMPLETE | PARTIAL | UNKNOWN),
   reportedBidderCount?, sourceDocumentId
 - **Bid**: tenderId, supplierRegister? (blank when the source gives the
-  company name only), supplierName, priceMnt?,
+  company name only), registerSourceDocumentId? (see "Supplier identity"),
+  supplierName, priceMnt?,
   evaluationStatus (VALID | ELIMINATED | UNKNOWN), isWinner (boolean),
   comment?, sourceDocumentId
-- **Contract** (the sheet's 19-column Contracts tab, listed in
-  `docs/sheets.md`): projectId, tenderId?, supplierRegister?, supplierName,
+- **Contract** (the sheet's 20-column Contracts tab, listed in
+  `docs/sheets.md`): projectId, tenderId?, supplierRegister?,
+  registerSourceDocumentId?, supplierName,
   amountMnt, signedAt?, startDate?, endDate?, extendedEndDate?,
   amendmentSourceDocumentId? + amendmentSourcePage? (the amendment that set
   extendedEndDate), handedOverAt?, handoverSourceDocumentId? +
@@ -292,6 +294,16 @@ the same way, case and spacing aside. A name-only match is said to be one on
 the page. Rows are never merged across the two kinds, and a legal-form word
 ("ХХК") is never dropped to make two names equal: such look-alikes are
 listed for each other, not merged.
+
+A supplierRegister comes either from the row's own document or, when no
+document gives it, from a record of the state registry found by the
+company's exact name: registerSourceDocumentId then names that record's
+SourceDocument. The second kind is a match by name. It is entered only when
+the search returns exactly one legal entity with that name, never guessed
+between several, and every place that shows the number says it was matched
+by name and links the record. A supplier's register counts as matched by
+name until at least one of its rows' own documents gives it. The importer
+never looks a register up itself.
 
 The thresholds of rules 5 and 9 are defaults that have not been agreed with
 the PM. Changing a threshold needs a re-import for stored rules.
