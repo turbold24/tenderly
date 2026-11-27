@@ -37,6 +37,8 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
 
   beforeEach(async () => {
     await loadDataset(prisma, emptyDataset(), { asOfDate: asOf, sourceDir: "empty" });
+    // The one table an import never clears.
+    await prisma.importChange.deleteMany();
   });
 
   async function counts() {
@@ -108,6 +110,75 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
     expect(formatIsoDate(runs[0]!.asOfDate)).toBe("2026-11-14");
   });
 
+  describe("what's new", () => {
+    const changes = () => prisma.importChange.findMany({ orderBy: { id: "asc" } });
+
+    it("records nothing on the very first import", async () => {
+      await prisma.importRun.deleteMany();
+      const summary = await loadDataset(prisma, sample, { asOfDate: asOf, sourceDir: "data/sample" });
+      expect(summary.changes).toBeNull();
+      expect(await changes()).toEqual([]);
+    });
+
+    it("records every project as new when the site was empty, and nothing when the same files come again", async () => {
+      const first = await loadDataset(prisma, sample, { asOfDate: asOf, sourceDir: "data/sample" });
+      expect(first.changes).toBe(3);
+      expect((await changes()).map((c) => [c.kind, c.projectId])).toEqual([
+        ["PROJECT_ADDED", "SAMPLE-P001"],
+        ["PROJECT_ADDED", "SAMPLE-P002"],
+        ["PROJECT_ADDED", "SAMPLE-P003"],
+      ]);
+      const again = await loadDataset(prisma, sample, { asOfDate: asOf, sourceDir: "data/sample" });
+      expect(again.changes).toBe(0);
+      expect(await changes()).toHaveLength(3);
+    });
+
+    it("keeps earlier imports' entries and adds a contract that appeared", async () => {
+      const p3 = (c: { projectId: string }) => c.projectId === "SAMPLE-P003";
+      const without: Dataset = { ...sample, contracts: sample.contracts.filter((c) => !p3(c)) };
+      await loadDataset(prisma, without, { asOfDate: parseIsoDate("2026-11-01")!, sourceDir: "a" });
+      const summary = await loadDataset(prisma, sample, { asOfDate: asOf, sourceDir: "b" });
+      expect(summary.changes).toBe(1);
+
+      const rows = await changes();
+      expect(rows).toHaveLength(4);
+      const added = rows.at(-1)!;
+      const contract = sample.contracts.find(p3)!;
+      expect(added).toMatchObject({
+        kind: "CONTRACT_ADDED",
+        projectId: "SAMPLE-P003",
+        districtCode: "BZD",
+        ref: contract.supplierName,
+        amountMnt: contract.amountMnt,
+      });
+      expect(added.importedAt.getTime()).toBe(summary.importRun.ranAt.getTime());
+      expect(formatIsoDate(added.asOfDate)).toBe("2026-11-14");
+    });
+
+    it("leaves REJECTED rows out", async () => {
+      await loadDataset(prisma, { ...sample, progressReports: [] }, { asOfDate: asOf, sourceDir: "a" });
+      await prisma.importChange.deleteMany();
+      await loadDataset(prisma, sample, { asOfDate: asOf, sourceDir: "b" });
+      const kept = sample.progressReports.filter((r) => r.verificationStatus !== "REJECTED");
+      expect(kept.length).toBe(sample.progressReports.length - 1);
+      expect((await changes()).map((c) => c.kind)).toEqual(kept.map(() => "PROGRESS_REPORT_ADDED"));
+    });
+
+    it("adds nothing when the import is rolled back", async () => {
+      await loadDataset(prisma, sample, { asOfDate: asOf, sourceDir: "data/sample" });
+      await expect(
+        loadDataset(prisma, { ...sample, contracts: [] }, {
+          asOfDate: asOf,
+          sourceDir: "other",
+          afterLoad: async () => {
+            throw new Error("signal step failed");
+          },
+        }),
+      ).rejects.toThrow("signal step failed");
+      expect(await changes()).toHaveLength(3);
+    });
+  });
+
   it("rolls back completely when a step inside the transaction fails", async () => {
     await loadDataset(prisma, sample, { asOfDate: asOf, sourceDir: "data/sample" });
     const before = await snapshot(prisma);
@@ -165,7 +236,8 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
       const out: string[] = [];
       const code = await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), { out: (l) => out.push(l), err: () => {} });
       expect(code).toBe(EXIT.ok);
-      expect(out.at(-1)).toMatch(/signals +24 \(FIRED 4, NOT_FIRED 11, NOT_COMPUTABLE 9; based on UNVERIFIED rows 4\)/);
+      expect(out.at(-1)).toBe("  what's new       3 change(s) since the previous import");
+      expect(out.at(-2)).toMatch(/signals +24 \(FIRED 4, NOT_FIRED 11, NOT_COMPUTABLE 9; based on UNVERIFIED rows 4\)/);
 
       const run = await prisma.importRun.findFirstOrThrow();
       const signals = await prisma.signal.findMany({ orderBy: [{ projectId: "asc" }, { ruleId: "asc" }] });
@@ -191,6 +263,15 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
           { table: "contracts", ref: "SAMPLE-T001", sourceDocumentId: "SAMPLE-SRC-006", verificationStatus: "VERIFIED" },
         ],
       });
+    });
+
+    it("records a signal that fires only because the date moved on", async () => {
+      // SAMPLE-P003's extended end date is 2026-10-15: not passed on the first date, passed on the second.
+      await runImportCli([SAMPLE_DIR, "--as-of=2026-10-10"], env(), silent);
+      await prisma.importChange.deleteMany();
+      await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), silent);
+      const fired = await prisma.importChange.findMany({ where: { kind: "SIGNAL_FIRED", projectId: "SAMPLE-P003" } });
+      expect(fired.map((c) => c.ref)).toContain("possibly-overdue");
     });
 
     it("an invalid file changes nothing", async () => {

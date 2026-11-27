@@ -17,14 +17,15 @@ export const DATA_PAGES = [
 /** Inside a district the coverage, gap and what's-new tabs stay in it; the methodology is the same for every district. */
 export function DataTabs({ current, district }: { current: (typeof DATA_PAGES)[number]["href"]; district?: District }) {
   return (
-    <nav aria-label="Өгөгдлийн тухай" className="border-b border-line">
-      <ul className="m-0 flex list-none gap-1 p-0">
+    <nav aria-label="Өгөгдлийн тухай">
+      {/* Four tabs fit a 360px screen with their labels on two lines; narrower, the row scrolls sideways (hence a shadow for the rule, not a border). */}
+      <ul className="m-0 flex list-none gap-1 overflow-x-auto p-0 shadow-[inset_0_-1px_0_var(--color-line)]">
         {DATA_PAGES.map((page) => (
           <li key={page.href}>
             <NextLink
               href={page.href === "/argachlal" ? page.href : scopePath(district, page.href)}
               aria-current={page.href === current ? "page" : undefined}
-              className="-mb-px inline-flex min-h-11 items-center rounded-t-md border-b-2 border-transparent px-3 text-[15px] leading-5 font-medium text-fg-muted no-underline hover:bg-surface-muted hover:text-fg aria-[current=page]:border-brand aria-[current=page]:font-bold aria-[current=page]:text-fg"
+              className="inline-flex min-h-11 items-center rounded-t-md border-b-2 border-transparent px-2 text-[14px] leading-5 sm:px-3 sm:text-[15px] font-medium text-fg-muted no-underline hover:bg-surface-muted hover:text-fg aria-[current=page]:border-brand aria-[current=page]:font-bold aria-[current=page]:text-fg"
             >
               {page.label}
             </NextLink>
