@@ -202,11 +202,11 @@ export function ChatLauncher() {
           </p>
         </div>
         <div className="flex flex-none items-center">
-          <Button variant="ghost" iconOnly aria-label={CHAT.restart} title={CHAT.restart} onClick={restart} disabled={entries.length === 0} className="text-fg-muted disabled:border-transparent disabled:bg-transparent disabled:opacity-40">
-            <RotateCcw aria-hidden="true" size={18} />
+          <Button variant="plain" iconOnly aria-label={CHAT.restart} title={CHAT.restart} onClick={restart} disabled={entries.length === 0} className="text-fg-muted enabled:hover:bg-surface-muted enabled:hover:text-fg disabled:border-transparent disabled:bg-transparent disabled:opacity-40">
+            <RotateCcw aria-hidden="true" size={20} />
           </Button>
-          <Button variant="ghost" iconOnly aria-label={CHAT.close} title={CHAT.close} onClick={close} className="text-fg-muted">
-            <X aria-hidden="true" size={20} />
+          <Button variant="plain" iconOnly aria-label={CHAT.close} title={CHAT.close} onClick={close} className="text-fg-muted enabled:hover:bg-surface-muted enabled:hover:text-fg">
+            <X aria-hidden="true" size={22} />
           </Button>
         </div>
       </header>

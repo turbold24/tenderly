@@ -15,7 +15,7 @@ const VARIANT = {
 } as const;
 
 const BASE =
-  "box-border inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 font-[inherit] text-[15px] leading-5 font-semibold text-fg no-underline";
+  "box-border inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border font-[inherit] text-[15px] leading-5 font-semibold text-fg no-underline";
 
 /** The button look for a link that acts as a call to action (the home page's hero). */
 const LINK_VARIANT = {
@@ -24,7 +24,7 @@ const LINK_VARIANT = {
 } as const;
 
 export function buttonLinkClass(variant: keyof typeof LINK_VARIANT) {
-  return cx(BASE, LINK_VARIANT[variant]);
+  return cx(BASE, "px-4", LINK_VARIANT[variant]);
 }
 
 export function Button({ variant = "secondary", iconOnly = false, className, type = "button", ...props }: ComponentProps<"button"> & {
@@ -38,7 +38,8 @@ export function Button({ variant = "secondary", iconOnly = false, className, typ
       className={cx(
         BASE,
         VARIANT[variant],
-        iconOnly && "w-11 px-0",
+        // Not both: "px-4" would win over "px-0" and squeeze the icon to 10px.
+        iconOnly ? "w-11 px-0" : "px-4",
         "disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-muted disabled:text-fg-muted",
         className,
       )}
