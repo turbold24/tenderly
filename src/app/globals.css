@@ -320,6 +320,22 @@
     .td-bids th.td-bids__price, .td-bids td.td-bids__price { text-align: right; padding-right: var(--space-6); }
   }
 
+  /* ---------- Page-loading line ---------- */
+  /* On the header's bottom edge (components/nav-progress.tsx): a 2px ink line with the logo's full stop at its
+     head. Transitions, not keyframes, so the run-out starts from wherever the line has got to. */
+  .td-nav { position: absolute; inset-inline: 0; bottom: -4px; height: 6px; overflow: hidden; pointer-events: none; }
+  .td-nav__bar { position: absolute; inset: 0; opacity: 0; transform: translateX(-100%); }
+  .td-nav__bar::before { content: ""; position: absolute; left: 0; right: 6px; top: 2px; height: 2px; background: var(--text); }
+  .td-nav__bar::after { content: ""; position: absolute; right: 0; top: 0; width: 6px; height: 6px; background: var(--brand); }
+  /* Hidden for the first 120ms, then it runs fast and slows towards 85% of the width. */
+  .td-nav[data-phase="loading"] .td-nav__bar { opacity: 1; transform: translateX(-15%); transition: transform 8s cubic-bezier(0.1, 0.7, 0.2, 1) 120ms, opacity 0s 120ms; }
+  .td-nav[data-phase="done"] .td-nav__bar { opacity: 0; transform: none; transition: transform 200ms ease-out, opacity 200ms ease-in 200ms; }
+  /* Less motion: the line appears at its resting length and fades, without travelling. */
+  @media (prefers-reduced-motion: reduce) {
+    .td-nav[data-phase="loading"] .td-nav__bar { transition: opacity 0s 120ms, transform 0s 120ms; }
+    .td-nav[data-phase="done"] .td-nav__bar { transform: translateX(-15%); transition: opacity 200ms ease-in; }
+  }
+
   /* ---------- Home page: entrance motion ---------- */
   /* Blocks rise once on load, staggered by --i; chart bars grow from the left. Off when the reader asks for less motion. */
   @media (prefers-reduced-motion: no-preference) {
