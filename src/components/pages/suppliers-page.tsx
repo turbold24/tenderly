@@ -3,11 +3,11 @@ import { Amount } from "@/components/amount";
 import { BidNetwork } from "@/components/bid-network";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { type SupplierItem, SupplierBrowser } from "@/components/supplier-browser";
-import { buildBidNetwork } from "@/lib/data/bid-network";
+import { getBidNetwork } from "@/lib/data/network";
 import { getSupplierRows } from "@/lib/data/queries";
 import { type Supplier, buildSuppliers } from "@/lib/data/suppliers";
 import { type District, scopeLabel } from "@/lib/districts";
-import { DISCLAIMER } from "@/lib/labels";
+import { DISCLAIMER, NETWORK_ORGANIZER_NOTE } from "@/lib/labels";
 
 /** Tenths of a percent of `whole`, from whole tögrög. */
 function shareOf(part: bigint, whole: bigint): number {
@@ -26,6 +26,7 @@ export async function SuppliersPage({ district }: { district?: District }) {
   const suppliers = district
     ? buildSuppliers(await getSupplierRows(district.code)).map((s) => ({ ...s, signal: signalOf.get(s.identity.key) ?? s.signal }))
     : all;
+  const network = await getBidNetwork(district?.code);
   const contracted = suppliers.filter((s) => s.contracts.length > 0);
   const biddersOnly = suppliers.filter((s) => s.contracts.length === 0);
   const fired = suppliers.filter((s) => s.signal.status === "FIRED").length;
@@ -71,7 +72,15 @@ export async function SuppliersPage({ district }: { district?: District }) {
         <StatTile icon={Users} label="Зөвхөн үнийн санал өгсөн" value={biddersOnly.length} />
       </StatTiles>
 
-      {suppliers.length > 0 ? <BidNetwork network={buildBidNetwork(suppliers)} /> : null}
+      {network.links.length > 0 ? (
+        <BidNetwork network={network} heading="Оролцооны сүлжээ">
+          <p className="m-0">
+            Дугуй нь компани, дөрвөлжин нь төсөл эсвэл тендер. Шугам нь компани тухайн тендерт оролцсон, эсвэл гэрээ байгуулсныг заана. Дугуйн хэмжээ нь
+            Tenderly-д бүртгэгдсэн гэрээний дүн. Холбоос нь зөрчил гэсэн үг биш.
+          </p>
+          <p className="m-0">{NETWORK_ORGANIZER_NOTE}</p>
+        </BidNetwork>
+      ) : null}
 
       <SupplierBrowser contracted={contracted.map(item)} biddersOnly={biddersOnly.map(item)} />
     </div>

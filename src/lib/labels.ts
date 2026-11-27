@@ -67,6 +67,10 @@ export const EVALUATION_STATUS: Record<EvaluationStatus, string> = {
 
 
 
+/** Under a network graph: where the nodes without a name or a page come from. */
+export const NETWORK_ORGANIZER_NOTE =
+  "«РД …» гэж нэрлэсэн компани болон хуудасгүй тендер нь tender.gov.mn-ийн урилгын нэгдсэн жагсаалтаас (хакатоны зохион байгуулагчийн өгсөн файл) орсон. Тэнд оролцогчийн нэр байхгүй, зөвхөн регистрийн дугаар бий. Tenderly эдгээрийг эх баримтаар нь шалгаагүй бөгөөд дохио, нийт дүн, жагсаалтад оруулаагүй.";
+
 export const DISCLAIMER = "Энэ нь зөрчлийн нотолгоо биш, шалгах шаардлагатай үзүүлэлт.";
 export const UNVERIFIED_BASIS = "Баталгаажаагүй өгөгдөл дээр суурилсан";
 

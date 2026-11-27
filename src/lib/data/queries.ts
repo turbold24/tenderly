@@ -152,6 +152,24 @@ export const getSupplierRows = cache(async (districtCode?: string) => {
 
 export type SupplierRows = Awaited<ReturnType<typeof getSupplierRows>>;
 
+/**
+ * What the bidding network (lib/data/bid-network.ts) needs beside the supplier
+ * rows: every non-rejected tender with its project, notes (they record the
+ * invitation number) and complaint count, and the blacklisted register numbers.
+ */
+export const getNetworkRows = cache(async () => {
+  const prisma = getPrisma();
+  const [tenders, blacklist] = await Promise.all([
+    prisma.tender.findMany({
+      where: notRejected,
+      select: { id: true, notes: true, project: { select: { id: true, slug: true, name: true } }, _count: { select: { complaints: true } } },
+      orderBy: { id: "asc" },
+    }),
+    prisma.blacklistEntry.findMany({ select: { supplierRegister: true } }),
+  ]);
+  return { tenders, blacklist };
+});
+
 /** The rows the data-coverage page counts (lib/data/coverage.ts). REJECTED rows are left out, as everywhere. */
 export const getCoverageRows = cache(async (districtCode?: string) => {
   const prisma = getPrisma();
