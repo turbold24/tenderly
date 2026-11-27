@@ -239,6 +239,8 @@
     font-size: 16px;
     line-height: 24px;
     text-rendering: optimizeLegibility;
+    /* Full-width bands (the home hero) are 100vw wide, a scrollbar's width more than the page. */
+    overflow-x: clip;
   }
 
   /* One focus style for every interactive element: a solid 2px ring in --focus, 2px away from the element. */
