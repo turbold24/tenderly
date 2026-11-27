@@ -127,6 +127,7 @@ Every state is an icon plus a label plus a colour. Colour alone never carries a 
 - Every list page exists city-wide and per district. Above the `h1` a line in small capitals names the scope: "Улаанбаатар хот" or "Баянзүрх дүүрэг".
 - A district without data is shown with a dashed border and "Өгөгдөл ороогүй". Do not promise a date and do not write "удахгүй".
 - A count beside a step is "79 / 119", never a percentage of completion.
+- The district map on the home page draws the real outlines, each district where it is; no district is moved into an inset or redrawn as a diagram. A district with data is filled `brand`, one without is grey. The caption names the source of the boundaries (the licence requires it).
 
 ## The fold
 
