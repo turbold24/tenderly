@@ -20,6 +20,7 @@ import {
   type IndicatorFamily,
   MIN_INDEX_COVERAGE,
   RISK_LEVELS,
+  type RiskLevelKey,
 } from "@/lib/signals/config";
 import { RULE_TITLES } from "@/lib/signals/messages";
 
@@ -32,10 +33,20 @@ const STATE_LABEL: Record<IndicatorState, string> = {
 };
 
 const STATE_CLASS: Record<IndicatorState, string> = {
-  live: "bg-fired-bg text-fired-text border-fired-border",
-  "needs-data": "bg-not-computable-bg text-not-computable-text border-not-computable-border border-dashed",
-  "not-planned": "bg-surface-muted text-fg-muted border-line",
+  live: "bg-teal-50 text-teal-800 border-teal-200",
+  "needs-data": "bg-indigo-50 text-indigo-800 border-indigo-500 border-dashed",
+  "not-planned": "bg-slate-50 text-slate-800 border-slate-200",
 };
+
+/** The fill of each level on the scale: the same colours as the pill on a project's risk card. */
+const LEVEL_CLASS: Record<RiskLevelKey, string> = {
+  LOW: "bg-risk-low text-on-risk-low",
+  MEDIUM: "bg-risk-medium text-on-risk-medium",
+  HIGH: "bg-risk-high text-on-risk-high",
+  VERY_HIGH: "bg-risk-very-high text-on-risk-very-high",
+};
+
+const MAX_WEIGHT = Math.max(...Object.values(CATEGORY_WEIGHTS));
 
 const PRINCIPLES = [
   "Индекс бол шалгах дарааллыг тогтооход туслах хэмжүүр. Зөрчил, буруутай үйлдлийн нотолгоо биш.",
@@ -129,15 +140,39 @@ export function RiskIndexPage() {
         <h2 id="levels" className="m-0 text-h2">
           Түвшин
         </h2>
-        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {/* One line from 0 to 100: each level is as wide as its band. The word and the range are under it, so
+            the colour never stands alone; from 640px the word is also on the fill. */}
+        <ul
+          className="m-0 grid list-none gap-[3px] p-0"
+          style={{
+            gridTemplateColumns: RISK_LEVELS.map((level, i) => {
+              const from = i === 0 ? 0 : RISK_LEVELS[i - 1]!.max;
+              return `${(level.max === Infinity ? 100 : level.max) - from}fr`;
+            }).join(" "),
+          }}
+        >
           {RISK_LEVELS.map((level, i) => {
             const from = i === 0 ? 0 : RISK_LEVELS[i - 1]!.max;
             const to = level.max === Infinity ? 100 : level.max;
             return (
-              <li key={level.key} className={card("grid gap-0.5", { pad: "tile" })}>
-                <span className="text-small font-bold">{level.label}</span>
-                <span className="text-caption text-fg-muted">
-                  {from} - {to === 100 ? 100 : to - 0.1}
+              <li key={level.key} className="grid min-w-0 content-start gap-2">
+                <span
+                  className={cx(
+                    "flex h-11 items-center rounded-sm px-3 text-small font-bold",
+                    i === 0 && "rounded-l-lg",
+                    i === RISK_LEVELS.length - 1 && "rounded-r-lg",
+                    LEVEL_CLASS[level.key],
+                  )}
+                >
+                  <span aria-hidden="true" className="hidden sm:inline">
+                    {level.label}
+                  </span>
+                </span>
+                <span className="grid gap-0.5">
+                  <span className="text-meta font-bold sm:sr-only">{level.label}</span>
+                  <span className="text-meta text-fg-muted tabular-nums">
+                    {from} – {to === 100 ? 100 : to - 0.1}
+                  </span>
                 </span>
               </li>
             );
@@ -153,25 +188,30 @@ export function RiskIndexPage() {
         <h2 id="weights" className="m-0 text-h2">
           Ангиллын жин
         </h2>
-        <div className="grid gap-3">
+        {/* One card, so the weights can be compared: a bar per category, all one colour, scaled to the largest. */}
+        <ul className={card("m-0 grid list-none gap-0")}>
           {FAMILIES.map((family) => {
             const entries = INDICATOR_CATALOGUE.filter((e) => e.family === family);
             const liveHere = entries.filter((e) => e.state === "live").length;
             return (
-              <div key={family} className={card("grid gap-2", { pad: "md" })}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="m-0 text-h3">
+              <li key={family} className="grid gap-2 border-b border-line py-4 first:pt-0 last:border-b-0 last:pb-0">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 sm:grid-cols-[14rem_minmax(0,1fr)_3rem]">
+                  <h3 className="m-0 text-h4">
                     {family}. {FAMILY_NAMES[family]}
                   </h3>
-                  <p className="m-0 text-small text-fg-muted">
-                    Жин {CATEGORY_WEIGHTS[family]}% · {liveHere} / {entries.length} индикатор тооцогдоно
-                  </p>
+                  <div aria-hidden="true" className="col-span-2 row-start-2 h-2.5 overflow-hidden rounded-full bg-surface-muted sm:col-span-1 sm:row-start-auto">
+                    <div className="h-full rounded-full bg-brand" style={{ width: `${(CATEGORY_WEIGHTS[family] / MAX_WEIGHT) * 100}%` }} />
+                  </div>
+                  <span className="text-amount tabular-nums sm:text-right">{CATEGORY_WEIGHTS[family]}%</span>
                 </div>
                 <p className="m-0 max-w-prose text-small text-fg-muted">{FAMILY_RATIONALE[family]}</p>
-              </div>
+                <p className="m-0 text-meta text-fg-muted">
+                  {liveHere} / {entries.length} индикатор тооцогдоно
+                </p>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </section>
 
       <section className="grid gap-4" aria-labelledby="indicators">
@@ -200,7 +240,7 @@ export function RiskIndexPage() {
                       <span className="text-body font-medium">{e.title}</span>
                       <span
                         className={cx(
-                          "ml-auto rounded-full border px-2 py-0.5 text-caption whitespace-nowrap",
+                          "ml-auto rounded-md border px-2.5 py-1 text-meta font-semibold whitespace-nowrap",
                           STATE_CLASS[e.state],
                         )}
                       >
