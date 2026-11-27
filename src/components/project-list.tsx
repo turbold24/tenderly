@@ -6,7 +6,8 @@
  * Filtering happens in the browser, so the page reads nothing
  * request-specific; every project is in the server-rendered HTML. A link
  * may preselect the step filter with `?alkham=<step key>` and the category
- * filter with `?angilal=<category key>`.
+ * filter with `?angilal=<category key>`, and the sort order with
+ * `?erembe=<sort value>`.
  */
 import NextLink from "next/link";
 import { X } from "lucide-react";
@@ -17,7 +18,7 @@ import { khorooLine } from "@/lib/khoroo-line";
 import { STEP_LABELS, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 import { CATEGORY_LABELS, CATEGORY_PARAM, PROJECT_CATEGORIES, type ProjectCategory } from "@/lib/project-category";
 import { SEARCH_STATES, SIGNAL_CATEGORIES, STATES } from "@/lib/states";
-import { STEP_PARAM, STEPS } from "@/lib/steps";
+import { SORT_PARAM, STEP_PARAM, STEPS } from "@/lib/steps";
 import { Amount } from "./amount";
 import { Badge, BadgeList } from "./badge";
 import { SearchField, SelectField } from "./field";
@@ -96,6 +97,8 @@ export function ProjectList({
     if (STEPS.some((s) => s.key === wanted)) setStep(wanted as string);
     const kind = params.get(CATEGORY_PARAM);
     if (PROJECT_CATEGORIES.some((c) => c.key === kind)) setCategory(kind as string);
+    const order = params.get(SORT_PARAM);
+    if (SORTS.some((s) => s.value === order)) setSort(order as Sort);
   }, []);
   const stepIndex = STEPS.findIndex((s) => s.key === step);
 
