@@ -11,6 +11,7 @@
  * city reports. Not from an official per-district list; replace when one is
  * at hand.
  */
+import { CITY_PATH } from "./provinces";
 import { STEP_PARAM } from "./steps";
 
 export type District = { code: string; slug: string; name: string; short: string; khorooCount: number };
@@ -74,8 +75,10 @@ export function districtFromPath(pathname: string): District | undefined {
 const SCOPED_PAGES: readonly string[] = ["/tusul", "/gazriin-zurag", "/niiluulegch", "/burdel"];
 
 /**
- * Where the header's district switcher goes from `pathname`: the same list
- * page at the new scope, else that scope's overview. The methodology page is
+ * Where the scope switcher goes from `pathname`: the same list page at the
+ * new scope, else that scope's overview (the city's is CITY_PATH; "/" is the
+ * national home, above both scopes, and from it every choice opens an
+ * overview). The methodology page is
  * city-wide only, so from it a district opens its data-coverage page, as the
  * header's "Өгөгдлийн тухай" does. Choosing the scope one is already in
  * changes nothing. `search` is the current query string: between two project
@@ -83,10 +86,11 @@ const SCOPED_PAGES: readonly string[] = ["/tusul", "/gazriin-zurag", "/niiluuleg
  */
 export function switchScopePath(pathname: string, to: District | undefined, search = ""): string {
   const from = districtFromPath(pathname);
+  if (pathname === "/") return to ? districtPath(to) : CITY_PATH;
   if (from?.code === to?.code) return pathname;
   const rest = from ? pathname.slice(districtPath(from).length) : pathname;
   const page = rest === "/argachlal" ? "/burdel" : rest;
-  if (!SCOPED_PAGES.includes(page)) return to ? districtPath(to) : "/";
+  if (!SCOPED_PAGES.includes(page)) return to ? districtPath(to) : CITY_PATH;
   const step = page === "/tusul" ? new URLSearchParams(search).get(STEP_PARAM) : null;
   return scopePath(to, page) + (step ? `?${STEP_PARAM}=${encodeURIComponent(step)}` : "");
 }

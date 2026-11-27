@@ -19,6 +19,7 @@ import { DISTRICTS, type District, districtPath, scopeLabel, scopePath } from "@
 import { formatIsoDate } from "@/lib/dates";
 import { formatMnt, formatMntText } from "@/lib/format";
 import { BUDGET_LEVEL } from "@/lib/labels";
+import { CITY_PATH } from "@/lib/provinces";
 import { type SearchEntry, searchEntries } from "@/lib/search";
 import { describeSignal, RULE_TITLES } from "@/lib/signals/messages";
 import type { Json } from "@/lib/signals/types";
@@ -335,7 +336,7 @@ export function overviewAnswer(rows: ProjectRows, coverageRows: CoverageRows, di
       })),
     },
     sources: [
-      { kind: "page", label: scopeLabel(district), href: district ? districtPath(district) : "/" },
+      { kind: "page", label: scopeLabel(district), href: district ? districtPath(district) : CITY_PATH },
       { kind: "page", label: `Өгөгдлийн бүрдэл · ${scopeLabel(district)}`, href: scopePath(district, "/burdel") },
     ],
   };

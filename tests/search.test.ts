@@ -84,7 +84,10 @@ describe("switchScopePath", () => {
   it("opens the scope's overview from any other page", () => {
     expect(switchScopePath("/", bzd)).toBe("/duureg/bzd");
     expect(switchScopePath("/tusul/bzd-2026-001", bzd)).toBe("/duureg/bzd");
-    expect(switchScopePath("/duureg/bzd", undefined)).toBe("/");
+    expect(switchScopePath("/duureg/bzd", undefined)).toBe("/aimag/ulaanbaatar");
+    expect(switchScopePath("/", undefined)).toBe("/aimag/ulaanbaatar");
+    expect(switchScopePath("/aimag/ulaanbaatar", bzd)).toBe("/duureg/bzd");
+    expect(switchScopePath("/aimag/ulaanbaatar", undefined)).toBe("/aimag/ulaanbaatar");
   });
 
   it("opens a district's coverage page from the methodology page", () => {
