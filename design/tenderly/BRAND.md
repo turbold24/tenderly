@@ -128,7 +128,7 @@ Every state is an icon plus a label plus a colour. Colour alone never carries a 
 - Every list page exists city-wide and per district. Above the `h1` a line in small capitals names the scope: "Улаанбаатар хот" or "Баянзүрх дүүрэг".
 - A district without data is shown with a dashed border and "Өгөгдөл ороогүй". Do not promise a date and do not write "удахгүй".
 - A count beside a step is "79 / 119", never a percentage of completion.
-- The national map on the home page draws the aimags from a simplified general outline and names its source. An aimag with data is filled `brand` and is a link; one without is grey and says "Өгөгдөл ороогүй". Names are drawn only where they reach 12px (from 1024px); below that the list beside the map names them.
+- The national map on the home page draws the aimags from a simplified general outline and names its source. An aimag with data is filled `brand` and carries a callout on the map, a button with its name and project count that opens it; one without is grey and says "Өгөгдөл ороогүй". Names are drawn on the map only where they reach 12px (from 1280px); below that a name tag at the selected shape and the list beside the map name them.
 - The district map on the city page draws the real outlines, each district where it is; no district is moved into an inset or redrawn as a diagram. A district with data is filled `brand`, one without is grey. The caption names the source of the boundaries (the licence requires it).
 
 ## The fold

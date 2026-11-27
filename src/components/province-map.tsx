@@ -2,15 +2,17 @@
 
 /**
  * The national map on the home page: the 21 aimags and the capital, with a
- * panel under it for the one under the pointer, in focus or chosen from the
- * list. A unit with data is a link to its overview; one without says so in
- * the panel and goes nowhere. The capital is a few pixels wide at this
- * scale, so it has a larger invisible target and the list beside the map
- * reaches it too. Names are drawn from 1024px, where they are 12px or more.
+ * panel for the one under the pointer, in focus or chosen from the list
+ * (beside the map from 1024px, under it below). A unit with data carries a
+ * callout, a button on the map that opens its overview: the capital is a few
+ * pixels wide at this scale, so the callout is the target. A unit without
+ * data says so in the panel and in a name tag at its shape, and goes nowhere.
+ * Names are drawn on the map from 1280px, where they are 12px or more; below
+ * that the name tag and the list name them.
  */
 import { ArrowRight, MapPin } from "lucide-react";
 import NextLink from "next/link";
-import { useId, useState } from "react";
+import { type CSSProperties, Fragment, useId, useState } from "react";
 import { cx } from "@/lib/cx";
 import type { ProvinceMap as ProvinceMapData } from "@/lib/province-map";
 import { Amount } from "./amount";
@@ -35,9 +37,12 @@ export type MapProvince = {
   districts: { name: string; href: string }[];
 };
 
-/** Label size in map units; the map is about 1150 wide and at least 975px on screen where labels show. */
-const FONT = 15;
+/** Label size in map units; the map is 1152 wide and at least 900px on screen where labels show. */
+const FONT = 16;
 const NO_DATA = "Өгөгдөл ороогүй";
+/** In map units: how far above a shape's centre its callout ends, and how far from the centre the name tag starts. */
+const CALLOUT_GAP = 26;
+const TAG_GAP = 12;
 
 export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; provinces: MapProvince[] }) {
   const selectId = useId();
@@ -48,10 +53,17 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
   const first = withData[0];
   // Units with data last, so their larger targets sit above their neighbours.
   const shapes = [...map.provinces].sort((a, b) => (bySlug.get(a.slug)?.projectCount ?? 0) - (bySlug.get(b.slug)?.projectCount ?? 0));
+  // A point of the map as a position inside the box the SVG fills.
+  const [left, top, width, height] = map.viewBox;
+  const across = (x: number) => `${(((x - left) / width) * 100).toFixed(2)}%`;
+  const down = (y: number) => `${(((y - top) / height) * 100).toFixed(2)}%`;
+  const calloutLine = Math.min(...map.provinces.filter((s) => (bySlug.get(s.slug)?.projectCount ?? 0) > 0).map((s) => s.centre[1] - CALLOUT_GAP));
+  const tagged = selected && selected.projectCount === 0 ? map.provinces.find((s) => s.slug === selected.slug) : undefined;
+  const tagAbove = tagged !== undefined && tagged.centre[1] < calloutLine;
 
   return (
-    <div className="grid border-y border-line">
-      <div className="grid min-w-0 gap-3 py-4">
+    <div className="grid border-y border-line lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="grid min-w-0 content-start gap-3 py-4 lg:pr-6">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-caption">
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="inline-flex items-center gap-1.5 font-semibold">
@@ -80,100 +92,135 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
             </select>
           </label>
         </div>
-        <svg viewBox={map.viewBox.join(" ")} role="group" aria-label="Монгол улсын 21 аймаг, нийслэлийн газрын зураг" className="block h-auto w-full">
-          {shapes.map((s) => {
-            const p = bySlug.get(s.slug);
-            if (!p) return null;
-            const has = p.projectCount > 0;
-            const label = `${p.label}: ${has ? `${p.projectCount} төсөл` : NO_DATA.toLocaleLowerCase("mn")}`;
-            const shape = (
-              <>
-                <title>{label}</title>
-                <path
-                  d={s.path}
-                  fillRule="evenodd"
-                  strokeWidth={1.2}
-                  strokeLinejoin="round"
-                  vectorEffect="non-scaling-stroke"
-                  className={cx("stroke-bg", has ? "fill-brand" : "fill-line group-hover:fill-line-strong")}
-                />
-                {/* A shape too small to hit gets a larger, invisible target around its centre. */}
-                {s.leader ? <circle cx={s.centre[0]} cy={s.centre[1]} r={16} fill="transparent" /> : null}
-              </>
-            );
-            const common = {
-              "aria-label": label,
-              className: "group cursor-pointer outline-none",
-              onMouseEnter: () => setSelectedSlug(p.slug),
-              onFocus: () => setSelectedSlug(p.slug),
-            };
-            return has ? (
-              <NextLink key={s.slug} href={p.href} {...common}>
-                {shape}
-              </NextLink>
-            ) : (
-              <g key={s.slug} tabIndex={0} role="img" onClick={() => setSelectedSlug(p.slug)} {...common}>
-                {shape}
+        {/* Below 640px the callouts sit in the space kept above the map, each joined to its shape by a line. */}
+        <div className={cx("relative", withData.length > 0 && "mt-12 sm:mt-0")}>
+          <svg viewBox={map.viewBox.join(" ")} role="group" aria-label="Монгол улсын 21 аймаг, нийслэлийн газрын зураг" className="block h-auto w-full">
+            {shapes.map((s) => {
+              const p = bySlug.get(s.slug);
+              if (!p) return null;
+              const has = p.projectCount > 0;
+              const label = `${p.label}: ${has ? `${p.projectCount} төсөл` : NO_DATA.toLocaleLowerCase("mn")}`;
+              const shape = (
+                <>
+                  <title>{label}</title>
+                  <path
+                    d={s.path}
+                    fillRule="evenodd"
+                    strokeWidth={1.2}
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                    className={cx("stroke-bg", has ? "fill-brand" : "fill-line group-hover:fill-line-strong")}
+                  />
+                  {/* A shape too small to hit gets a larger, invisible target around its centre. */}
+                  {s.leader ? <circle cx={s.centre[0]} cy={s.centre[1]} r={16} fill="transparent" /> : null}
+                </>
+              );
+              const common = { className: "group cursor-pointer outline-none", onMouseEnter: () => setSelectedSlug(p.slug) };
+              // With data: the callout below is the link keyboards and screen readers use; the shape is the pointer's.
+              return has ? (
+                <NextLink key={s.slug} href={p.href} tabIndex={-1} aria-hidden="true" {...common}>
+                  {shape}
+                </NextLink>
+              ) : (
+                <g key={s.slug} tabIndex={0} role="img" aria-label={label} onClick={() => setSelectedSlug(p.slug)} onFocus={() => setSelectedSlug(p.slug)} {...common}>
+                  {shape}
+                </g>
+              );
+            })}
+            {/* Above every shape, so a neighbour never covers an outline or a label. */}
+            <g aria-hidden="true" className="pointer-events-none">
+              {map.provinces
+                .filter((s) => s.slug === selectedSlug)
+                .map((s) => (
+                  <path key={s.slug} d={s.path} fill="none" strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="stroke-fg" />
+                ))}
+              <g className="hidden fill-fg font-semibold xl:block" fontSize={FONT}>
+                {map.provinces.map((s) => {
+                  const p = bySlug.get(s.slug);
+                  // A unit with data is named by its callout.
+                  if (!p || p.projectCount > 0) return null;
+                  const [x, y] = s.label;
+                  return (
+                    <g key={s.slug}>
+                      {s.leader ? (
+                        <path d={`M${s.centre[0]} ${s.centre[1]}L${x} ${y - 5}`} fill="none" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" className="stroke-fg-muted" />
+                      ) : null}
+                      {/* A name beside its shape starts at the label point when that is to the right of the shape. */}
+                      <text x={x} y={y} textAnchor={s.leader && x > s.centre[0] + 20 ? "start" : "middle"}>
+                        {p.name}
+                      </text>
+                    </g>
+                  );
+                })}
               </g>
+            </g>
+          </svg>
+          {map.provinces.map((s) => {
+            const p = bySlug.get(s.slug);
+            if (!p || p.projectCount === 0) return null;
+            const at = { "--x": across(s.centre[0]), "--y": down(s.centre[1] - CALLOUT_GAP) } as CSSProperties;
+            return (
+              <Fragment key={s.slug}>
+                <span aria-hidden="true" style={at} className="pointer-events-none absolute top-0 left-(--x) h-(--y) w-px bg-brand sm:hidden" />
+                {/* From 640px: just above the shape, starting at it. */}
+                <NextLink
+                  href={p.href}
+                  onMouseEnter={() => setSelectedSlug(p.slug)}
+                  onFocus={() => setSelectedSlug(p.slug)}
+                  style={at}
+                  className="absolute top-0 left-(--x) z-10 inline-flex min-h-11 -translate-x-1/2 -translate-y-full items-center gap-2 rounded-lg border border-brand-border bg-surface px-3 text-small font-semibold whitespace-nowrap text-link no-underline shadow-md hover:bg-brand-soft sm:top-(--y) sm:translate-x-0"
+                >
+                  <span>
+                    {p.name} <span className="font-normal text-fg-muted tabular-nums">· {p.projectCount} төсөл</span>
+                  </span>
+                  <ArrowRight aria-hidden="true" size={16} />
+                </NextLink>
+              </Fragment>
             );
           })}
-          {/* Above every shape, so a neighbour never covers an outline or a label. */}
-          <g aria-hidden="true" className="pointer-events-none">
-            {map.provinces
-              .filter((s) => s.slug === selectedSlug)
-              .map((s) => (
-                <path key={s.slug} d={s.path} fill="none" strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="stroke-fg" />
-              ))}
-            <g className="hidden font-semibold lg:block" fontSize={FONT}>
-              {map.provinces.map((s) => {
-                const p = bySlug.get(s.slug);
-                if (!p) return null;
-                const has = p.projectCount > 0;
-                const [x, y] = s.label;
-                // A name beside its shape starts at the label point when that is to the right of the shape.
-                const anchor = s.leader && x > s.centre[0] + 20 ? "start" : "middle";
-                return (
-                  <g key={s.slug}>
-                    {s.leader ? (
-                      <path d={`M${s.centre[0]} ${s.centre[1]}L${x} ${y - 5}`} fill="none" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" className="stroke-fg-muted" />
-                    ) : null}
-                    <text x={x} y={y} textAnchor={anchor} className={has && !s.leader ? "fill-on-brand" : "fill-fg"}>
-                      {p.name}
-                    </text>
-                    {has ? (
-                      <text x={x} y={y + 19} textAnchor={anchor} className={cx("tabular-nums", s.leader ? "fill-link" : "fill-on-brand")}>
-                        {p.projectCount} төсөл
-                      </text>
-                    ) : null}
-                  </g>
-                );
-              })}
-            </g>
-          </g>
-        </svg>
+          {tagged && selected ? (
+            // The selected unit's name at its shape, from 640px to 1280px: the map draws no names there, and on a
+            // phone the panel is right under the map. Above the shape north of the callouts, below it elsewhere, so
+            // it stays clear of them; kept inside the map's edges.
+            <p
+              aria-hidden="true"
+              style={{
+                left: `clamp(4.5rem, ${across(tagged.centre[0])}, calc(100% - 4.5rem))`,
+                top: down(tagged.centre[1] + (tagAbove ? -TAG_GAP : TAG_GAP)),
+              }}
+              className={cx(
+                "pointer-events-none absolute m-0 hidden -translate-x-1/2 justify-items-center rounded-md bg-ink px-2.5 py-1.5 text-caption whitespace-nowrap text-on-ink shadow-md sm:grid xl:hidden",
+                tagAbove && "-translate-y-full",
+              )}
+            >
+              <span className="font-semibold">{selected.label}</span>
+              <span className="text-on-ink/75">{NO_DATA}</span>
+            </p>
+          ) : null}
+        </div>
         <p className="m-0 max-w-[80ch] text-caption text-fg-muted">
           Аймгийн хил: Natural Earth, нийтийн өмч. Хялбаршуулсан ерөнхий зураглал; албан ёсны хилийн тодорхойлолт биш.
         </p>
       </div>
 
       {selected ? (
-        <aside aria-live="polite" aria-atomic="true" className="grid gap-x-10 gap-y-5 border-t border-line py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center">
+        <aside aria-live="polite" aria-atomic="true" className="flex flex-col gap-4 border-t border-line py-5 lg:border-t-0 lg:border-l lg:pl-6">
+          <p className={cx("m-0 text-caption font-medium", selected.projectCount > 0 ? "text-link" : "text-fg-muted")}>
+            {selected.projectCount > 0 ? "Өгөгдөлтэй" : NO_DATA}
+          </p>
           <div className="grid gap-1">
-            <p className={cx("m-0 text-caption font-medium", selected.projectCount > 0 ? "text-link" : "text-fg-muted")}>
-              {selected.projectCount > 0 ? "Өгөгдөлтэй" : NO_DATA}
-            </p>
             <h3 className="m-0 text-h2">{selected.label}</h3>
             <p className="m-0 text-small text-fg-muted">{selected.note}</p>
           </div>
           {selected.projectCount > 0 ? (
             <>
-              <dl className="m-0 flex flex-wrap gap-x-10 gap-y-3 border-l-2 border-brand-border pl-5">
-                <div className="grid gap-1">
+              <dl className="m-0 grid border-y border-line">
+                <div className="flex items-center justify-between gap-4 py-3">
                   <dt className="text-small text-fg-muted">Төсөл</dt>
                   <dd className="m-0 text-amount-lg tabular-nums">{selected.projectCount}</dd>
                 </div>
                 {selected.totals.map((t) => (
-                  <div key={t.label} className="grid gap-1">
+                  <div key={t.label} className="grid gap-1 border-t border-line py-3">
                     <dt className="text-small text-fg-muted">{t.label}</dt>
                     <dd className="m-0">
                       <Amount value={BigInt(t.amountMnt)} size="lg" compact />
@@ -181,9 +228,9 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
                   </div>
                 ))}
                 {selected.districts.length > 0 ? (
-                  <div className="grid basis-full gap-1">
+                  <div className="flex items-center justify-between gap-4 border-t border-line py-3">
                     <dt className="text-small text-fg-muted">Өгөгдөлтэй дүүрэг</dt>
-                    <dd className="m-0 text-small font-semibold">{selected.districts.map((d) => d.name).join(", ")}</dd>
+                    <dd className="m-0 text-right text-small font-semibold">{selected.districts.map((d) => d.name).join(", ")}</dd>
                   </div>
                 ) : null}
               </dl>
@@ -202,7 +249,7 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
             </>
           ) : (
             <>
-              <p className="m-0 text-small text-fg-muted">
+              <p className="m-0 border-y border-line py-4 text-small text-fg-muted">
                 Энэ аймгийн төсөл, тендер, гэрээ, санхүүжилтийн мэдээлэл хараахан ороогүй. Өгөгдлийг шат дараатай нэмнэ.
               </p>
               {first ? (
@@ -213,7 +260,7 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
               ) : null}
             </>
           )}
-          <p className="m-0 text-caption text-fg-muted tabular-nums lg:col-span-3">
+          <p className="m-0 mt-auto text-caption text-fg-muted tabular-nums">
             {withData.length} / {provinces.length} орон нутаг өгөгдөлтэй
           </p>
         </aside>
