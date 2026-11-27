@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseIsoDate } from "@/lib/dates";
-import { formatMnt, formatMntCompact, formatMntText, formatPercent } from "@/lib/format";
+import { formatMnt, formatMntCompact, formatMntCompactParts, formatMntText, formatPercent } from "@/lib/format";
 import { fundingAmounts, parseFundingNote } from "@/lib/funding";
 import { STEP_LABELS } from "@/lib/labels";
 import { computeSignals } from "@/lib/signals/engine";
@@ -25,6 +25,19 @@ describe("formatting", () => {
     expect(formatMntCompact(51_045_100n)).toBe("51 сая ₮");
     expect(formatMntCompact(999_990_000n)).toBe("1 тэрбум ₮");
     expect(formatMntCompact(850_000n)).toBe("850,000 ₮");
+  });
+
+  it("moves to их наяд from a thousand тэрбум, so the figure stays short", () => {
+    expect(formatMntCompact(82_250_000_000n)).toBe("82.25 тэрбум ₮");
+    expect(formatMntCompact(999_000_000_000n)).toBe("999 тэрбум ₮");
+    expect(formatMntCompact(999_999_000_000n)).toBe("1 их наяд ₮");
+    expect(formatMntCompact(1_240_000_000_000n)).toBe("1.24 их наяд ₮");
+  });
+
+  it("splits the compact form into a figure and its unit", () => {
+    expect(formatMntCompactParts(82_250_000_000n)).toEqual({ figure: "82.25", unit: "тэрбум ₮" });
+    expect(formatMntCompactParts(1_240_000_000_000n)).toEqual({ figure: "1.24", unit: "их наяд ₮" });
+    expect(formatMntCompactParts(850_000n)).toEqual({ figure: "850,000", unit: "₮" });
   });
 
   it("formats percents without spurious decimals", () => {

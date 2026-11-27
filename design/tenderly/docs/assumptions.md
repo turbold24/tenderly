@@ -24,7 +24,7 @@ Every choice below was made without being specified. Change any of them and the 
 - Bid evaluation labels "Шалгарсан" and "Хасагдсан", and the "Хоёрдогч эх сурвалж" marker, are tags that reuse the badge shape. They are not state tokens.
 - Empty-state sentences, the helper line "Мөнгөн гүйлгээг харуулна, ажлын явцыг биш." and the button labels are my wording.
 - Navigation: "Төслүүд", "Аргачлал", "Тухай" in the header; "Аргачлал", "Эх сурвалж", "Тухай" in the footer. The link targets are placeholders.
-- Compact amounts: up to two decimals of тэрбум, one decimal of сая, trailing zeros dropped (`1.06 тэрбум ₮`, `363.9 сая ₮`). The full amount is in `title` and in screen-reader text.
+- Compact amounts: up to two decimals of тэрбум, one decimal of сая, trailing zeros dropped (`1.06 тэрбум ₮`, `363.9 сая ₮`); from a thousand тэрбум the unit is их наяд (`1.24 их наяд ₮`). The full amount is in `title` and in screen-reader text.
 - Dates are ISO (`2026-10-31`).
 
 ## Sample content
