@@ -1,0 +1,241 @@
+/**
+ * /ersdel — how the risk index is computed: the two formulas, the three
+ * scores, the category weights, the critical override, the bands, and all
+ * 55 indicators of the team's workbook with what each one would take.
+ *
+ * Every number on the page is read from config.ts and catalogue.ts, so the
+ * page cannot drift from the rules the import actually runs.
+ */
+import { DataTabs } from "@/components/data-tabs";
+import { Link } from "@/components/link";
+import { PageHead, StatTile, StatTiles } from "@/components/page-head";
+import { card } from "@/components/card";
+import { cx } from "@/lib/cx";
+import { DISCLAIMER } from "@/lib/labels";
+import { INDICATOR_CATALOGUE, type IndicatorState } from "@/lib/signals/catalogue";
+import {
+  CATEGORY_WEIGHTS,
+  FAMILY_NAMES,
+  FAMILY_RATIONALE,
+  type IndicatorFamily,
+  MIN_INDEX_COVERAGE,
+  RISK_LEVELS,
+} from "@/lib/signals/config";
+import { RULE_TITLES } from "@/lib/signals/messages";
+
+const FAMILIES = Object.keys(CATEGORY_WEIGHTS) as IndicatorFamily[];
+
+const STATE_LABEL: Record<IndicatorState, string> = {
+  live: "Тооцогдож байгаа",
+  "needs-data": "Өгөгдөл дутуу",
+  "not-planned": "Төлөвлөөгүй",
+};
+
+const STATE_CLASS: Record<IndicatorState, string> = {
+  live: "bg-fired-bg text-fired-text border-fired-border",
+  "needs-data": "bg-not-computable-bg text-not-computable-text border-not-computable-border border-dashed",
+  "not-planned": "bg-surface-muted text-fg-muted border-line",
+};
+
+const PRINCIPLES = [
+  "Индекс бол шалгах дарааллыг тогтооход туслах хэмжүүр. Зөрчил, буруутай үйлдлийн нотолгоо биш.",
+  "Бүх тоо тогтсон дүрэм, нийтэлсэн жингээр гарна. Хиймэл оюун, нууц оноо ашиглаагүй тул доорх томьёогоор гараар дахин тооцож болно.",
+  "Мэдээлэл байхгүй индикаторыг 0 гэж тооцохгүй, хоосон үлдээж тооцооноос гаргана. Тиймээс индексийн хажууд хамрах хүрээг заавал хамт харуулна.",
+  "Хамрах хүрээ хэт бага бол индексийн тоог огт харуулахгүй, зөвхөн индикаторуудыг жагсаана.",
+];
+
+function percent(n: number): string {
+  return `${Math.round(n * 100)}%`;
+}
+
+export function RiskIndexPage() {
+  const live = INDICATOR_CATALOGUE.filter((e) => e.state === "live");
+  const critical = INDICATOR_CATALOGUE.filter((e) => e.critical);
+  const criticalLive = critical.filter((e) => e.state === "live");
+
+  return (
+    <div className="grid gap-8">
+      <DataTabs current="/ersdel" />
+      <PageHead scope="Өгөгдлийн тухай" title="Эрсдэлийн индекс">
+        <p className="m-0 max-w-prose text-body text-fg-muted">
+          Төсөл бүрийг багийн тогтоосон {INDICATOR_CATALOGUE.length} индикаторын жагсаалтаар шалгаж, 0-100
+          хооронд нэг тоо гаргана. {DISCLAIMER}
+        </p>
+      </PageHead>
+
+      <StatTiles>
+        <StatTile label="Индикатор" value={INDICATOR_CATALOGUE.length} note="багийн хүснэгтэд" />
+        <StatTile label="Одоо тооцогдож байгаа" value={live.length} note="бусдад өгөгдөл дутуу" />
+        <StatTile label="Чухал дохио" value={`${criticalLive.length} / ${critical.length}`} note="одоогоор аль нь ч тооцогдохгүй" />
+      </StatTiles>
+
+      <section className={card("grid gap-4")} aria-labelledby="principles">
+        <h2 id="principles" className="m-0 text-h2">
+          Зарчим
+        </h2>
+        <ul className="m-0 grid list-disc gap-2 pl-5 text-body text-fg-muted">
+          {PRINCIPLES.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      </section>
+
+      <section className={card("grid gap-4")} aria-labelledby="formula">
+        <h2 id="formula" className="m-0 text-h2">
+          Томьёо
+        </h2>
+        <ol className="m-0 grid list-decimal gap-3 pl-5 text-body">
+          <li>
+            <strong>Индикаторын оноо.</strong> Индикатор бүр 0 (илрээгүй), 0.5 (дунд) эсвэл 1 (өндөр) оноо
+            авна. Шалгах өгөгдөл байхгүй бол оноо өгөхгүй, хоосон үлдээнэ. Хоосон индикатор тооцоонд орохгүй.
+          </li>
+          <li>
+            <strong>Индикаторын жин.</strong> 1 = сул дохио, 2 = дунд, 3 = хүчтэй дохио.
+          </li>
+          <li>
+            <strong>Ангиллын оноо.</strong>{" "}
+            <code className="rounded bg-surface-muted px-1.5 py-0.5 text-small">
+              S = Σ(жин × оноо) ÷ Σ(жин)
+            </code>{" "}
+            — зөвхөн оноотой индикаторуудаар. Үр дүн 0-1.
+          </li>
+          <li>
+            <strong>Нийт индекс.</strong>{" "}
+            <code className="rounded bg-surface-muted px-1.5 py-0.5 text-small">
+              Индекс = 100 × Σ(ангиллын жин × S) ÷ Σ(оноотой ангиллын жин)
+            </code>
+            . Онооны индикатор огт байхгүй ангилал хуваарьт ч орохгүй.
+          </li>
+          <li>
+            <strong>Чухал дохио.</strong> «Чухал» гэж тэмдэглэсэн {critical.length} индикаторын аль нэг нь 1
+            оноо авбал индексээс үл хамааран түвшинг хамгийн багадаа «Өндөр» болгоно. Эдгээрийн аль нь ч одоогоор
+            тооцогдохгүй байгаа тул энэ дүрэм хараахан ажиллахгүй.
+          </li>
+          <li>
+            <strong>Хамрах хүрээ.</strong> Онооны индикаторын тоо ÷ тооцогдож чадах {live.length} индикатор.{" "}
+            {percent(MIN_INDEX_COVERAGE)}-иас бага бол индексийн тоог харуулахгүй: хоёр гурван индикатор дээр
+            тулгуурласан тоо нь хэмжилт биш, дүгнэлт мэт уншигдана.
+          </li>
+        </ol>
+      </section>
+
+      <section className={card("grid gap-4")} aria-labelledby="levels">
+        <h2 id="levels" className="m-0 text-h2">
+          Түвшин
+        </h2>
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+          {RISK_LEVELS.map((level, i) => {
+            const from = i === 0 ? 0 : RISK_LEVELS[i - 1]!.max;
+            const to = level.max === Infinity ? 100 : level.max;
+            return (
+              <li key={level.key} className={card("grid gap-0.5", { pad: "tile" })}>
+                <span className="text-small font-bold">{level.label}</span>
+                <span className="text-caption text-fg-muted">
+                  {from} - {to === 100 ? 100 : to - 0.1}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="m-0 max-w-prose text-small text-fg-muted">
+          Эдгээр босгыг багийн хүснэгтээс авсан. Бодит өгөгдөл хангалттай болсон үед тархалтыг хараад
+          тохируулахаар төлөвлөсөн.
+        </p>
+      </section>
+
+      <section className="grid gap-4" aria-labelledby="weights">
+        <h2 id="weights" className="m-0 text-h2">
+          Ангиллын жин
+        </h2>
+        <div className="grid gap-3">
+          {FAMILIES.map((family) => {
+            const entries = INDICATOR_CATALOGUE.filter((e) => e.family === family);
+            const liveHere = entries.filter((e) => e.state === "live").length;
+            return (
+              <div key={family} className={card("grid gap-2", { pad: "md" })}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="m-0 text-h3">
+                    {family}. {FAMILY_NAMES[family]}
+                  </h3>
+                  <p className="m-0 text-small text-fg-muted">
+                    Жин {CATEGORY_WEIGHTS[family]}% · {liveHere} / {entries.length} индикатор тооцогдоно
+                  </p>
+                </div>
+                <p className="m-0 max-w-prose text-small text-fg-muted">{FAMILY_RATIONALE[family]}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="grid gap-4" aria-labelledby="indicators">
+        <div className="grid gap-2">
+          <h2 id="indicators" className="m-0 text-h2">
+            Бүх индикатор
+          </h2>
+          <p className="m-0 max-w-prose text-small text-fg-muted">
+            Багийн хүснэгтийн {INDICATOR_CATALOGUE.length} индикатор бүгд энд байна. Тооцогдохгүй байгаа нь юу
+            дутуугаас болж байгааг мөр бүрт бичсэн. Дүрэм бүрийн нарийн нөхцөлийг{" "}
+            <Link href="/argachlal">Аргачлал</Link> хуудаснаас үзнэ үү.
+          </p>
+        </div>
+        {FAMILIES.map((family) => {
+          const entries = INDICATOR_CATALOGUE.filter((e) => e.family === family);
+          return (
+            <section key={family} className={card("grid gap-0", { pad: "none" })} aria-labelledby={`family-${family}`}>
+              <h3 id={`family-${family}`} className="m-0 border-b border-line px-4 py-3 text-h3 sm:px-5">
+                {family}. {FAMILY_NAMES[family]}
+              </h3>
+              <ul className="m-0 grid list-none gap-0 p-0">
+                {entries.map((e) => (
+                  <li key={e.code} className="grid gap-2 border-b border-line px-4 py-4 last:border-b-0 sm:px-5">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="font-mono text-small font-bold text-link">{e.code}</span>
+                      <span className="text-body font-medium">{e.title}</span>
+                      <span
+                        className={cx(
+                          "ml-auto rounded-full border px-2 py-0.5 text-caption whitespace-nowrap",
+                          STATE_CLASS[e.state],
+                        )}
+                      >
+                        {STATE_LABEL[e.state]}
+                      </span>
+                    </div>
+                    <dl className="m-0 grid gap-1 text-small text-fg-muted sm:grid-cols-[8rem_1fr]">
+                      <dt className="m-0 font-medium">1 оноо</dt>
+                      <dd className="m-0">{e.high}</dd>
+                      {e.medium ? (
+                        <>
+                          <dt className="m-0 font-medium">0.5 оноо</dt>
+                          <dd className="m-0">{e.medium}</dd>
+                        </>
+                      ) : null}
+                      <dt className="m-0 font-medium">Жин, төрөл</dt>
+                      <dd className="m-0">
+                        {e.weight} · {e.kind === "LEGAL" ? "Хуулийн зөрчил" : "Эрсдэлийн дохио"}
+                        {e.critical ? " · Чухал дохио" : null}
+                      </dd>
+                      <dt className="m-0 font-medium">Эх сурвалж</dt>
+                      <dd className="m-0">{e.legalBasis}</dd>
+                      {e.state === "live" ? (
+                        <>
+                          <dt className="m-0 font-medium">Дүрэм</dt>
+                          <dd className="m-0">{e.ruleIds.map((id) => RULE_TITLES[id] ?? id).join("; ")}</dd>
+                        </>
+                      ) : (
+                        <>
+                          <dt className="m-0 font-medium">Юу дутуу вэ</dt>
+                          <dd className="m-0">{e.needs}</dd>
+                        </>
+                      )}
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </section>
+    </div>
+  );
+}

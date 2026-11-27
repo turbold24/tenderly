@@ -30,6 +30,20 @@ export const RULE_TITLES: Record<string, string> = {
   "contract-before-tender-opening": "Гэрээ байгуулсан огноо тендер нээсэн огнооноос өмнө",
   "winner-not-lowest-bid": "Шалгарсан санал хамгийн бага үнэтэй хүчинтэй санал биш",
   "repeat-winner": "Хэд хэдэн төслийн гэрээ авсан, бүртгэгдсэн гэрээний дүнд эзлэх хувь өндөр",
+  "long-bidding-window": "Тендер хүлээн авах хугацаа ижил аргын дунджаас хамаагүй урт",
+  "funding-before-contract": "Санхүүжилтийн тайлан гэрээ байгуулсан огнооноос өмнө",
+  "year-end-tender": "Тендер оны эцсийн саруудад зарлагдсан",
+  "non-open-method": "Нээлттэй тендерээс өөр аргаар шалгаруулсан",
+  "single-bidder": "Тендерт оролцогч цөөн",
+  "most-bidders-eliminated": "Оролцогчдын дийлэнх нь шаардлага хангаагүй гэж хасагдсан",
+  "bid-prices-clustered": "Ирүүлсэн саналуудын үнэ хоорондоо хэт ойр",
+  "contract-near-tender-budget": "Гэрээний дүн тендерийн төсөвт өртөгт ойр",
+  "contract-far-above-supplier-history": "Гэрээний дүн тухайн нийлүүлэгчийн өмнөх хамгийн том гэрээнээс хэд дахин их",
+  "supplier-earlier-contract-unfinished": "Нийлүүлэгчийн өмнөх гэрээний хугацаа дууссан ч хүлээлцсэн баримт бүртгэгдээгүй",
+  "contract-without-tender": "Гэрээ байгаа ч тендер олдоогүй",
+  "tender-opening-not-published": "Тендер нээсэн тухай бүртгэл олдоогүй",
+  "funding-without-contract": "Санхүүжилт олгогдсон ч гэрээ олдоогүй",
+  "budget-without-tender": "Төсөв батлагдсан ч тендер олдоогүй",
 };
 
 export const REASONS: Record<string, string> = {
@@ -54,6 +68,15 @@ export const REASONS: Record<string, string> = {
   bid_price_missing: "Хүчинтэй саналын үнэ дутуу.",
   too_few_contracts: "Бүртгэгдсэн гэрээ цөөн тул эзлэх хувийг тооцоогүй.",
   no_contract_amount: "Бүртгэгдсэн гэрээний нийт дүн тодорхойгүй.",
+  no_progress_report: "Санхүүжилтийн гүйцэтгэлийн тайлан байхгүй.",
+  no_published_date: "Тендер зарласан огноо байхгүй.",
+  too_few_same_method: "Ижил аргаар зарласан тендер цөөн тул дундажтай харьцуулаагүй.",
+  too_few_bids: "Ирүүлсэн санал цөөн.",
+  bidder_count_unknown: "Оролцогчийн тоо тодорхойгүй.",
+  evaluation_unknown: "Зарим саналын үнэлгээний дүн тодорхойгүй.",
+  no_earlier_contract: "Энэ нийлүүлэгчийн өмнөх гэрээ бүртгэгдээгүй.",
+  tender_not_searched: "Тендерийг хайгаагүй тул олдоогүй гэж үзэх боломжгүй.",
+  contract_not_searched: "Гэрээг хайгаагүй тул олдоогүй гэж үзэх боломжгүй.",
   supplier_identity_ambiguous:
     "Төстэй нэртэй нийлүүлэгчийн гэрээ бүртгэгдсэн. Нэг компани мөн эсэх нь тодорхойгүй тул тооцоогүй.",
 };
@@ -235,7 +258,135 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
     if (similar > 0) lines.push(`Төстэй нэртэй нийлүүлэгчийн гэрээ: ${similar} (энэ тооцоонд ороогүй)`);
     return lines;
   },
+
+  "long-bidding-window": perTender((t) => {
+    const days = numberField(t, "workingDays");
+    const median = numberField(t, "methodMedianDays");
+    const ratio = numberField(t, "ratio");
+    if (days === null || median === null) return "хугацаа тодорхойгүй";
+    return `ажлын ${days} өдөр / ижил аргын дундаж ${median} өдөр = ${ratio} дахин (${numberField(t, "methodTenderCount")} тендерийн дундаж)`;
+  }),
+
+  "funding-before-contract"(inputs, status) {
+    const signed = stringField(inputs, "earliestSignedAt");
+    const before = arrayField(inputs, "reportsBefore")
+      .map((r) => stringField(r, "reportDate"))
+      .filter((d): d is string => d !== null);
+    if (status === "NOT_FIRED") {
+      return [`Хамгийн эрт гэрээ: ${signed}`, `Хамгийн эрт тайлан: ${stringField(inputs, "earliestReportDate")}`];
+    }
+    return [`Хамгийн эрт гэрээ байгуулсан огноо: ${signed}`, `Түүнээс өмнөх тайлан: ${before.join(", ")}`];
+  },
+
+  "year-end-tender": perTender((t) => {
+    const published = stringField(t, "publishedAt");
+    return published === null ? "зарласан огноо байхгүй" : `зарласан огноо: ${published} (${numberField(t, "month")}-р сар)`;
+  }),
+
+  "non-open-method": perTender((t) => {
+    const method = stringField(t, "method");
+    return method === null ? "арга бүртгэгдээгүй" : `худалдан авах арга: ${method}`;
+  }),
+
+  "single-bidder": perTender((t) => {
+    const count = numberField(t, "bidderCount");
+    const from = stringField(t, "countedFrom") === "reported" ? "эх сурвалжид бичсэн" : "бүртгэгдсэн саналаар";
+    return count === null ? "оролцогчийн тоо тодорхойгүй" : `оролцогч: ${count} (${from})`;
+  }),
+
+  "most-bidders-eliminated": perTender((t) => {
+    const eliminated = numberField(t, "eliminatedCount");
+    const total = numberField(t, "bidCount");
+    return `хасагдсан ${eliminated} / нийт ${total} = ${numberField(t, "eliminatedPercent")}%`;
+  }),
+
+  "bid-prices-clustered": perTender((t) => {
+    const spread = numberField(t, "spreadPercent");
+    return spread === null
+      ? "үнийн тархалтыг тооцоогүй"
+      : `${numberField(t, "bidCount")} саналын үнийн хэлбэлзлийн коэффициент: ${spread}%`;
+  }),
+
+  "contract-near-tender-budget": perContract((c) => {
+    const amount = stringField(c, "contractAmountMnt");
+    const budget = stringField(c, "tenderBudgetMnt");
+    if (amount === null || budget === null) return "тендерийн төсөвт өртөг байхгүй";
+    return `${formatMntText(amount)} / ${formatMntText(budget)} = ${numberField(c, "percentOfBudget")}%`;
+  }),
+
+  "contract-far-above-supplier-history": perContract((c) => {
+    const amount = stringField(c, "contractAmountMnt");
+    const largest = stringField(c, "largestEarlierMnt");
+    if (amount === null || largest === null) return "өмнөх гэрээ байхгүй";
+    return `${formatMntText(amount)} / өмнөх хамгийн том ${formatMntText(largest)} = ${numberField(c, "ratio")} дахин`;
+  }),
+
+  "supplier-earlier-contract-unfinished": perContract((c) => {
+    const unfinished = arrayField(c, "unfinishedEarlier")
+      .map((e) => `${stringField(e, "projectId")} (${stringField(e, "endDate")})`)
+      .join(", ");
+    if (unfinished === "") return `өмнөх гэрээ: ${numberField(c, "earlierContractCount")}, бүгд хүлээлцсэн`;
+    return `хүлээлцсэн баримтгүй өмнөх гэрээ: ${unfinished}`;
+  }),
+
+  "contract-without-tender"(inputs) {
+    return [
+      `Гэрээ: ${numberField(inputs, "contractCount")}`,
+      `Тендер: ${numberField(inputs, "tenderCount")}`,
+      `Тендерийн хайлтын төлөв: ${stringField(inputs, "tenderSearchStatus")}`,
+    ];
+  },
+
+  "tender-opening-not-published": perTender(
+    (t) => `саналын жагсаалт: ${stringField(t, "bidListStatus")}, бүртгэгдсэн санал: ${numberField(t, "bidCount")}`,
+  ),
+
+  "funding-without-contract"(inputs) {
+    return [
+      `Санхүүжилтийн тайлан: ${numberField(inputs, "reportCount")}`,
+      `Гэрээ: ${numberField(inputs, "contractCount")}`,
+      `Гэрээний хайлтын төлөв: ${stringField(inputs, "contractSearchStatus")}`,
+    ];
+  },
+
+  "budget-without-tender"(inputs) {
+    const months = numberField(inputs, "monthsSinceDecision");
+    return [
+      `Төсвийн мөр: ${numberField(inputs, "budgetLineCount")}, хамгийн эрт шийдвэр: ${stringField(inputs, "earliestDecidedAt")}`,
+      months === null ? "Тендер бүртгэгдээгүй" : `Шийдвэрээс хойш ойролцоогоор ${months} сар, тендер бүртгэгдээгүй`,
+      inputs !== null && isObject(inputs) && inputs.hasContractOrFunding === true
+        ? "Гэрээ эсвэл санхүүжилт бүртгэгдсэн"
+        : "Гэрээ, санхүүжилт бүртгэгдээгүй",
+    ];
+  },
 };
+
+/**
+ * The lines of a rule that reports one item per tender or per contract: the
+ * item's own facts, prefixed with what it is when there is more than one,
+ * and the reason in place of the facts where the item could not be computed.
+ * A FIRED signal lists only the items that fired, so the card shows what
+ * fired it and not every tender of the project.
+ */
+function perItem(key: "tenders" | "contracts", label: (item: Json) => string, describe: (item: Json) => string) {
+  return (inputs: Json, status: SignalStatus): string[] => {
+    const items = arrayField(inputs, key);
+    const shown = status === "FIRED" ? items.filter((i) => stringField(i, "status") === "FIRED") : items;
+    return shown.map((item) => {
+      const prefix = items.length > 1 ? `${label(item)}: ` : "";
+      if (stringField(item, "status") === "NOT_COMPUTABLE") return prefix + notComputableLine(item);
+      return prefix + describe(item);
+    });
+  };
+}
+
+function perTender(describe: (item: Json) => string) {
+  return perItem("tenders", (t) => stringField(t, "tenderId") ?? "тендер", describe);
+}
+
+function perContract(describe: (item: Json) => string) {
+  return perItem("contracts", (c) => stringField(c, "supplierName") ?? "гэрээ", describe);
+}
 
 /**
  * Every source document a signal's shown facts rest on: its evidence rows

@@ -358,6 +358,11 @@ model Signal {
   inputs              Json
   /// A FIRED or NOT_FIRED result that would change without the UNVERIFIED
   /// rows. The page marks it "баталгаажаагүй өгөгдөл дээр суурилсан".
+  /// How strongly the result scores in the risk index: 1 or 0.5 when FIRED,
+  /// 0 when NOT_FIRED, null when NOT_COMPUTABLE or when the rule scores no
+  /// indicator of the workbook. The weights and the formula are in code
+  /// (src/lib/signals/config.ts, score.ts).
+  indicatorScore      Float?
   basedOnUnverified   Boolean        @default(false)
   /// Source documents of the UNVERIFIED rows behind it, for that marker's link.
   unverifiedSourceIds String[]       @default([])

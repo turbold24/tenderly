@@ -203,6 +203,8 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
 ## Signals (`src/lib/signals`, pure functions, unit-tested)
 
 Each rule returns FIRED | NOT_FIRED | NOT_COMPUTABLE plus the inputs it used.
+A FIRED result may carry a score of 0.5 where the team's indicator workbook
+gives that indicator a middle condition; see "Risk index" below.
 Thresholds live in one config file. "Today" is ImportRun.asOfDate, never the
 system clock. Never infer the number of bidders from imported Bid rows alone.
 "Latest progress report" always means the one with the greatest reportDate.
@@ -456,6 +458,35 @@ in plain Mongolian. `POST /asuult` (`src/app/asuult/route.ts`,
   limit itself is set on the API key, outside the code.
 - Off by default: without `ANTHROPIC_API_KEY` the panel is not rendered and
   the route answers 404.
+
+## Risk index
+
+The team's indicator workbook ("Tenderly risk indicators") is the agreed
+list of what to look for: 55 indicators in seven weighted categories, each
+with a code, a weight of 1 to 3, a score-1 condition and sometimes a
+score-0.5 one. `src/lib/signals/catalogue.ts` holds all 55;
+`src/lib/signals/score.ts` computes the category scores and the 0-100 index
+the workbook defines. `/ersdel` explains both formulas and lists every
+indicator with what it would take.
+
+This is **not** the "AI-generated scores" that "Out of scope" forbids: every
+number comes from a published rule with published weights, the inputs are
+shown beside it, and a reader can recompute it by hand. It stays a prompt to
+check, and the same disclaimer applies.
+
+Three guards, in the code and on the page:
+
+- an indicator with no data is blank, never 0, and blanks are left out of
+  the maths and out of the denominator;
+- coverage is shown beside the index, always, and below 40% of the
+  computable indicators the index itself is withheld;
+- the "Чухал дохио" override is declared but inert while none of the six
+  critical indicators is computable, and the page says so.
+
+Adding an indicator means adding the rule, flipping its catalogue entry to
+`live` and testing it in all three statuses. Removing one from the index is
+a catalogue change, not a deletion: an indicator we cannot compute still
+belongs on the page, with what it needs.
 
 ## Out of scope (do not build)
 

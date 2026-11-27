@@ -151,10 +151,52 @@ re-import to appear):
 
 | Rule | Fires when | Not computable when |
 | ---- | ---------- | ------------------- |
-| `short-bidding-window` | fewer working days between a tender's `publishedAt` and `openedAt` than the minimum for its procurement method (14, 20 or 5; see `config.ts`) | a date is missing, the opening is dated before the publication, or the method is missing or has no minimum |
+| `short-bidding-window` | fewer working days between a tender's `publishedAt` and `openedAt` than the minimum for its procurement method (15, 21 or 5 working days; see `config.ts`) | a date is missing, the opening is dated before the publication, or the method is missing or has no minimum |
 | `contract-above-tender-budget` | a contract's amount is greater than the budget of the tender it names | no tender link, no tender budget, or several contracts on one tender |
 | `contract-before-tender-opening` | a contract's `signedAt` is before its tender's `openedAt` | no link, a missing date, or several contracts on one tender |
 | `winner-not-lowest-bid` | the bid list is `COMPLETE`, one bid is the winner and a `VALID` bid is priced below it | the list is not `COMPLETE`, no or several winners, or a `VALID` bid has no price |
+
+## The risk index
+
+The team's indicator workbook ("Tenderly risk indicators") lists **55
+indicators** in seven weighted categories and a formula that turns them into
+one number from 0 to 100. `src/lib/signals/catalogue.ts` holds all 55 with
+the conditions, weights, legal basis and critical flag the workbook gives
+them; `src/lib/signals/score.ts` is the formula.
+
+| | |
+| --- | --- |
+| Indicator score | 0, 0.5 or 1. Blank where no rule could decide it; a blank is left out of the maths, never counted as 0 |
+| Indicator weight | 1 weak, 2 medium, 3 strong |
+| Category score | `S = Σ(weight × score) ÷ Σ(weight)`, over the covered indicators only |
+| Index | `100 × Σ(category weight × S) ÷ Σ(covered category weights)` |
+| Critical override | one of the six "Чухал дохио" indicators scoring 1 lifts the level to at least "Өндөр" |
+| Levels | 0-19.9 Бага · 20-39.9 Дунд · 40-59.9 Өндөр · 60-100 Маш өндөр |
+
+**17 of the 55 are computed today**; the rest say on `/ersdel` what they
+would need. Fourteen rules were added for them (`rules.ts`, "Workbook
+indicators"): A1.3, A4.3, A5.1, B1.3, C1.1, C1.4, D2.2, D3.2, D3.6, E1.1,
+G1.2, G1.3, G1.6 and G1.9. Four rules that existed already score A1.1, A4.3,
+C1.3 and E1.2. The four data-gap rules of the spec and
+`weak-competition-near-budget` score nothing: the last is C1.1 and E1.1
+together, which the workbook scores apart, and counting it too would weigh
+the same facts twice.
+
+Two things to know before reading an index:
+
+- **Coverage** is the covered indicators over the 17 a rule can score, and it
+  is always shown beside the number. Below `MIN_INDEX_COVERAGE` (40%) the
+  number is not shown at all: resting on two or three indicators it would
+  read as a finding rather than a measurement. The categories and the
+  signals are still listed.
+- **The critical override cannot fire yet.** Five of the six critical
+  indicators need a blacklist, a complaints register or company ownership
+  data, and the sixth needs an award-notice date. Until then the override is
+  inert, and `/ersdel` says so.
+
+`short-bidding-window` now uses the law's own minimums (15 / 21 / 5 working
+days) as the workbook writes them, instead of one working day less; its rule
+version went to 3, so a re-import is needed for it to take effect.
 
 The 7-day threshold is a default that has not been agreed with the PM or
 checked against the procurement law.
@@ -167,12 +209,21 @@ the reader fills in the addressee and their own name and sends it themselves.
 - `/argachlal` — methodology: every signal's firing condition with its
   thresholds (read from `config.ts`), when it cannot be computed, and the
   closest indicator in Cardinal, the Open Contracting Partnership's red-flag
-  library (`src/lib/signals/methodology.ts`). Three rules map to a Cardinal
-  indicator (R003, R018, R036); the rest have none and say why.
+  library (`src/lib/signals/methodology.ts`). Four rules map to a Cardinal
+  indicator (R003, R018 twice, R036); the rest have none and say why.
+- `/ersdel` — the risk index: the two formulas, the three scores, the
+  category weights with the workbook's reasoning, the bands, the critical
+  override and the coverage floor, then all 55 indicators grouped by
+  category. Each row carries its conditions, weight, legal basis and either
+  the rules that score it or what it would take. Every number is read from
+  `config.ts` and `catalogue.ts`, so the page cannot drift from the rules
+  the import runs. A project page carries the same index as a card above its
+  signals (`src/components/risk-index-card.tsx`), computed when the page
+  renders from the signals shown below it.
 
 The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachlal`,
-`/burdel`, `/dutuu` and `/shinechlel` share a row of tabs at the top
-(`src/components/data-tabs.tsx`).
+`/ersdel`, `/burdel`, `/dutuu` and `/shinechlel` share a row of tabs at the
+top (`src/components/data-tabs.tsx`).
 
 - `/burdel` — data coverage: how many projects have each step of the money
   trail, how many tenders, contracts and bids have the fields the signals
@@ -751,6 +802,27 @@ Open questions for the team, with the default currently implemented:
    built for one: no aimag page, no soum level, and the importer knows only
    the nine district codes (see "Scope"). How aimag and soum projects are
    identified in the sheet is not designed yet.
+10. **What the index is called.** The workbook's example sheet calls it
+    "Төсвийн хэрэгжилтийн индекс (ТХИ)", its methodology sheet refers to a
+    "CRI", and its levels are "Эрсдэлийн түвшин". The pages use "Эрсдэлийн
+    индекс" throughout; the team should settle on one name.
+11. **Publishing a single number.** Every other page here insists a signal
+    is a prompt to check. A 0-100 score with a band beside a named project
+    is a stronger statement, even though it is rule-based and fully shown.
+    The coverage floor is the guard currently in place; whether to publish
+    the number at all is the team's call, not a technical one.
+12. **Category D would put people in the data model.** Directors, owners and
+    convictions are what its indicators read, and the data model holds
+    nothing about private individuals today (see "Submissions"). Building
+    D1.1, D1.3, D2.1, D2.4 or D2.5 reverses that.
+13. **B1.1 and B1.2 need the method thresholds** set by Government
+    resolution under article 10.12, with the date each took effect. Without
+    them neither contract splitting nor "just under the threshold" can be
+    computed.
+14. **E1.4 cannot be built as written.** It compares financing against
+    physical progress, and every progress row we hold is financial
+    execution; no rule may read that as completion (SPEC.md). It needs a
+    physical-progress source.
 
 ## Provenance of the code
 
