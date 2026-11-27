@@ -113,18 +113,18 @@ export default async function HomePage() {
               </NextLink>
             </div>
           </div>
-          {activeDistricts.length > 0 ? (
-            <div className="flex items-start gap-3 rounded-xl border border-brand-border bg-brand-soft p-4">
-              <Database aria-hidden="true" size={20} className="mt-0.5 flex-none text-link" />
-              <div className="grid gap-1">
-                <p className="m-0 text-small font-semibold">Туршилтын өгөгдөлтэй</p>
-                <p className="m-0 text-caption text-fg-muted tabular-nums">
-                  Одоогоор Улаанбаатарын {activeDistricts.map((s) => s.district.name).join(", ")} дүүргийн {projects.length} төслийн
-                  мэдээлэл бүртгэгдсэн.
-                </p>
-              </div>
-            </div>
-          ) : null}
+          {/*{activeDistricts.length > 0 ? (*/}
+          {/*  <div className="flex items-start gap-3 rounded-xl border border-brand-border bg-brand-soft p-4">*/}
+          {/*    <Database aria-hidden="true" size={20} className="mt-0.5 flex-none text-link" />*/}
+          {/*    <div className="grid gap-1">*/}
+          {/*      <p className="m-0 text-small font-semibold">Туршилтын өгөгдөлтэй</p>*/}
+          {/*      <p className="m-0 text-caption text-fg-muted tabular-nums">*/}
+          {/*        Одоогоор Улаанбаатарын {activeDistricts.map((s) => s.district.name).join(", ")} дүүргийн {projects.length} төслийн*/}
+          {/*        мэдээлэл бүртгэгдсэн.*/}
+          {/*      </p>*/}
+          {/*    </div>*/}
+          {/*  </div>*/}
+          {/*) : null}*/}
         </div>
 
         <dl className={cx(BLEED, "m-0 grid grid-cols-2 gap-x-4 before:border-b before:border-line md:grid-cols-4 md:gap-x-0 md:divide-x md:divide-line")}>
