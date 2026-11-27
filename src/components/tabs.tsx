@@ -19,6 +19,8 @@ export function Tabs({
   label,
   items,
   initial,
+  before,
+  headClassName,
   listClassName,
   tabClassName,
   panelClassName,
@@ -28,6 +30,9 @@ export function Tabs({
   items: TabItem[];
   /** The key selected at first; the first tab when left out. */
   initial?: string;
+  /** Shown beside the tab row (a section heading); `headClassName` lays the two out. */
+  before?: ReactNode;
+  headClassName?: string;
   listClassName?: string;
   tabClassName?: string;
   panelClassName?: string;
@@ -50,29 +55,40 @@ export function Tabs({
     tabs.current[next]?.focus();
   };
 
+  const list = (
+    <div role="tablist" aria-label={label} className={listClassName}>
+      {items.map((item, index) => (
+        <button
+          key={item.key}
+          ref={(el) => {
+            tabs.current[index] = el;
+          }}
+          type="button"
+          role="tab"
+          id={`${id}-tab-${item.key}`}
+          aria-selected={item.key === selected}
+          aria-controls={`${id}-panel-${item.key}`}
+          tabIndex={item.key === selected ? 0 : -1}
+          onClick={() => setSelected(item.key)}
+          onKeyDown={(e) => onKeyDown(e, index)}
+          className={cx("group min-h-11 cursor-pointer font-[inherit]", tabClassName)}
+        >
+          {item.tab}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <>
-      <div role="tablist" aria-label={label} className={listClassName}>
-        {items.map((item, index) => (
-          <button
-            key={item.key}
-            ref={(el) => {
-              tabs.current[index] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`${id}-tab-${item.key}`}
-            aria-selected={item.key === selected}
-            aria-controls={`${id}-panel-${item.key}`}
-            tabIndex={item.key === selected ? 0 : -1}
-            onClick={() => setSelected(item.key)}
-            onKeyDown={(e) => onKeyDown(e, index)}
-            className={cx("group min-h-11 cursor-pointer font-[inherit]", tabClassName)}
-          >
-            {item.tab}
-          </button>
-        ))}
-      </div>
+      {before === undefined ? (
+        list
+      ) : (
+        <div className={headClassName}>
+          {before}
+          {list}
+        </div>
+      )}
       {items.map((item) => (
         <div
           key={item.key}

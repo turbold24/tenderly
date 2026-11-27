@@ -3,7 +3,7 @@ import NextLink from "next/link";
 import type { CSSProperties } from "react";
 import { ArticleCard } from "@/components/article-card";
 import { buttonLinkClass } from "@/components/button";
-import { DistrictCard } from "@/components/district-card";
+import { DistrictExplorer } from "@/components/district-explorer";
 import { FeaturedProjects } from "@/components/featured-projects";
 import { Link } from "@/components/link";
 import { MoneyPipeline } from "@/components/money-pipeline";
@@ -63,19 +63,7 @@ export default async function HomePage() {
       </div>
 
       <section id="districts" aria-labelledby="districts-title" className="td-rise grid gap-4" style={{ "--i": 1 } as CSSProperties}>
-        <div className="grid gap-1">
-          <h2 id="districts-title" className="m-0 text-h2">
-            Дүүргүүд
-          </h2>
-          <p className="m-0 max-w-[65ch] text-small text-fg-muted">
-            Өгөгдөл нь орсон дүүргийг нээж үзнэ үү. Бусад дүүргийн өгөгдлийг шат дараатай нэмнэ.
-          </p>
-        </div>
-        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-          {[...active, ...summaries.filter((s) => s.projectCount === 0)].map((s) => (
-            <DistrictCard key={s.district.code} summary={s} />
-          ))}
-        </ul>
+        <DistrictExplorer summaries={summaries} />
       </section>
 
       <FeaturedProjects items={items} />
