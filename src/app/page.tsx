@@ -115,7 +115,7 @@ export default async function HomePage() {
           ) : null}
         </div>
 
-        <dl className={cx(BLEED, "m-0 grid grid-cols-2 gap-x-4 before:border-b before:border-line before:bg-surface md:grid-cols-4 md:gap-x-0 md:divide-x md:divide-line")}>
+        <dl className={cx(BLEED, "m-0 grid grid-cols-2 gap-x-4 before:border-b before:border-line md:grid-cols-4 md:gap-x-0 md:divide-x md:divide-line")}>
           {metrics.map((m) => (
             <div key={m.label} className="flex items-center gap-3 py-4 sm:py-5 md:px-6 md:first:pl-0">
               {/* No room for the icon beside an amount in a phone's two columns. */}
