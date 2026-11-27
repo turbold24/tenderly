@@ -1,6 +1,10 @@
+import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import type { TransactionClient } from "@/lib/import/load";
-import type { SignalResult } from "./types";
+import { CATEGORY_WEIGHTS, MIN_INDEX_COVERAGE, RISK_LEVELS } from "./config";
+import { RULES } from "./rules";
+import { scoreProject } from "./score";
+import type { Rule, SignalResult } from "./types";
 
 /** Writes signal results; runs inside the import transaction (Signal rows were already cleared). */
 export async function writeSignals(
@@ -24,6 +28,59 @@ export async function writeSignals(
       }),
     ),
   });
+}
+
+/**
+ * What an index depends on besides the data: which rules score an indicator
+ * and at what version, their weights, the category weights, the bands and
+ * the coverage floor. When any of these changes, every project's index may
+ * move with nothing in the data having changed, so the "what's new" diff
+ * only compares two imports whose fingerprints match.
+ */
+export function indexFingerprint(rules: readonly Rule[] = RULES): string {
+  const parts = [
+    ...rules
+      .filter((r) => r.indicator !== null)
+      .map((r) => `${r.id}@${r.version}:${r.indicator!.code}:${r.indicator!.weight}:${r.indicator!.critical ? "c" : ""}`)
+      .sort(),
+    JSON.stringify(CATEGORY_WEIGHTS),
+    RISK_LEVELS.map((l) => `${l.key}<${l.max}`).join(","),
+    String(MIN_INDEX_COVERAGE),
+  ];
+  return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 16);
+}
+
+/** One row per project of the results, in the order the projects first appear. */
+export function riskIndexRows(results: SignalResult[], computedAt: Date): Prisma.ProjectRiskIndexCreateManyInput[] {
+  const byProject = new Map<string, SignalResult[]>();
+  for (const r of results) {
+    const list = byProject.get(r.projectId);
+    if (list) list.push(r);
+    else byProject.set(r.projectId, [r]);
+  }
+  const fingerprint = indexFingerprint();
+  return [...byProject].map(([projectId, signals]) => {
+    const index = scoreProject(signals);
+    return {
+      projectId,
+      value: index.value,
+      level: index.level?.key ?? null,
+      coverage: index.coverage,
+      coveredCount: index.coveredCount,
+      liveCount: index.liveCount,
+      liftedByCritical: index.liftedByCritical,
+      fingerprint,
+      computedAt,
+    };
+  });
+}
+
+/**
+ * Stores each project's index beside its signals, in the import transaction,
+ * so the next import can tell whether a level changed (lib/import/changes.ts).
+ */
+export async function writeRiskIndexes(tx: TransactionClient, results: SignalResult[], computedAt: Date): Promise<void> {
+  await tx.projectRiskIndex.createMany({ data: riskIndexRows(results, computedAt) });
 }
 
 export type SignalSummary = Record<SignalResult["status"], number> & { basedOnUnverified: number };

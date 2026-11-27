@@ -5,7 +5,8 @@
  *
  * Only what a reader would call news becomes an entry: a project, budget
  * line, tender, contract or report that was not there, a handover date that
- * was not recorded, a signal that started or stopped firing. Corrections to
+ * was not recorded, a signal that started or stopped firing, a risk level
+ * that moved. Corrections to
  * a row that was already there (a fixed amount, a renamed supplier's
  * spelling aside) are not entries. REJECTED rows are left out of both
  * snapshots, so a row counts as new when it first becomes public.
@@ -37,7 +38,13 @@ export type Snapshot = {
   }[];
   progressReports: { projectId: string; reportDate: Date }[];
   signals: { projectId: string; ruleId: string; ruleVersion: number; status: SignalStatus }[];
+  /** Each project's stored risk level, with the fingerprint of the rules that produced it. */
+  riskIndexes: { projectId: string; level: string | null; fingerprint: string }[];
 };
+
+/** How a level change is written in ImportChange.ref: "MEDIUM>HIGH", NONE where there was no level. */
+export const NO_LEVEL = "NONE";
+export const levelChangeRef = (from: string | null, to: string | null): string => `${from ?? NO_LEVEL}>${to ?? NO_LEVEL}`;
 
 export type Change = {
   kind: ChangeKind;
@@ -67,6 +74,7 @@ export async function readSnapshot(tx: TransactionClient): Promise<Snapshot> {
     }),
     progressReports: await tx.progressReport.findMany({ where: notRejected, select: { projectId: true, reportDate: true }, orderBy: { id: "asc" } }),
     signals: await tx.signal.findMany({ select: { projectId: true, ruleId: true, ruleVersion: true, status: true }, orderBy: { id: "asc" } }),
+    riskIndexes: await tx.projectRiskIndex.findMany({ select: { projectId: true, level: true, fingerprint: true }, orderBy: { projectId: "asc" } }),
   };
 }
 
@@ -143,6 +151,16 @@ export function diffSnapshots(before: Snapshot, after: Snapshot): Change[] {
     if (!old || old.ruleVersion !== s.ruleVersion) continue;
     if (s.status === "FIRED" && old.status !== "FIRED") push("SIGNAL_FIRED", s.projectId, s.ruleId);
     if (s.status !== "FIRED" && old.status === "FIRED") push("SIGNAL_CLEARED", s.projectId, s.ruleId);
+  }
+
+  // The same guard for the index: a level is only compared with one the
+  // same rules, weights and bands produced. A project with no stored index
+  // on either side (an import from before the index was kept) is skipped.
+  const indexBefore = new Map(before.riskIndexes.map((i) => [i.projectId, i]));
+  for (const i of kept(after.riskIndexes)) {
+    const old = indexBefore.get(i.projectId);
+    if (!old || old.fingerprint !== i.fingerprint || old.level === i.level) continue;
+    push("RISK_LEVEL_CHANGED", i.projectId, levelChangeRef(old.level, i.level));
   }
   return changes;
 }

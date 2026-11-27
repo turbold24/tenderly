@@ -42,8 +42,11 @@ const snap = (over: Partial<Snapshot> = {}): Snapshot => ({
   contracts: [],
   progressReports: [],
   signals: [],
+  riskIndexes: [],
   ...over,
 });
+
+const index = (level: string | null, fingerprint = "rules-1", projectId = "P1") => ({ projectId, level, fingerprint });
 
 const kinds = (before: Snapshot, after: Snapshot) => diffSnapshots(before, after).map((c) => [c.kind, c.projectId, c.ref]);
 
@@ -78,6 +81,27 @@ describe("diffSnapshots", () => {
   it("does not report a signal whose rule is new or was rewritten", () => {
     expect(kinds(snap(), snap({ signals: [signal("FIRED")] }))).toEqual([]);
     expect(kinds(snap({ signals: [signal("NOT_FIRED", { ruleVersion: 1 })] }), snap({ signals: [signal("FIRED")] }))).toEqual([]);
+  });
+
+  it("lists a risk level that moved, in either direction, and one that appeared or was withheld", () => {
+    const moved = (from: string | null, to: string | null) =>
+      kinds(snap({ riskIndexes: [index(from)] }), snap({ riskIndexes: [index(to)] }));
+    expect(moved("MEDIUM", "HIGH")).toEqual([["RISK_LEVEL_CHANGED", "P1", "MEDIUM>HIGH"]]);
+    expect(moved("HIGH", "LOW")).toEqual([["RISK_LEVEL_CHANGED", "P1", "HIGH>LOW"]]);
+    expect(moved(null, "LOW")).toEqual([["RISK_LEVEL_CHANGED", "P1", "NONE>LOW"]]);
+    expect(moved("LOW", null)).toEqual([["RISK_LEVEL_CHANGED", "P1", "LOW>NONE"]]);
+    expect(moved("HIGH", "HIGH")).toEqual([]);
+    expect(moved(null, null)).toEqual([]);
+  });
+
+  it("does not report a level the rules moved, or one with nothing stored to compare with", () => {
+    // New indicators, weights or bands change the fingerprint: every level may move with the data unchanged.
+    expect(kinds(snap({ riskIndexes: [index("MEDIUM", "rules-1")] }), snap({ riskIndexes: [index("HIGH", "rules-2")] }))).toEqual([]);
+    // The previous import predates the stored index.
+    expect(kinds(snap(), snap({ riskIndexes: [index("HIGH")] }))).toEqual([]);
+    // A new project is one entry; its level is not listed beside it.
+    const added = snap({ projects: [project("P1"), project("P2")], riskIndexes: [index("HIGH", "rules-1", "P2")] });
+    expect(kinds(snap(), added)).toEqual([["PROJECT_ADDED", "P2", null]]);
   });
 
   it("lists a new project once, without its rows, and a removed one", () => {
