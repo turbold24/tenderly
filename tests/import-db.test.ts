@@ -39,8 +39,9 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
 
   beforeEach(async () => {
     await loadDataset(prisma, emptyDataset(), { asOfDate: asOf, sourceDir: "empty" });
-    // The one table an import never clears.
+    // The two tables an import never clears.
     await prisma.importChange.deleteMany();
+    await prisma.projectRiskIndexHistory.deleteMany();
   });
 
   async function counts() {
@@ -290,6 +291,27 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
       expect(stored[2]).toMatchObject({ value: 20.6, level: "HIGH", liftedByCritical: true });
       // P002 has one rejected tender and nothing else: no number, no level.
       expect(stored[1]).toMatchObject({ value: null, level: null });
+    });
+
+    it("adds to the index history only where a project's index changed", async () => {
+      await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), silent);
+      const first = await prisma.projectRiskIndexHistory.findMany({ orderBy: { projectId: "asc" } });
+      expect(first.map((h) => [h.projectId, h.value, h.level, formatIsoDate(h.asOfDate)])).toEqual([
+        ["SAMPLE-P001", expect.any(Number), "MEDIUM", "2026-11-14"],
+        ["SAMPLE-P002", null, null, "2026-11-14"],
+        ["SAMPLE-P003", 20.6, "HIGH", "2026-11-14"],
+      ]);
+
+      // The same data again: nothing moved, nothing is added.
+      await runImportCli([SAMPLE_DIR, "--as-of=2026-11-15"], env(), silent);
+      expect(await prisma.projectRiskIndexHistory.count()).toBe(3);
+
+      // As if P001 had last been recorded one band lower: the next import records where it is now.
+      await prisma.projectRiskIndexHistory.updateMany({ where: { projectId: "SAMPLE-P001" }, data: { level: "LOW" } });
+      await runImportCli([SAMPLE_DIR, "--as-of=2026-11-16"], env(), silent);
+      const p001 = await prisma.projectRiskIndexHistory.findMany({ where: { projectId: "SAMPLE-P001" }, orderBy: { id: "asc" } });
+      expect(p001.map((h) => [h.level, formatIsoDate(h.asOfDate)])).toEqual([["LOW", "2026-11-14"], ["MEDIUM", "2026-11-16"]]);
+      expect(await prisma.projectRiskIndexHistory.count()).toBe(4);
     });
 
     it("records a level that moved between two imports of the same rules", async () => {

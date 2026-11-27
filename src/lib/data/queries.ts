@@ -42,7 +42,11 @@ const projectPageInclude = {
   budgetLines: { where: notRejected, include: { sourceDocument: true }, orderBy: [{ decidedAt: "asc" }, { id: "asc" }] },
   tenders: {
     where: notRejected,
-    include: { sourceDocument: true, bids: { include: { sourceDocument: true, registerSourceDocument: true }, orderBy: { id: "asc" } } },
+    include: {
+      sourceDocument: true,
+      bids: { include: { sourceDocument: true, registerSourceDocument: true }, orderBy: { id: "asc" } },
+      complaints: { include: { sourceDocument: true }, orderBy: [{ filedAt: "asc" }, { id: "asc" }] },
+    },
     orderBy: { id: "asc" },
   },
   contracts: {
@@ -68,12 +72,17 @@ export const getProjectPage = cache(async (slug: string) => {
   const documents = [
     project.sourceDocument,
     ...project.budgetLines.map((l) => l.sourceDocument),
-    ...project.tenders.flatMap((t) => [t.sourceDocument, ...t.bids.flatMap((b) => [b.sourceDocument, b.registerSourceDocument])]),
+    ...project.tenders.flatMap((t) => [t.sourceDocument, ...t.bids.flatMap((b) => [b.sourceDocument, b.registerSourceDocument]), ...t.complaints.map((c) => c.sourceDocument)]),
     ...project.contracts.flatMap((c) => [c.sourceDocument, c.amendmentSourceDocument, c.handoverSourceDocument, c.registerSourceDocument]),
     ...project.progressReports.map((r) => r.sourceDocument),
   ].filter((d): d is SourceDocumentData => d !== null);
   return { project, sources: new Map(documents.map((d) => [d.id, d])) };
 });
+
+/** A project's recorded index entries, oldest first (ProjectRiskIndexHistory). */
+export const getRiskIndexHistory = cache(async (projectId: string) =>
+  getPrisma().projectRiskIndexHistory.findMany({ where: { projectId }, orderBy: [{ computedAt: "asc" }, { id: "asc" }] }),
+);
 
 export async function getProjectList(districtCode?: string) {
   return getPrisma().project.findMany({

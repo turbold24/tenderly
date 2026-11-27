@@ -12,6 +12,7 @@ import { buildSuppliers } from "@/lib/data/suppliers";
 import { type District, districtPath } from "@/lib/districts";
 import { MAPPED_DISTRICT, OUTER_KHOROOS, khorooMap, khoroosFromName } from "@/lib/khoroo";
 import { AMOUNT_SCOPE, BUDGET_LEVEL, DISCLAIMER, STEP_LABELS } from "@/lib/labels";
+import { CATEGORY_PARAM, PROJECT_CATEGORIES } from "@/lib/project-category";
 import { SEARCH_STATES, STATES } from "@/lib/states";
 import { NO_INFO, STEPS, type StepKey } from "@/lib/steps";
 import { cx } from "@/lib/cx";
@@ -62,6 +63,18 @@ export async function OverviewPage({ district }: { district: District }) {
     for (const n of numbers) khorooCounts.set(n, (khorooCounts.get(n) ?? 0) + 1);
   }
   const centre = new Set(Array.from({ length: district.khorooCount }, (_, i) => i + 1).filter((n) => !OUTER_KHOROOS.has(n)));
+
+  // Projects per kind of work, most first. Amounts are added only when the district has one budget level.
+  const categories = PROJECT_CATEGORIES.map((c) => {
+    const mine = items.filter((item) => item.category === c.key);
+    return {
+      ...c,
+      count: mine.length,
+      amountMnt: mine.reduce((sum, item) => sum + (item.headline.amountMnt === null ? 0n : BigInt(item.headline.amountMnt)), 0n),
+    };
+  })
+    .filter((c) => c.count > 0)
+    .sort((a, b) => b.count - a.count);
 
   const largestProjects: Ranked[] = items
     .flatMap((item) =>
@@ -201,7 +214,8 @@ export async function OverviewPage({ district }: { district: District }) {
         </ol>
       </section>
 
-      <div className="grid gap-10 lg:grid-cols-2 lg:items-start lg:gap-8">
+      {/* Four ways into the district's projects, two abreast from 1024px. */}
+      <div className="grid gap-10 lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-12">
         <section aria-labelledby="map" className="grid gap-4">
           <SectionHead id="map" title="Хороогоор">
             Төслийн нэрээс уншсан хороогоор нь будсан ({placed} / {projects.length} төсөл). Хороон дээр дарж төслүүдийг
@@ -229,23 +243,47 @@ export async function OverviewPage({ district }: { district: District }) {
           <MoreLink href={to("/gazriin-zurag")}>Газрын зураг нээх</MoreLink>
         </section>
 
-        <div className="grid gap-10">
-          <section aria-labelledby="largest-projects" className="grid gap-4">
-            <SectionHead id="largest-projects" title="Өндөр өртөгтэй төслүүд">
-              {AMOUNT_SCOPE.TOTAL_COST}, хүчин төгөлдөр дүнгээр.
-            </SectionHead>
-            <RankList rows={largestProjects} empty="Дүн нь тодорхой төсөл алга." />
-            <MoreLink href={to("/tusul")}>Бүх {projects.length} төслийг үзэх</MoreLink>
-          </section>
+        <section aria-labelledby="categories" className="grid gap-4">
+          <SectionHead id="categories" title="Төслийн ангиллаар">
+            Төслийн нэрээс уншсан ажлын төрлөөр. Албан ёсны ангилал биш; ангилал дээр дарж төслүүдийг нь үзнэ үү.
+          </SectionHead>
+          <ol className={card("m-0 grid list-none gap-4")}>
+            {categories.map((c, i) => (
+              <li key={c.key} className="relative grid gap-1.5 border-t border-line pt-4 first:border-t-0 first:pt-0">
+                <div className="flex items-baseline justify-between gap-4">
+                  <NextLink href={`${to("/tusul")}?${CATEGORY_PARAM}=${c.key}`} className={cx(CARD_LINK, "font-semibold after:rounded-none")}>
+                    {c.label}
+                  </NextLink>
+                  <span className="shrink-0 text-right tabular-nums">
+                    <span className="font-semibold">{c.count}</span> <span className="text-small text-fg-muted">төсөл</span>
+                  </span>
+                </div>
+                <Bar share={(c.count / items.length) * 100} index={i} />
+                {totals.length === 1 ? (
+                  <span className="text-small text-fg-muted">
+                    {AMOUNT_SCOPE.TOTAL_COST}: <Amount value={c.amountMnt} size="sm" compact />
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </section>
 
-          <section aria-labelledby="largest-suppliers" className="grid gap-4">
-            <SectionHead id="largest-suppliers" title="Нийлүүлэгчдээр">
-              Бүртгэгдсэн гэрээний нийт дүнгээр.
-            </SectionHead>
-            <RankList rows={largestSuppliers} empty="Гэрээ бүртгэгдээгүй." />
-            <MoreLink href={to("/niiluulegch")}>Бүх нийлүүлэгчийг үзэх</MoreLink>
-          </section>
-        </div>
+        <section aria-labelledby="largest-projects" className="grid gap-4">
+          <SectionHead id="largest-projects" title="Өндөр өртөгтэй төслүүд">
+            {AMOUNT_SCOPE.TOTAL_COST}, хүчин төгөлдөр дүнгээр.
+          </SectionHead>
+          <RankList rows={largestProjects} empty="Дүн нь тодорхой төсөл алга." />
+          <MoreLink href={to("/tusul")}>Бүх {projects.length} төслийг үзэх</MoreLink>
+        </section>
+
+        <section aria-labelledby="largest-suppliers" className="grid gap-4">
+          <SectionHead id="largest-suppliers" title="Нийлүүлэгчдээр">
+            Бүртгэгдсэн гэрээний нийт дүнгээр.
+          </SectionHead>
+          <RankList rows={largestSuppliers} empty="Гэрээ бүртгэгдээгүй." />
+          <MoreLink href={to("/niiluulegch")}>Бүх нийлүүлэгчийг үзэх</MoreLink>
+        </section>
       </div>
     </div>
   );

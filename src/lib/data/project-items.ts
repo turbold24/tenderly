@@ -7,6 +7,7 @@ import type { SignalCategory } from "@/generated/prisma/enums";
 import { resolveBudgets } from "@/lib/budget/effective";
 import { getDistrict } from "@/lib/districts";
 import { khoroosFromName } from "@/lib/khoroo";
+import { categoryFromName } from "@/lib/project-category";
 import { AMOUNT_SCOPE, BUDGET_LEVEL, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 import { SIGNAL_CATEGORIES } from "@/lib/states";
 import type { getProjectList } from "./queries";
@@ -26,6 +27,8 @@ export function projectListItems(projects: ProjectRows) {
       id: p.id,
       name: p.name,
       fiscalYear: p.fiscalYear,
+      // Read from the name: the sheet has no category for a project.
+      category: categoryFromName(p.name),
       district: { code: p.districtCode, name: district?.name ?? p.districtCode },
       // The recorded admin unit when there is one; until the sheet has khoroo
       // codes, the khoroo numbers written in the project's name.
