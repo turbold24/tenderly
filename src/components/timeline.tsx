@@ -1,6 +1,6 @@
 /**
- * The four step cards of a project page and the money-trail stepper above
- * them. Every fact shows its verification status and source; a step without
+ * The four step cards of a project page, two abreast on wide screens, and
+ * the money-trail stepper above them. Every fact shows its verification status and source; a step without
  * rows shows why it is empty.
  */
 import type { ReactNode } from "react";
@@ -87,10 +87,6 @@ export function projectTrailSteps(project: ProjectPageData): TrailStep[] {
   });
 }
 
-export function ProjectTrail({ project }: { project: ProjectPageData }) {
-  return <MoneyTrailStepper steps={projectTrailSteps(project)} />;
-}
-
 export function ProjectSteps({ project }: { project: ProjectPageData }) {
   const content: Record<StepKey, ReactNode> = {
     budget: <BudgetStep project={project} />,
@@ -99,18 +95,25 @@ export function ProjectSteps({ project }: { project: ProjectPageData }) {
     funding: <FundingStep project={project} />,
   };
   return (
-    <section aria-labelledby="steps-title" className="grid gap-4">
-      <h2 id="steps-title" className="sr-only">
-        Мөнгөний мөр
-      </h2>
-      {STEPS.map((s) => {
-        const { count, search } = rowsOf(project, s.key);
-        return (
-          <StepCard key={s.key} number={s.number} title={STEP_LABELS[s.key]} anchor={s.anchor} state={stepState(count, search)}>
-            {content[s.key]}
-          </StepCard>
-        );
-      })}
+    <section aria-labelledby="steps-title" className="grid gap-5">
+      <div className="grid gap-0.5">
+        <h2 id="steps-title" className="m-0 text-h2">
+          Мөнгөний мөр
+        </h2>
+        <p className="m-0 text-small text-fg-muted">Шат бүрийн баримт, баталгаажилт, эх сурвалж.</p>
+      </div>
+      <MoneyTrailStepper steps={projectTrailSteps(project)} />
+      {/* Two columns from 1024px; a card is as tall as its own facts. */}
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        {STEPS.map((s) => {
+          const { count, search } = rowsOf(project, s.key);
+          return (
+            <StepCard key={s.key} number={s.number} title={STEP_LABELS[s.key]} anchor={s.anchor} state={stepState(count, search)}>
+              {content[s.key]}
+            </StepCard>
+          );
+        })}
+      </div>
     </section>
   );
 }

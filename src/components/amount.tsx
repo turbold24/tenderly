@@ -1,5 +1,5 @@
 /**
- * A sum in tögrög: full ("1,060,199,714 ₮"), compact in list rows only
+ * A sum in tögrög: full ("1,060,199,714 ₮"), compact in list rows and summary tiles only
  * ("1.06 тэрбум ₮", with the full amount in title and screen-reader text), or
  * unknown ("дүн тодорхойгүй", never 0 ₮ or a dash). Tabular numerals; never wraps.
  */
