@@ -15,10 +15,10 @@ import { CATEGORY_WEIGHTS, FAMILY_NAMES, MIN_INDEX_COVERAGE } from "@/lib/signal
 import { type ScoredSignal, scoreProject } from "@/lib/signals/score";
 
 const LEVEL_CLASS: Record<string, string> = {
-  LOW: "bg-not-fired-bg text-not-fired-text border-not-fired-border",
-  MEDIUM: "bg-unverified-bg text-unverified-text border-unverified-border",
-  HIGH: "bg-attention-bg text-attention-text border-attention-border",
-  VERY_HIGH: "bg-fired-bg text-fired-text border-fired-border",
+  LOW: "bg-risk-low text-on-risk-low border-risk-low",
+  MEDIUM: "bg-risk-medium text-on-risk-medium border-risk-medium",
+  HIGH: "bg-risk-high text-on-risk-high border-risk-high",
+  VERY_HIGH: "bg-risk-very-high text-on-risk-very-high border-risk-very-high",
 };
 
 export function RiskIndexCard({ signals }: { signals: ScoredSignal[] }) {
@@ -38,10 +38,14 @@ export function RiskIndexCard({ signals }: { signals: ScoredSignal[] }) {
             <Link href="/ersdel">Томьёог үзэх</Link>
           </p>
         </div>
-        {index.value !== null && index.level ? (
+        {/* A critical indicator sets the level on its own, so the level can
+            be there with no number beside it. */}
+        {index.level ? (
           <div className="grid justify-items-end gap-1">
-            <span className="text-h1 leading-none font-bold tabular-nums">{index.value}</span>
-            <span className={cx("rounded-full border px-2.5 py-0.5 text-small font-medium", LEVEL_CLASS[index.level.key])}>
+            {index.value !== null ? (
+              <span className="text-h1 leading-none font-bold tabular-nums">{index.value}</span>
+            ) : null}
+            <span className={cx("rounded-full border px-3 py-0.5 text-small font-semibold", LEVEL_CLASS[index.level.key])}>
               {index.level.label}
             </span>
           </div>
@@ -65,7 +69,8 @@ export function RiskIndexCard({ signals }: { signals: ScoredSignal[] }) {
 
       {index.liftedByCritical ? (
         <p className="m-0 max-w-prose rounded-lg border border-fired-border bg-fired-bg p-3 text-small text-fired-text">
-          Чухал дохио илэрсэн тул түвшинг хамгийн багадаа «Өндөр» болгов.
+          Чухал дохио илэрсэн тул түвшинг хамгийн багадаа «Өндөр» болгов:{" "}
+          {index.criticalFired.map((i) => `${i.entry.code} ${i.entry.title}`).join("; ")}.
         </p>
       ) : null}
 
@@ -84,7 +89,7 @@ export function RiskIndexCard({ signals }: { signals: ScoredSignal[] }) {
             {/* The bar is the category's score, not its weight: an empty track means nothing was computable. */}
             <div className="h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
               <div
-                className={cx("h-full rounded-full", f.score === null ? "bg-transparent" : "bg-attention-text")}
+                className={cx("h-full rounded-full", f.score === null ? "bg-transparent" : "bg-risk-high")}
                 style={{ width: `${Math.round((f.score ?? 0) * 100)}%` }}
               />
             </div>

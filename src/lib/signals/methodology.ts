@@ -9,7 +9,7 @@
  * mapped to an indicator that measures the same thing or, with a note, a
  * nearby one; nothing is mapped by guesswork.
  */
-import { SIGNAL_CONFIG as C } from "./config";
+import { SIGNAL_CONFIG, SIGNAL_CONFIG as C } from "./config";
 
 export type MethodologyEntry = {
   ruleId: string;
@@ -205,6 +205,132 @@ export const METHODOLOGY: MethodologyEntry[] = [
     ruleId: "budget-without-tender",
     formula: `Төсвийн мөр байгаа, тендер нэг ч бүртгэгдээгүй, тендерийн хайлтын төлөв «Хайсан, олдоогүй», мөн гэрээ эсвэл санхүүжилт бүртгэгдсэн (өндөр); эсвэл хамгийн эрт төсвийн шийдвэрээс хойш ${C.tenderDelayMonths} сараас дээш өнгөрсөн (дунд).`,
     notComputable: "Төсвийн мөр байхгүй, эсвэл тендерийг хайгаагүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "long-evaluation",
+    formula: `Тендер нээсэн огнооноос шалгаруулсан огноо хүртэл ${C.maxEvaluationWorkingDays} ажлын өдрөөс урт. Энэ нь сунгалттай үеийн дээд хязгаар тул сунгалтын бүртгэлгүйгээр ч тооцогдоно.`,
+    notComputable: "Нээсэн эсвэл шалгаруулсан огноо байхгүй, эсвэл шалгаруулсан огноо нээсэн огнооноос өмнө бичигдсэн үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "short-evaluation",
+    formula: `${C.shortEvaluation.minBidders}-аас доошгүй оролцогчтой тендерийг нээснээс хойш ажлын ${C.shortEvaluation.high} өдөрт (өндөр) эсвэл ${C.shortEvaluation.medium} өдөрт (дунд) шалгаруулсан.`,
+    notComputable: "Нээсэн эсвэл шалгаруулсан огноо байхгүй, огноо эсрэгээрээ бичигдсэн, эсвэл оролцогчийн тоо тодорхойгүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "contract-soon-after-notice",
+    formula: `Шалгаруулалтын мэдэгдэл нийтэлснээс хойш ажлын ${C.minDaysNoticeToContract} өдөр хүрэхээс өмнө гэрээ байгуулсан. Хуулийн 30.2-т заасны дагуу нэг оролцогчтой тендер болон шууд гэрээнд энэ хугацаа хамаарахгүй тул тэдгээрт илрэхгүй.`,
+    notComputable: "Гэрээ тендертэй холбогдоогүй, мэдэгдлийн эсвэл гэрээний огноо байхгүй, эсвэл мэдэгдэл гэрээнээс хойш бичигдсэн үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "award-notice-late",
+    formula: `Тендер шалгаруулснаас хойш мэдэгдлийг нийтлэх хүртэл ажлын ${C.maxDaysAwardToNotice} өдрөөс урт хугацаа өнгөрсөн. Индикаторын «өндөр» нөхцөл нь «огт нийтлэгдээгүй» бөгөөд хоосон огноо «мэдэхгүй» гэсэн үг тул энэ дүрэм 0.5-аас дээш оноо өгөхгүй.`,
+    notComputable: "Шалгаруулсан эсвэл мэдэгдлийн огноо байхгүй, эсвэл мэдэгдэл шалгаруулалтаас өмнө бичигдсэн үед.",
+    indicator: null,
+    noIndicator: DATA_QUALITY,
+  },
+  {
+    ruleId: "supplier-category-share",
+    formula: `Тухайн ангилал, тухайн санхүүгийн жилд бүртгэгдсэн бүх гэрээний дүнд энэ нийлүүлэгчийн эзлэх хувь ${C.categorySharePercent.high}%-иас дээш (өндөр) эсвэл ${C.categorySharePercent.medium}-${C.categorySharePercent.high}% (дунд). Зөвхөн энэ сайтад бүртгэгдсэн гэрээг тооцно.`,
+    notComputable: `Тендерийн ангилал бүртгэгдээгүй, эсвэл тухайн ангилал, жилд ${C.categorySharePercent.minContracts}-аас цөөн гэрээ бүртгэгдсэн үед.`,
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "supplier-repeat-in-category",
+    formula: `Нэг захиалагч нэг нийлүүлэгчтэй нэг ангилалд нэг жилд ${C.repeatInCategory.high} буюу түүнээс олон гэрээ (өндөр) эсвэл ${C.repeatInCategory.medium} гэрээ (дунд) байгуулсан.`,
+    notComputable: "Тендерийн ангилал эсвэл захиалагч бүртгэгдээгүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "funding-above-contract",
+    formula: "Олгогдсон нийт санхүүжилт нь бүртгэгдсэн гэрээнүүдийн нийт дүнгээс их. Тайлангийн дүн нь тухайн хуанлийн жилийн хуримтлагдсан тоо тул жил бүрийн сүүлийн тайланг авч, жилүүдийг нэмнэ.",
+    notComputable: "Гэрээ байхгүй, санхүүжилтийн тайлан байхгүй, эсвэл аль нэг жилийн сүүлийн тайланд олгогдсон дүн бүртгэгдээгүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "supplier-blacklisted",
+    formula: "Гэрээ байгуулсан огноонд гүйцэтгэгчийн улсын бүртгэлийн дугаар хар жагсаалтын хүчинтэй мөрөнд байсан. Зөвхөн бүртгэлийн дугаараар тулгана: нэрээр тулгах нь компанийн нэр хүндэд халдах эрсдэлтэй тул хийхгүй.",
+    notComputable: "Гэрээ байхгүй, хар жагсаалт бүртгэгдээгүй (жагсаалтгүйгээр «байхгүй» гэж хэлэх боломжгүй), гүйцэтгэгчийн бүртгэлийн дугаар байхгүй, эсвэл гэрээний огноо байхгүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "contract-during-complaint",
+    formula: "Гэрээ байгуулсан огноо нь тухайн тендерийн гомдол гаргасан огнооноос хойш бөгөөд түүнийг шийдвэрлэсэн огнооноос өмнө (эсвэл гомдол хараахан шийдэгдээгүй).",
+    notComputable: "Гэрээ байхгүй, тендертэй холбогдоогүй, гэрээний огноо байхгүй, эсвэл тухайн тендерийн гомдлын бүртгэлийг шалгаагүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "tender-complaint",
+    formula: `Тендерт ${SIGNAL_CONFIG.complaintCount.high} ба түүнээс олон гомдол гарсан, эсвэл аль нэг гомдлыг үндэслэлтэй гэж шийдвэрлэсэн (өндөр); нэг гомдол гарсан ч үндэслэлгүй гэж шийдсэн буюу буцаан авсан (дунд).`,
+    notComputable: "Тендер байхгүй, эсвэл гомдлын бүртгэлийг шалгаагүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "late-document-amendment",
+    formula: `Тендерийн баримт бичгийг хамгийн сүүлд өөрчилсөн огнооноос тендер нээсэн огноо хүртэл ажлын ${C.lateAmendmentWorkingDays.high} буюу түүнээс цөөн өдөр (өндөр) эсвэл ${C.lateAmendmentWorkingDays.high + 1}-${C.lateAmendmentWorkingDays.medium} өдөр (дунд) байсан бөгөөд хүлээн авах хугацааг нэг ч удаа сунгаагүй. Нээсэн огноог эцсийн хугацаа гэж үзнэ.`,
+    notComputable: "Өөрчилсөн эсвэл нээсэн огноо байхгүй, хугацааг хэдэн удаа сунгасан нь бүртгэгдээгүй, эсвэл сунгасан бүртгэл байгаа (өөрчлөлтийн өмнө эсвэл хойно сунгасныг ялгах боломжгүй) үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "deadline-extended-repeatedly",
+    formula: `Тендер хүлээн авах хугацааг ${C.deadlineExtensions.high} буюу түүнээс олон удаа (өндөр) эсвэл ${C.deadlineExtensions.medium} удаа (дунд) сунгасан.`,
+    notComputable: "Тендер байхгүй, эсвэл хугацааг хэдэн удаа сунгасан нь бүртгэгдээгүй үед. Хоосон нүд «сунгаагүй» гэсэн үг биш.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "evaluation-unextended-over-limit",
+    formula: `Тендер нээсэн огнооноос шалгаруулсан огноо хүртэл ${C.maxEvaluationWorkingDaysUnextended} ажлын өдрөөс урт бөгөөд үнэлгээний хугацааг сунгаагүй гэж бүртгэгдсэн. Сунгасан үнэлгээг ${C.maxEvaluationWorkingDays} өдрийн хязгаартай «long-evaluation» дүрэм шалгана.`,
+    notComputable: `Нээсэн эсвэл шалгаруулсан огноо байхгүй, огноо эсрэгээрээ бичигдсэн, эсвэл үнэлгээ ${C.maxEvaluationWorkingDaysUnextended} өдрөөс урт үргэлжилсэн ч сунгасан эсэх нь бүртгэгдээгүй үед.`,
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "award-notice-not-found",
+    formula: `Тендер шалгарсан, шалгаруулалтын мэдэгдлийг хайсан боловч олдоогүй («Хайсан, олдоогүй»), мөн шалгаруулснаас хойш ажлын ${C.maxDaysAwardToNotice} өдрөөс илүү хугацаа өнгөрсөн. Мэдэгдлийн огнооны хоосон нүд дангаараа энэ дүрмийг хэзээ ч илрүүлэхгүй.`,
+    notComputable: "Тендер байхгүй, мэдэгдлийг хайгаагүй, эсвэл тендер шалгарсан гэж бүртгэгдээгүй үед.",
+    indicator: null,
+    noIndicator: DATA_QUALITY,
+  },
+  {
+    ruleId: "retender-after-valid-bids",
+    formula: "Дахин зарласан тендерийн өмнөх (анхны) тендерт шаардлага хангасан санал нэгээс доошгүй ирсэн байсан (дунд); дахин зарласан тендерт шалгарсан компани нь анхны тендерийн шаардлага хангасан оролцогчдын дунд байгаагүй бөгөөд анхны тендерийн саналын жагсаалт бүрэн (өндөр). Компанийг бүртгэлийн дугаар эсвэл нэрээр нь тулгана: аль нэг нь таарвал ижил компани гэж үзнэ.",
+    notComputable: "Тендер байхгүй, тендер дахин зарласан эсэх нь бүртгэгдээгүй, анхны тендер бүртгэлд алга, эсвэл анхны тендерт шаардлага хангасан санал харагдахгүй ч саналын жагсаалт нь бүрэн биш үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "young-supplier",
+    formula: `Гүйцэтгэгч компани үүсгэн байгуулагдсанаас гэрээ байгуулсан огноо хүртэл бүтэн ${C.youngSupplierYears.high} жил болоогүй (өндөр) эсвэл ${C.youngSupplierYears.high}-${C.youngSupplierYears.medium} жил (дунд). Үүсгэн байгуулагдсан огноог улсын бүртгэлээс бүртгэлийн дугаараар нь авна.`,
+    notComputable: "Гэрээ байхгүй, үүсгэн байгуулагдсан огноо эсвэл гэрээний огноо бүртгэгдээгүй үед.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "contract-supplier-changed",
+    formula: "Гэрээ байгуулснаас хойш гүйцэтгэгч өөр компани болж өөрчлөгдсөн гэж хүснэгтэд бүртгэгдсэн (supplier_changed = TRUE). Ийм мөрийн тайлбарт өөрчлөлтийг харуулсан баримтыг заавал бичнэ.",
+    notComputable: "Гэрээ байхгүй, эсвэл гүйцэтгэгч өөрчлөгдсөн эсэх нь бүртгэгдээгүй үед. Хоосон нүд «өөрчлөгдөөгүй» гэсэн үг биш.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "contract-extended-repeatedly",
+    formula: `Гэрээний дуусах хугацааг ${C.contractExtensions.high} буюу түүнээс олон удаа (өндөр) эсвэл ${C.contractExtensions.medium} удаа (дунд) сунгасан.`,
+    notComputable: "Гэрээ байхгүй, эсвэл хэдэн удаа сунгасан нь бүртгэгдээгүй үед.",
     indicator: null,
     noIndicator: NOT_IN_CARDINAL,
   },

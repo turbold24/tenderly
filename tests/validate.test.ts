@@ -39,7 +39,7 @@ describe("sample data", () => {
   it("validates with no issues and skips the template's ЖИШЭЭ rows", async () => {
     const result = await validateDatasetDir(SAMPLE_DIR);
     expect(issuesOf(result)).toEqual([]);
-    expect(result.ok && result.skippedExampleRows).toBe(12);
+    expect(result.ok && result.skippedExampleRows).toBe(15);
   });
 
   it("marks every name as fictional and uses only example.org", async () => {
@@ -250,6 +250,8 @@ describe("companies only", () => {
     const raw = await sampleRaw();
     setCell(raw, "bids", 9, "supplier_register", "");
     setCell(raw, "contracts", 8, "supplier_register", "");
+    // A founding date is only kept for a company identified by its number.
+    setCell(raw, "contracts", 8, "supplier_founded_at", "");
     const result = validateDataset(raw);
     expect(issuesOf(result)).toEqual([]);
     expect(result.ok && result.dataset.contracts[0]!.supplierRegister).toBeNull();
@@ -526,6 +528,7 @@ describe("contract extensions and handovers carry their own evidence", () => {
 
   it("rejects an amendment document without an extended date", async () => {
     const raw = setCell(await sampleRaw(), "contracts", 9, "extended_end_date", "");
+    setCell(raw, "contracts", 9, "extension_count", "");
     expectOnlyIssue(raw, { file: "contracts.csv", row: 9, field: "amendment_source_document_id", message: /must be blank when extended_end_date is blank/ });
   });
 
@@ -592,6 +595,88 @@ describe("district", () => {
   it("rejects a district_code that is not a district", async () => {
     expectOnlyIssue(setCell(await sampleRaw(), "projects", 8, "district_code", "XYZ"), {
       file: "projects.csv", row: 8, field: "district_code", message: /must be one of: BZD.*got "XYZ"/,
+    });
+  });
+});
+
+describe("amendment and registry columns", () => {
+  it("reads a blank count and a blank TRUE/FALSE as not known, never as 0 or FALSE", async () => {
+    const raw = await sampleRaw();
+    setCell(raw, "tenders", 8, "deadline_extension_count", "");
+    setCell(raw, "tenders", 8, "evaluation_extended", "");
+    setCell(raw, "contracts", 8, "extension_count", "");
+    setCell(raw, "contracts", 8, "supplier_changed", "");
+    const result = validateDataset(raw);
+    expect(issuesOf(result)).toEqual([]);
+    if (!result.ok) return;
+    expect(result.dataset.tenders[0]).toMatchObject({ deadlineExtensionCount: null, evaluationExtended: null });
+    expect(result.dataset.contracts[0]).toMatchObject({ extensionCount: null, supplierChanged: null });
+  });
+
+  it("rejects anything but TRUE, FALSE or blank in a TRUE/FALSE dropdown", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "evaluation_extended", "тийм"), {
+      file: "tenders.csv", row: 8, field: "evaluation_extended", message: /TRUE, FALSE or blank.*got "тийм"/,
+    });
+  });
+
+  it("rejects a notice marked not found that has a publication date, and one marked found without it", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "award_notice_search_status", "SEARCHED_NOT_FOUND"), {
+      file: "tenders.csv", row: 8, field: "award_notice_search_status", message: /SEARCHED_NOT_FOUND but award_notice_published_at is filled in/,
+    });
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "award_notice_published_at", ""), {
+      file: "tenders.csv", row: 8, field: "award_notice_published_at", message: /required when award_notice_search_status is FOUND/,
+    });
+  });
+
+  it("rejects a document change dated outside the bidding period", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "documents_amended_at", "2026-06-05"), {
+      file: "tenders.csv", row: 8, field: "documents_amended_at", message: /later than opened_at/,
+    });
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "documents_amended_at", "2026-05-04"), {
+      file: "tenders.csv", row: 8, field: "documents_amended_at", message: /earlier than published_at/,
+    });
+  });
+
+  it("rejects a retender_of that names itself, no tender, or a tender of another project", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "retender_of", "SAMPLE-T001"), {
+      file: "tenders.csv", row: 8, field: "retender_of", message: /must not be the tender's own ID/,
+    });
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "retender_of", "SAMPLE-T999"), {
+      file: "tenders.csv", row: 8, field: "retender_of", message: /does not match any tender_id/,
+    });
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "retender_of", "SAMPLE-T003"), {
+      file: "tenders.csv", row: 8, field: "retender_of", message: /of another project \(SAMPLE-P003\)/,
+    });
+  });
+
+  it("keeps a contract's extension count and its extended end date in step", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "contracts", 9, "extension_count", "0"), {
+      file: "contracts.csv", row: 9, field: "extension_count", message: /is 0 but extended_end_date is filled in/,
+    });
+    expectOnlyIssue(setCell(await sampleRaw(), "contracts", 8, "extension_count", "2"), {
+      file: "contracts.csv", row: 8, field: "extended_end_date", message: /required when extension_count is above 0/,
+    });
+  });
+
+  it("asks for the document behind a change of supplier", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "contracts", 8, "supplier_changed", "TRUE"), {
+      file: "contracts.csv", row: 8, field: "notes", message: /required when supplier_changed is TRUE/,
+    });
+    const raw = setCell(await sampleRaw(), "contracts", 8, "supplier_changed", "TRUE");
+    setCell(raw, "contracts", 8, "notes", "ЖИШЭЭ: нэмэлт өөрчлөлт №2, SAMPLE-SRC-006");
+    expect(issuesOf(validateDataset(raw))).toEqual([]);
+  });
+
+  it("rejects a founding date after the contract", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "contracts", 8, "supplier_founded_at", "2026-07-01"), {
+      file: "contracts.csv", row: 8, field: "supplier_founded_at", message: /later than signed_at/,
+    });
+  });
+
+  it("rejects a founding date for a supplier known by name only", async () => {
+    const raw = setCell(await sampleRaw(), "contracts", 8, "supplier_register", "");
+    expectOnlyIssue(raw, {
+      file: "contracts.csv", row: 8, field: "supplier_founded_at", message: /supplier_register is blank/,
     });
   });
 });

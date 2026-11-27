@@ -20,6 +20,7 @@ import {
   DocType,
   EvaluationStatus,
   MatchMethod,
+  ComplaintOutcome,
   SearchStatus,
   TenderStatus,
   VerificationStatus,
@@ -34,6 +35,8 @@ import {
   enumFieldOr,
   idField,
   optionalAmountField,
+  optionalBooleanField,
+  companyRegisterField,
   optionalCompanyRegisterField,
   optionalDateField,
   optionalDecimalField,
@@ -53,6 +56,8 @@ import type { TableName } from "./tables";
 export const ULAANBAATAR_BOUNDS = { minLat: 47.6, maxLat: 48.3, minLng: 106.5, maxLng: 107.6 };
 
 const MAX_BIDDERS = 1_000;
+/** No tender or contract is extended this often; catches a date typed into a count. */
+const MAX_EXTENSIONS = 50;
 
 function issue(ctx: z.RefinementCtx, column: string, message: string): void {
   ctx.addIssue({ code: "custom", message, path: [column] });
@@ -291,11 +296,20 @@ export const tenderColumns = z.object({
   budget_amount_unit: optionalEnumField(AmountUnit),
   published_at: optionalDateField(),
   opened_at: optionalDateField(),
+  awarded_at: optionalDateField(),
+  award_notice_published_at: optionalDateField(),
+  category: optionalText(),
   status: enumFieldOr(TenderStatus, "UNKNOWN"),
   match_method: enumField(MatchMethod),
   verification_status: enumField(VerificationStatus),
   verified_at: optionalDateField(),
   link_note: optionalText(),
+  complaint_search_status: enumFieldOr(SearchStatus, "NOT_SEARCHED"),
+  deadline_extension_count: optionalIntField(0, MAX_EXTENSIONS),
+  documents_amended_at: optionalDateField(),
+  evaluation_extended: optionalBooleanField(),
+  award_notice_search_status: enumFieldOr(SearchStatus, "NOT_SEARCHED"),
+  retender_of: optionalIdField(),
   bid_list_status: enumFieldOr(BidListStatus, "UNKNOWN"),
   reported_bidder_count: optionalIntField(0, MAX_BIDDERS),
   source_document_id: idField(),
@@ -323,6 +337,32 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
   if (isBefore(r.opened_at, r.published_at)) {
     issue(ctx, "opened_at", "is earlier than published_at");
   }
+  // The evaluation cannot end before the opening, and a notice cannot be
+  // published before there is something to announce.
+  if (isBefore(r.awarded_at, r.opened_at)) {
+    issue(ctx, "awarded_at", "is earlier than opened_at");
+  }
+  if (isBefore(r.award_notice_published_at, r.awarded_at)) {
+    issue(ctx, "award_notice_published_at", "is earlier than awarded_at");
+  }
+  // "Looked, not found" and a publication date cannot both be true, and a
+  // notice marked FOUND is one somebody read: its date belongs in the row.
+  if (r.award_notice_search_status === "SEARCHED_NOT_FOUND" && r.award_notice_published_at !== null) {
+    issue(ctx, "award_notice_search_status", "is SEARCHED_NOT_FOUND but award_notice_published_at is filled in");
+  }
+  if (r.award_notice_search_status === "FOUND" && r.award_notice_published_at === null) {
+    issue(ctx, "award_notice_published_at", "is required when award_notice_search_status is FOUND: the notice's date");
+  }
+  // The documents are changed while bids are still being taken.
+  if (isBefore(r.documents_amended_at, r.published_at)) {
+    issue(ctx, "documents_amended_at", "is earlier than published_at");
+  }
+  if (isBefore(r.opened_at, r.documents_amended_at)) {
+    issue(ctx, "documents_amended_at", "is later than opened_at: the documents cannot change after the opening");
+  }
+  if (r.retender_of === r.tender_id) {
+    issue(ctx, "retender_of", "must not be the tender's own ID");
+  }
   return {
     id: r.tender_id,
     projectId: r.project_id,
@@ -335,11 +375,20 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
     budgetAmountText: budget?.text ?? null,
     publishedAt: r.published_at,
     openedAt: r.opened_at,
+    awardedAt: r.awarded_at,
+    awardNoticePublishedAt: r.award_notice_published_at,
+    category: r.category,
     status: r.status,
     matchMethod: r.match_method,
     verificationStatus: r.verification_status,
     verifiedAt: r.verified_at,
     linkNote: r.link_note,
+    complaintSearchStatus: r.complaint_search_status,
+    deadlineExtensionCount: r.deadline_extension_count,
+    documentsAmendedAt: r.documents_amended_at,
+    evaluationExtended: r.evaluation_extended,
+    awardNoticeSearchStatus: r.award_notice_search_status,
+    retenderOfId: r.retender_of,
     bidListStatus: r.bid_list_status,
     reportedBidderCount: r.reported_bidder_count,
     sourceDocumentId: r.source_document_id,
@@ -418,6 +467,9 @@ export const contractColumns = z.object({
   start_date: optionalDateField(),
   end_date: optionalDateField(),
   extended_end_date: optionalDateField(),
+  extension_count: optionalIntField(0, MAX_EXTENSIONS),
+  supplier_changed: optionalBooleanField(),
+  supplier_founded_at: optionalDateField(),
   amendment_source_document_id: optionalIdField(),
   amendment_source_page: pageField(),
   handed_over_at: optionalDateField(),
@@ -453,6 +505,24 @@ export const contractRow = contractColumns.transform((r, ctx): Prisma.ContractCr
     "handover",
   );
   registerSource(ctx, r.supplier_register, r.register_source_document_id, r.source_document_id);
+  // The count and the extended end date are two halves of one fact.
+  if (r.extension_count === 0 && r.extended_end_date !== null) {
+    issue(ctx, "extension_count", "is 0 but extended_end_date is filled in");
+  }
+  if (r.extension_count !== null && r.extension_count > 0 && r.extended_end_date === null) {
+    issue(ctx, "extended_end_date", "is required when extension_count is above 0: the latest end date");
+  }
+  // A change of supplier is a claim about a named company; say where it is written.
+  if (r.supplier_changed === true && r.notes === null) {
+    issue(ctx, "notes", "is required when supplier_changed is TRUE: name the document that shows the change and the earlier supplier");
+  }
+  // A founding date is the registry's record of one company, found by its number.
+  if (r.supplier_founded_at !== null && r.supplier_register === null) {
+    issue(ctx, "supplier_founded_at", "is filled in but supplier_register is blank: a founding date is only recorded for a company identified by its register number");
+  }
+  if (isBefore(r.signed_at, r.supplier_founded_at)) {
+    issue(ctx, "supplier_founded_at", "is later than signed_at");
+  }
   return {
     projectId: r.project_id,
     tenderId: r.tender_id,
@@ -466,6 +536,9 @@ export const contractRow = contractColumns.transform((r, ctx): Prisma.ContractCr
     startDate: r.start_date,
     endDate: r.end_date,
     extendedEndDate: r.extended_end_date,
+    extensionCount: r.extension_count,
+    supplierChanged: r.supplier_changed,
+    supplierFoundedAt: r.supplier_founded_at,
     amendmentSourceDocumentId: r.amendment_source_document_id,
     amendmentSourcePage: r.amendment_source_page,
     handedOverAt: r.handed_over_at,
@@ -484,6 +557,10 @@ export const progressReportColumns = z.object({
   project_id: idField(),
   report_date: dateField(),
   percent: percentField(),
+  paid_amount: optionalAmountField(),
+  paid_amount_unit: optionalEnumField(AmountUnit),
+  year_budget_amount: optionalAmountField(),
+  year_budget_amount_unit: optionalEnumField(AmountUnit),
   note: optionalText(),
   source_document_id: idField(),
   source_page: pageField(),
@@ -492,19 +569,98 @@ export const progressReportColumns = z.object({
 });
 
 export const progressReportRow = progressReportColumns.transform(
-  (r): Prisma.ProgressReportCreateManyInput => ({
-    projectId: r.project_id,
-    reportDate: r.report_date,
-    percent: r.percent,
-    note: r.note,
-    sourceDocumentId: r.source_document_id,
-    sourcePage: r.source_page,
-    verificationStatus: r.verification_status,
-    notes: r.notes,
-  }),
+  (r, ctx): Prisma.ProgressReportCreateManyInput => {
+    const paid = optionalAmountPair(ctx, "paid_amount", "paid_amount_unit", r.paid_amount, r.paid_amount_unit);
+    const yearBudget = optionalAmountPair(
+      ctx,
+      "year_budget_amount",
+      "year_budget_amount_unit",
+      r.year_budget_amount,
+      r.year_budget_amount_unit,
+    );
+    // Paying more than the year's budget is possible in the data we read, so
+    // it is not an import error; E1.3 reports it as a signal instead.
+    if (paid !== null && yearBudget === null) {
+      issue(ctx, "year_budget_amount", "is required when paid_amount is filled in: the percent needs its denominator");
+    }
+    return {
+      projectId: r.project_id,
+      reportDate: r.report_date,
+      percent: r.percent,
+      paidAmountMnt: paid?.mnt ?? null,
+      paidAmountUnit: paid?.unit ?? null,
+      paidAmountText: paid?.text ?? null,
+      yearBudgetAmountMnt: yearBudget?.mnt ?? null,
+      yearBudgetAmountUnit: yearBudget?.unit ?? null,
+      yearBudgetAmountText: yearBudget?.text ?? null,
+      note: r.note,
+      sourceDocumentId: r.source_document_id,
+      sourcePage: r.source_page,
+      verificationStatus: r.verification_status,
+      notes: r.notes,
+    };
+  },
 );
 
 // ------------------------------------------------------------------- registry
+
+// ------------------------------------------------- complaints and blacklist
+
+export const complaintColumns = z.object({
+  tender_id: idField(),
+  filed_at: dateField(),
+  resolved_at: optionalDateField(),
+  outcome: enumFieldOr(ComplaintOutcome, "UNKNOWN"),
+  source_document_id: idField(),
+  source_page: pageField(),
+  notes: notesField(),
+});
+
+export const complaintRow = complaintColumns.transform((r, ctx): Prisma.ComplaintCreateManyInput => {
+  if (isBefore(r.resolved_at, r.filed_at)) {
+    issue(ctx, "resolved_at", "is earlier than filed_at");
+  }
+  // An outcome is a decision; a complaint still open cannot have one.
+  if (r.resolved_at === null && r.outcome !== "UNKNOWN") {
+    issue(ctx, "outcome", "is filled in but resolved_at is blank: an unresolved complaint has no outcome yet");
+  }
+  return {
+    tenderId: r.tender_id,
+    filedAt: r.filed_at,
+    resolvedAt: r.resolved_at,
+    outcome: r.outcome,
+    sourceDocumentId: r.source_document_id,
+    sourcePage: r.source_page,
+    notes: r.notes,
+  };
+});
+
+export const blacklistColumns = z.object({
+  supplier_register: companyRegisterField(),
+  supplier_name: requiredText(),
+  starts_at: dateField(),
+  ends_at: optionalDateField(),
+  reason: optionalText(),
+  source_document_id: idField(),
+  source_page: pageField(),
+  notes: notesField(),
+});
+
+export const blacklistRow = blacklistColumns.transform((r, ctx): Prisma.BlacklistEntryCreateManyInput => {
+  if (isBefore(r.ends_at, r.starts_at)) {
+    issue(ctx, "ends_at", "is earlier than starts_at");
+  }
+  return {
+    supplierRegister: r.supplier_register,
+    supplierName: r.supplier_name,
+    startsAt: r.starts_at,
+    endsAt: r.ends_at,
+    reason: r.reason,
+    sourceDocumentId: r.source_document_id,
+    sourcePage: r.source_page,
+    notes: r.notes,
+  };
+});
 
 export const ROW_SCHEMAS = {
   admin_units: adminUnitRow,
@@ -515,6 +671,8 @@ export const ROW_SCHEMAS = {
   bids: bidRow,
   contracts: contractRow,
   progress_reports: progressReportRow,
+  complaints: complaintRow,
+  blacklist: blacklistRow,
 } as const satisfies Record<TableName, z.ZodType>;
 
 export const COLUMNS: Record<TableName, readonly string[]> = {
@@ -526,6 +684,8 @@ export const COLUMNS: Record<TableName, readonly string[]> = {
   bids: Object.keys(bidColumns.shape),
   contracts: Object.keys(contractColumns.shape),
   progress_reports: Object.keys(progressReportColumns.shape),
+  complaints: Object.keys(complaintColumns.shape),
+  blacklist: Object.keys(blacklistColumns.shape),
 };
 
 /**
@@ -535,7 +695,19 @@ export const COLUMNS: Record<TableName, readonly string[]> = {
 export const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   projects: ["district_code"],
   bids: ["register_source_document_id"],
-  contracts: ["register_source_document_id"],
+  contracts: ["register_source_document_id", "extension_count", "supplier_changed", "supplier_founded_at"],
+  tenders: [
+    "awarded_at",
+    "award_notice_published_at",
+    "category",
+    "complaint_search_status",
+    "deadline_extension_count",
+    "documents_amended_at",
+    "evaluation_extended",
+    "award_notice_search_status",
+    "retender_of",
+  ],
+  progress_reports: ["paid_amount", "paid_amount_unit", "year_budget_amount", "year_budget_amount_unit"],
 };
 
 export type RowOutput<T extends TableName> = z.output<(typeof ROW_SCHEMAS)[T]>;

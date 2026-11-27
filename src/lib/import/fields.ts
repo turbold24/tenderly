@@ -171,6 +171,19 @@ export const booleanField = () =>
     return fail(ctx, `must be TRUE or FALSE (got "${s}")`);
   });
 
+/**
+ * TRUE / FALSE where blank means "not known" rather than FALSE: a dropdown in
+ * the sheet, not a checkbox, because an unticked checkbox cannot say which.
+ */
+export const optionalBooleanField = () =>
+  z.string().transform((s, ctx): boolean | null => {
+    if (s === "") return null;
+    const upper = s.toUpperCase();
+    if (upper === "TRUE") return true;
+    if (upper === "FALSE") return false;
+    return fail(ctx, `must be TRUE, FALSE or blank for "not known" (got "${s}")`);
+  });
+
 function parseUrlCell(s: string, ctx: z.RefinementCtx): string {
   let url: URL;
   try {
@@ -208,6 +221,22 @@ export const optionalSha256Field = () =>
 export const optionalCompanyRegisterField = () =>
   z.string().transform((s, ctx) => {
     if (s === "") return null;
+    if (PERSONAL_REGISTER.test(s)) {
+      return fail(
+        ctx,
+        "looks like a personal register number of an individual; only companies may be recorded",
+      );
+    }
+    if (!COMPANY_REGISTER.test(s)) {
+      return fail(ctx, `must be a company's 7-digit register number (got "${s}")`);
+    }
+    return s;
+  });
+
+/** The same, where the row is worthless without it (the blacklist is keyed on it). */
+export const companyRegisterField = () =>
+  z.string().transform((s, ctx): string => {
+    if (s === "") return fail(ctx, "is required");
     if (PERSONAL_REGISTER.test(s)) {
       return fail(
         ctx,

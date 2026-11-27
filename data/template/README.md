@@ -21,6 +21,8 @@ Importing this folder as is loads nothing: every data row is an example.
 | `Bids`       | `bids.csv`             |
 | `Contracts`  | `contracts.csv`        |
 | `Progress`   | `progress_reports.csv` |
+| `Complaints` | `complaints.csv`       |
+| `Blacklist`  | `blacklist.csv`        |
 
 ## Changes from the original workbook
 
@@ -48,5 +50,32 @@ changes on 2026-11-14 (its row-5 headers were checked against these files):
    the city-wide scope. The importer accepts a `Projects` tab without it and
    reads the district from the first part of `project_id`; the live Google
    Sheet has not been changed yet.
+
+5. `Tenders` gained three columns after `opened_at`, and `Progress` four
+   after `percent` (2026-11-27), for the risk index (README, "The risk
+   index"). The importer accepts both tabs without them and reads every cell
+   as blank; **the live Google Sheet has not been changed yet**.
+   - `Tenders`: `awarded_at`, `award_notice_published_at`, `category`
+   - `Progress`: `paid_amount`, `paid_amount_unit`, `year_budget_amount`,
+     `year_budget_amount_unit`
+   In the Google Sheet the two new amount columns need the *Plain text*
+   number format from row 7 down, like the other amount columns, or decimals
+   are rounded on download.
+
+6. Two new tabs, `Complaints` and `Blacklist` (2026-11-27), and
+   `complaint_search_status` on `Tenders` after `reported_bidder_count`.
+   Both tabs are optional: a directory without the file, and a sheet without
+   the tab, read as a tab with no rows. **The live Google Sheet has neither
+   tab yet.**
+
+7. Eight more optional columns (2026-11-27), for the risk index: on
+   `Tenders`, after `complaint_search_status`: `deadline_extension_count`,
+   `documents_amended_at`, `evaluation_extended`,
+   `award_notice_search_status`, `retender_of`; on `Contracts`, after
+   `extended_end_date`: `extension_count`, `supplier_changed`,
+   `supplier_founded_at`. **The live Google Sheet has none of them yet.**
+   `evaluation_extended` and `supplier_changed` must be TRUE/FALSE
+   *dropdowns*, not checkboxes: an unticked checkbox downloads as FALSE and
+   cannot say "not known".
 
 Column order does not matter to the importer, only the names on row 5.

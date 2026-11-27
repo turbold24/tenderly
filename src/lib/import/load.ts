@@ -48,6 +48,9 @@ export async function loadDataset(
 
       // Children before parents.
       await tx.signal.deleteMany();
+      await tx.projectRiskIndex.deleteMany();
+      await tx.blacklistEntry.deleteMany();
+      await tx.complaint.deleteMany();
       await tx.progressReport.deleteMany();
       await tx.contract.deleteMany();
       await tx.bid.deleteMany();
@@ -67,6 +70,8 @@ export async function loadDataset(
       await tx.bid.createMany({ data: dataset.bids });
       await tx.contract.createMany({ data: dataset.contracts });
       await tx.progressReport.createMany({ data: dataset.progressReports });
+      await tx.complaint.createMany({ data: dataset.complaints });
+      await tx.blacklistEntry.createMany({ data: dataset.blacklist });
 
       const importRun = await tx.importRun.create({
         data: { asOfDate: options.asOfDate, sourceDir: options.sourceDir },
@@ -94,6 +99,8 @@ export async function loadDataset(
           bids: dataset.bids.length,
           contracts: dataset.contracts.length,
           progressReports: dataset.progressReports.length,
+          complaints: dataset.complaints.length,
+          blacklist: dataset.blacklist.length,
         },
       };
     },

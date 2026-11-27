@@ -13,7 +13,9 @@ import type { Dataset } from "@/lib/import/validate";
 import { supplierIdentity } from "@/lib/suppliers";
 import { RULES, workingDaysBetween } from "./rules";
 import {
+  type BlacklistFact,
   type BudgetLineFact,
+  categoryYearKey,
   type ContractFact,
   type Corpus,
   type CorpusContract,
@@ -36,6 +38,7 @@ function filterFacts(facts: ProjectFacts, statuses: readonly string[]): ProjectF
   const only = keep(statuses);
   return {
     projectId: facts.projectId,
+    fiscalYear: facts.fiscalYear,
     budgetLines: only(facts.budgetLines),
     tenders: only(facts.tenders),
     contracts: only(facts.contracts),
@@ -94,9 +97,20 @@ export function evaluateProject(
 /** Signals for every project in an imported dataset. */
 export function computeSignals(dataset: Dataset, asOfDate: Date): SignalResult[] {
   const all = factsFromDataset(dataset);
+  // The blacklist is a published list, not a per-project fact: it has no
+  // verification status and is the same in both corpora.
+  const blacklist: BlacklistFact[] = dataset.blacklist.map((b) => ({
+    supplierRegister: b.supplierRegister,
+    supplierName: b.supplierName,
+    startsAt: requiredDate(b.startsAt),
+    endsAt: optionalDate(b.endsAt),
+    reason: b.reason ?? null,
+    sourceDocumentId: b.sourceDocumentId,
+    sourcePage: b.sourcePage ?? null,
+  }));
   const corpora = {
-    all: buildCorpus(all, ["VERIFIED", "UNVERIFIED"]),
-    verified: buildCorpus(all, ["VERIFIED"]),
+    all: buildCorpus(all, ["VERIFIED", "UNVERIFIED"], blacklist),
+    verified: buildCorpus(all, ["VERIFIED"], blacklist),
   };
   return all.flatMap((facts) => evaluateProject(facts, asOfDate, RULES, corpora));
 }
@@ -109,9 +123,14 @@ export function computeSignals(dataset: Dataset, asOfDate: Date): SignalResult[]
  * verification statuses, so a corpus never carries a row the rule itself
  * would have dropped.
  */
-export function buildCorpus(projects: ProjectFacts[], statuses: readonly string[]): Corpus {
+export function buildCorpus(
+  projects: ProjectFacts[],
+  statuses: readonly string[],
+  blacklistRows: BlacklistFact[] = [],
+): Corpus {
   const windows = new Map<string, number[]>();
   const contractsBySupplier = new Map<string, CorpusContract[]>();
+  const contractsByCategoryYear = new Map<string, CorpusContract[]>();
 
   for (const project of projects) {
     for (const tender of project.tenders) {
@@ -124,11 +143,18 @@ export function buildCorpus(projects: ProjectFacts[], statuses: readonly string[
       if (list) list.push(days);
       else windows.set(method, [days]);
     }
+    const tenderById = new Map(project.tenders.map((t) => [t.id, t]));
     for (const contract of project.contracts) {
       if (!statuses.includes(contract.verificationStatus)) continue;
-      const list = contractsBySupplier.get(contract.supplierKey) ?? [];
-      list.push({
+      // The category and the buyer come from the tender the contract names;
+      // an unlinked contract has neither, and joins no group.
+      const tender = contract.tenderId === null ? undefined : tenderById.get(contract.tenderId);
+      const row: CorpusContract = {
         projectId: project.projectId,
+        supplierKey: contract.supplierKey,
+        category: tender?.category ?? null,
+        procuringEntity: tender?.procuringEntity ?? null,
+        fiscalYear: project.fiscalYear,
         amountMnt: contract.amountMnt,
         signedAt: contract.signedAt,
         endDate: contract.endDate,
@@ -137,8 +163,16 @@ export function buildCorpus(projects: ProjectFacts[], statuses: readonly string[
         sourceDocumentId: contract.sourceDocumentId,
         sourcePage: contract.sourcePage,
         verificationStatus: contract.verificationStatus,
-      });
-      contractsBySupplier.set(contract.supplierKey, list);
+      };
+      const mine = contractsBySupplier.get(contract.supplierKey) ?? [];
+      mine.push(row);
+      contractsBySupplier.set(contract.supplierKey, mine);
+      if (row.category !== null) {
+        const key = categoryYearKey(row.category, row.fiscalYear);
+        const group = contractsByCategoryYear.get(key) ?? [];
+        group.push(row);
+        contractsByCategoryYear.set(key, group);
+      }
     }
   }
 
@@ -150,7 +184,15 @@ export function buildCorpus(projects: ProjectFacts[], statuses: readonly string[
     // Oldest first, so "the supplier's earlier contracts" is a prefix of the list.
     list.sort((a, b) => (a.signedAt?.getTime() ?? 0) - (b.signedAt?.getTime() ?? 0));
   }
-  return { biddingWindow, contractsBySupplier };
+  const byRegister = new Map<string, BlacklistFact[]>();
+  for (const row of blacklistRows) {
+    const list = byRegister.get(row.supplierRegister) ?? [];
+    list.push(row);
+    byRegister.set(row.supplierRegister, list);
+  }
+  // `held` is what lets the rule tell "not on the list" from "we have no list".
+  const blacklist = { held: blacklistRows.length > 0, byRegister };
+  return { biddingWindow, contractsBySupplier, contractsByCategoryYear, blacklist };
 }
 
 /** The usual median: the middle value, or the mean of the two middle ones. */
@@ -165,23 +207,43 @@ export function median(values: number[]): number {
 
 export function factsFromDataset(dataset: Dataset): ProjectFacts[] {
   const bidsByTender = groupBy(dataset.bids, (b) => b.tenderId);
+  const complaintsByTender = groupBy(dataset.complaints, (c) => c.tenderId);
   const tenders: (TenderFact & { projectId: string })[] = dataset.tenders.map((t) => ({
     projectId: t.projectId,
     id: t.id,
+    procuringEntity: t.procuringEntity,
+    category: t.category?.trim() || null,
     budgetAmountMnt: optionalBigInt(t.budgetAmountMnt),
     bidListStatus: t.bidListStatus,
     reportedBidderCount: t.reportedBidderCount ?? null,
     method: t.method?.trim() || null,
     publishedAt: optionalDate(t.publishedAt),
     openedAt: optionalDate(t.openedAt),
+    awardedAt: optionalDate(t.awardedAt),
+    awardNoticePublishedAt: optionalDate(t.awardNoticePublishedAt),
+    complaintSearchStatus: t.complaintSearchStatus ?? "NOT_SEARCHED",
+    status: t.status,
+    deadlineExtensionCount: t.deadlineExtensionCount ?? null,
+    documentsAmendedAt: optionalDate(t.documentsAmendedAt),
+    evaluationExtended: t.evaluationExtended ?? null,
+    awardNoticeSearchStatus: t.awardNoticeSearchStatus ?? "NOT_SEARCHED",
+    retenderOfId: t.retenderOfId ?? null,
     sourceDocumentId: t.sourceDocumentId,
     verificationStatus: t.verificationStatus,
     bids: (bidsByTender.get(t.id) ?? []).map((b) => ({
       supplierName: b.supplierName,
+      ...bidIdentity(b),
       priceMnt: optionalBigInt(b.priceMnt),
       evaluationStatus: b.evaluationStatus,
       isWinner: b.isWinner,
       sourceDocumentId: b.sourceDocumentId,
+    })),
+    complaints: (complaintsByTender.get(t.id) ?? []).map((c) => ({
+      filedAt: requiredDate(c.filedAt),
+      resolvedAt: optionalDate(c.resolvedAt),
+      outcome: c.outcome ?? "UNKNOWN",
+      sourceDocumentId: c.sourceDocumentId,
+      sourcePage: c.sourcePage ?? null,
     })),
   }));
   const budgetLines = groupBy(dataset.budgetLines, (b) => b.projectId);
@@ -191,6 +253,7 @@ export function factsFromDataset(dataset: Dataset): ProjectFacts[] {
 
   return dataset.projects.map((p) => ({
     projectId: p.id,
+    fiscalYear: p.fiscalYear,
     budgetLines: (budgetLines.get(p.id) ?? []).map(toBudgetLineFact),
     tenders: (tendersByProject.get(p.id) ?? []).map(({ projectId: _, ...t }) => t),
     contracts: (contracts.get(p.id) ?? []).map(toContractFact),
@@ -201,6 +264,11 @@ export function factsFromDataset(dataset: Dataset): ProjectFacts[] {
       progress: p.progressSearchStatus,
     },
   }));
+}
+
+function bidIdentity(b: Prisma.BidCreateManyInput): { supplierKey: string; supplierSimilarKey: string } {
+  const identity = supplierIdentity({ supplierRegister: b.supplierRegister ?? null, supplierName: b.supplierName });
+  return { supplierKey: identity.key, supplierSimilarKey: identity.similarKey };
 }
 
 function toBudgetLineFact(b: Prisma.BudgetLineCreateManyInput): BudgetLineFact {
@@ -224,11 +292,16 @@ function toContractFact(c: Prisma.ContractCreateManyInput): ContractFact {
       supplierRegister: c.supplierRegister ?? null,
       supplierName: c.supplierName,
     }).key,
+    supplierRegister: c.supplierRegister ?? null,
+    registerByName: (c.registerSourceDocumentId ?? null) !== null,
     amountMnt: BigInt(c.amountMnt),
     signedAt: optionalDate(c.signedAt),
     startDate: optionalDate(c.startDate),
     endDate: optionalDate(c.endDate),
     extendedEndDate: optionalDate(c.extendedEndDate),
+    extensionCount: c.extensionCount ?? null,
+    supplierChanged: c.supplierChanged ?? null,
+    supplierFoundedAt: optionalDate(c.supplierFoundedAt),
     handedOverAt: optionalDate(c.handedOverAt),
     sourceDocumentId: c.sourceDocumentId,
     sourcePage: c.sourcePage ?? null,
@@ -240,6 +313,8 @@ function toProgressFact(r: Prisma.ProgressReportCreateManyInput): ProgressFact {
   return {
     reportDate: requiredDate(r.reportDate),
     fundsPaid: r.percent > 0,
+    paidAmountMnt: optionalBigInt(r.paidAmountMnt),
+    yearBudgetAmountMnt: optionalBigInt(r.yearBudgetAmountMnt),
     sourceDocumentId: r.sourceDocumentId,
     sourcePage: r.sourcePage ?? null,
     verificationStatus: r.verificationStatus,

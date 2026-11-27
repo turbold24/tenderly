@@ -96,6 +96,14 @@ enum EvaluationStatus {
 
 /// Whether the PM looked for a kind of record. SEARCHED_NOT_FOUND is a
 /// data-quality note ("looked, not found"), never evidence of wrongdoing.
+/// How a complaint about a tender ended. UNKNOWN = the record does not say.
+enum ComplaintOutcome {
+  UPHELD
+  DISMISSED
+  WITHDRAWN
+  UNKNOWN
+}
+
 enum SearchStatus {
   NOT_SEARCHED
   SEARCHED_NOT_FOUND
@@ -124,6 +132,7 @@ enum ChangeKind {
   PROGRESS_REPORT_ADDED
   SIGNAL_FIRED
   SIGNAL_CLEARED
+  RISK_LEVEL_CHANGED
 }
 
 /// Official territorial units. The code list's source is documented in README.md.
@@ -163,6 +172,8 @@ model SourceDocument {
   contractAmendments Contract[]       @relation("ContractAmendmentSource")
   contractHandovers  Contract[]       @relation("ContractHandoverSource")
   progressReports    ProgressReport[]
+  complaints         Complaint[]
+  blacklistEntries   BlacklistEntry[]
 }
 
 model Project {
@@ -194,6 +205,7 @@ model Project {
   contracts       Contract[]
   progressReports ProgressReport[]
   signals         Signal[]
+  riskIndex       ProjectRiskIndex?
 
   @@index([adminUnitCode])
   @@index([districtCode])
@@ -238,11 +250,35 @@ model Tender {
   budgetAmountText    String?
   publishedAt         DateTime?          @db.Date
   openedAt            DateTime?          @db.Date
+  /// When the evaluation ended and a winner was chosen. Null = not known.
+  awardedAt           DateTime?          @db.Date
+  /// When the award notice was published. Null = not known, never "not published".
+  awardNoticePublishedAt DateTime?       @db.Date
+  /// What is being bought, as the source words it (ажил / бараа / үйлчилгээ,
+  /// or a narrower kind). Null = not known. Grouping key for the indicators
+  /// that compare a supplier with others doing the same kind of work.
+  category            String?
   status              TenderStatus
   matchMethod         MatchMethod
   verificationStatus  VerificationStatus
   verifiedAt          DateTime?          @db.Date
   linkNote            String?
+  /// Whether the complaints register was checked for this tender. The
+  /// complaint rules may only decide once it says so: an empty register is
+  /// not the same as one nobody looked at.
+  complaintSearchStatus SearchStatus     @default(NOT_SEARCHED)
+  /// How many times the bid deadline was moved later. Null = not known; 0 is
+  /// a finding ("checked, never extended"), so it is never assumed.
+  deadlineExtensionCount Int?
+  /// When the tender documents were last changed. Null = not known.
+  documentsAmendedAt  DateTime?          @db.Date
+  /// Whether the evaluation period was formally extended (24.3). Null = not known.
+  evaluationExtended  Boolean?
+  /// Whether anyone looked for the award notice. Only SEARCHED_NOT_FOUND
+  /// may be read as "not published"; a blank notice date never is.
+  awardNoticeSearchStatus SearchStatus   @default(NOT_SEARCHED)
+  /// The cancelled tender this one re-announces, in the same project.
+  retenderOfId        String?
   bidListStatus       BidListStatus
   /// Number of bidders stated in a source document. Null = not known.
   reportedBidderCount Int?
@@ -253,8 +289,49 @@ model Tender {
   sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
   bids           Bid[]
   contracts      Contract[]
+  complaints     Complaint[]
 
   @@index([projectId])
+}
+
+/// A complaint lodged about a tender procedure. About the procedure, never
+/// about a named person: the tab holds no complainant.
+model Complaint {
+  id               Int              @id @default(autoincrement())
+  tenderId         String
+  filedAt          DateTime         @db.Date
+  /// Null while the complaint is still open.
+  resolvedAt       DateTime?        @db.Date
+  outcome          ComplaintOutcome
+  sourceDocumentId String
+  sourcePage       String?
+  notes            String?
+
+  tender         Tender         @relation(fields: [tenderId], references: [id])
+  sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
+
+  @@index([tenderId])
+}
+
+/// One entry of the published procurement blacklist: a company barred from
+/// tendering for a period. Companies only; the list names no individuals.
+model BlacklistEntry {
+  id               Int       @id @default(autoincrement())
+  /// Register number of the barred company; the only key a contract is matched on.
+  supplierRegister String
+  /// The name as the published list writes it, for display.
+  supplierName     String
+  startsAt         DateTime  @db.Date
+  /// Null when the published list gives no end date.
+  endsAt           DateTime? @db.Date
+  reason           String?
+  sourceDocumentId String
+  sourcePage       String?
+  notes            String?
+
+  sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id])
+
+  @@index([supplierRegister])
 }
 
 model Bid {
@@ -302,6 +379,13 @@ model Contract {
   startDate                 DateTime?          @db.Date
   endDate                   DateTime?          @db.Date
   extendedEndDate           DateTime?          @db.Date
+  /// How many times the end date was moved later. Null = not known.
+  extensionCount            Int?
+  /// Whether the contract passed to a different company after signing.
+  /// Null = not known; FALSE is a finding and is never assumed.
+  supplierChanged           Boolean?
+  /// When the supplier was founded, from the state registry. Companies only.
+  supplierFoundedAt         DateTime?          @db.Date
   /// Amendment that sets extendedEndDate.
   amendmentSourceDocumentId String?
   amendmentSourcePage       String?
@@ -332,6 +416,15 @@ model ProgressReport {
   reportDate         DateTime           @db.Date
   /// 0–100. Always displayed together with reportDate.
   percent            Float
+  /// Money paid by reportDate, in whole MNT. Null = not known. Until the
+  /// sheet has it, lib/funding.ts reads the figure out of `note` instead.
+  paidAmountMnt      BigInt?
+  paidAmountUnit     AmountUnit?
+  paidAmountText     String?
+  /// That year's budget for the project, the denominator of `percent`.
+  yearBudgetAmountMnt  BigInt?
+  yearBudgetAmountUnit AmountUnit?
+  yearBudgetAmountText String?
   note               String?
   sourceDocumentId   String
   sourcePage         String?
@@ -374,6 +467,29 @@ model Signal {
 }
 
 /// Only the latest successful import is kept.
+/// A project's risk index as the import computed it (src/lib/signals/score.ts),
+/// kept so the next import can tell whether the level changed. Pages do not
+/// read it: they recompute the index from the signals they show, so the
+/// number on a page can always be checked by hand.
+model ProjectRiskIndex {
+  projectId        String   @id
+  /// 0-100; null when coverage is below the floor and the number is withheld.
+  value            Float?
+  /// LOW, MEDIUM, HIGH or VERY_HIGH (config.ts, RISK_LEVELS); null when there is none.
+  level            String?
+  coverage         Float
+  coveredCount     Int
+  liveCount        Int
+  /// True when the level came from a critical indicator, not from the value.
+  liftedByCritical Boolean
+  /// Identifies the rules, weights and bands that produced it. Two imports'
+  /// levels are only compared when this is the same.
+  fingerprint      String
+  computedAt       DateTime
+
+  project Project @relation(fields: [projectId], references: [id])
+}
+
 model ImportRun {
   id        Int      @id @default(autoincrement())
   ranAt     DateTime @default(now())
@@ -398,7 +514,8 @@ model ImportChange {
   projectName  String
   districtCode String
   /// What the entry points at: a tender code, a supplier name, a resolution
-  /// number, a report date (YYYY-MM-DD) or a signal's ruleId. Null for projects.
+  /// number, a report date (YYYY-MM-DD), a signal's ruleId, or the two risk
+  /// levels of a change as "MEDIUM>HIGH" (NONE where there was none). Null for projects.
   ref          String?
   /// The budget line's or contract's amount, where the entry has one.
   amountMnt    BigInt?

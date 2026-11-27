@@ -150,9 +150,44 @@ describe("risk index", () => {
     expect(scoreProject([])).toMatchObject({ value: null, level: null, coveredCount: 0 });
   });
 
-  it("has no critical indicator to fire yet, since none of the six is live", () => {
-    expect(INDICATOR_CATALOGUE.filter((e) => e.critical && e.state === "live")).toEqual([]);
-    expect(scoreProject(everything(1)).criticalFired).toEqual([]);
-    expect(scoreProject(everything(1)).liftedByCritical).toBe(false);
+  it("lifts the level to at least Өндөр when a critical indicator scores 1", () => {
+    // Two of the six are live; the rest need a blacklist, a court record or
+    // registry ownership data (catalogue.ts).
+    expect(INDICATOR_CATALOGUE.filter((e) => e.critical && e.state === "live").map((e) => e.code)).toEqual([
+      "A4.2",
+      "D1.1",
+    ]);
+
+    // Everything else clear, one critical indicator fired: the value stays
+    // low, the level does not.
+    const clear = everything(0).filter((s) => s.ruleId !== "contract-during-complaint");
+    const lifted = scoreProject([...clear, { ruleId: "contract-during-complaint", indicatorScore: 1 }]);
+    expect(lifted.criticalFired.map((i) => i.entry.code)).toEqual(["A4.2"]);
+    expect(lifted.liftedByCritical).toBe(true);
+    expect(lifted.level?.label).toBe("Өндөр");
+    expect(lifted.value).toBeLessThan(40);
+  });
+
+  it("lifts the level even where the coverage floor withholds the number", () => {
+    const thin = scoreProject([{ ruleId: "supplier-blacklisted", indicatorScore: 1 }]);
+    expect(thin.value).toBeNull();
+    expect(thin.suppressed).toBe("low_coverage");
+    expect(thin.level?.label).toBe("Өндөр");
+    expect(thin.liftedByCritical).toBe(true);
+  });
+
+  it("does not lower a level the index had already reached", () => {
+    const high = scoreProject(everything(1));
+    expect(high.level?.label).toBe("Маш өндөр");
+    expect(high.liftedByCritical).toBe(false);
+  });
+
+  it("a critical indicator that only scores 0.5 does not lift anything", () => {
+    const half = scoreProject([
+      ...everything(0).filter((s) => s.ruleId !== "contract-during-complaint"),
+      { ruleId: "contract-during-complaint", indicatorScore: 0.5 },
+    ]);
+    expect(half.criticalFired).toEqual([]);
+    expect(half.liftedByCritical).toBe(false);
   });
 });

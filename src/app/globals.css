@@ -63,6 +63,19 @@
   --shadow-float: var(--shadow-float);
   --ease-standard: var(--ease-standard);
   --ease-overshoot: var(--ease-overshoot);
+  --color-risk-low: var(--risk-low);
+  --color-on-risk-low: var(--on-risk-low);
+  --color-risk-medium: var(--risk-medium);
+  --color-on-risk-medium: var(--on-risk-medium);
+  --color-risk-high: var(--risk-high);
+  --color-on-risk-high: var(--on-risk-high);
+  --color-risk-very-high: var(--risk-very-high);
+  --color-on-risk-very-high: var(--on-risk-very-high);
+  --color-viz-1: var(--viz-1);
+  --color-viz-2: var(--viz-2);
+  --color-viz-3: var(--viz-3);
+  --color-viz-4: var(--viz-4);
+  --color-viz-5: var(--viz-5);
 }
 
 @theme {
@@ -71,6 +84,74 @@
   --radius-lg: 12px;
   /* Cards, from the redesign. */
   --radius-xl: 16px;
+  /* v2 colour ramps: six hues on one lightness scale, so a step means the same contrast in every hue.
+     teal-600 is the brand colour. These replace Tailwind's own teal, slate and indigo. */
+  --color-teal-50: #EEF9FB;
+  --color-teal-100: #D8F3F6;
+  --color-teal-200: #B1E6EC;
+  --color-teal-300: #7ED4DE;
+  --color-teal-400: #48B7C2;
+  --color-teal-500: #1D97A3;
+  --color-teal-600: #0B7A85;
+  --color-teal-700: #036169;
+  --color-teal-800: #00494F;
+  --color-teal-900: #00353A;
+  --color-teal-950: #001F23;
+  --color-slate-50: #F5F7F8;
+  --color-slate-100: #E8EEEF;
+  --color-slate-200: #D4DDDD;
+  --color-slate-300: #BCC6C8;
+  --color-slate-400: #9BA7A9;
+  --color-slate-500: #7C898B;
+  --color-slate-600: #606F71;
+  --color-slate-700: #49595B;
+  --color-slate-800: #324345;
+  --color-slate-900: #1F3134;
+  --color-slate-950: #0F1D1F;
+  --color-honey-50: #FDF6E8;
+  --color-honey-100: #FBEBCB;
+  --color-honey-200: #F3D79E;
+  --color-honey-300: #E5BF6D;
+  --color-honey-400: #C89E3A;
+  --color-honey-500: #A77F19;
+  --color-honey-600: #87660C;
+  --color-honey-700: #6C5005;
+  --color-honey-800: #523C01;
+  --color-honey-900: #3C2B02;
+  --color-honey-950: #241900;
+  --color-indigo-50: #F4F7FE;
+  --color-indigo-100: #E6ECFF;
+  --color-indigo-200: #CFDAFD;
+  --color-indigo-300: #B3C2F6;
+  --color-indigo-400: #8FA1E4;
+  --color-indigo-500: #6D80CE;
+  --color-indigo-600: #5365B3;
+  --color-indigo-700: #404F94;
+  --color-indigo-800: #2E3A74;
+  --color-indigo-900: #202955;
+  --color-indigo-950: #111736;
+  --color-brick-50: #FFF4F2;
+  --color-brick-100: #FEE7E3;
+  --color-brick-200: #FDCEC6;
+  --color-brick-300: #F6B0A4;
+  --color-brick-400: #E68677;
+  --color-brick-500: #D15D4D;
+  --color-brick-600: #B43F30;
+  --color-brick-700: #932C21;
+  --color-brick-800: #702016;
+  --color-brick-900: #521710;
+  --color-brick-950: #330B07;
+  --color-plum-50: #FCF4FA;
+  --color-plum-100: #FAE6F4;
+  --color-plum-200: #F1CFE8;
+  --color-plum-300: #E3B2D8;
+  --color-plum-400: #CC8DBE;
+  --color-plum-500: #B269A3;
+  --color-plum-600: #954E87;
+  --color-plum-700: #793B6D;
+  --color-plum-800: #5D2953;
+  --color-plum-900: #441D3D;
+  --color-plum-950: #2A0F25;
   --text-h1: 28px;
   --text-h1--line-height: 34px;
   --text-h1--font-weight: 700;
@@ -145,37 +226,37 @@
 
 :root {
   --brand: #0B7A85;
-  --brand-hover: #075961;
+  --brand-hover: #036169;
   --on-brand: #FFFFFF;
-  --brand-soft: #E3F3F4;
-  --brand-border: #9CCFD4;
-  --link: #086069;
+  --brand-soft: #D8F3F6;
+  --brand-border: #B1E6EC;
+  --link: #036169;
   --bg: #F4F6F6;
   --surface: #FFFFFF;
-  --surface-muted: #EDF1F1;
+  --surface-muted: #E8EEEF;
   --text: #0E1516;
   --text-muted: #4A5759;
   --border: #DCE3E4;
-  --border-strong: #748487;
+  --border-strong: #7C898B;
   --focus: var(--brand);
-  --tone-confirm-bg: #E3F3F4;
-  --tone-confirm-border: #9CCFD4;
-  --tone-confirm-text: #075C65;
-  --tone-neutral-bg: #EDF1F1;
-  --tone-neutral-border: #C5CFD1;
-  --tone-neutral-text: #4A5759;
-  --tone-strong-bg: #E1E7E8;
-  --tone-strong-border: #748487;
+  --tone-confirm-bg: #EEF9FB;
+  --tone-confirm-border: #B1E6EC;
+  --tone-confirm-text: #00494F;
+  --tone-neutral-bg: #F5F7F8;
+  --tone-neutral-border: #D4DDDD;
+  --tone-neutral-text: #324345;
+  --tone-strong-bg: #E8EEEF;
+  --tone-strong-border: #7C898B;
   --tone-strong-text: #0E1516;
-  --tone-gap-bg: #EEF1F7;
-  --tone-gap-border: #75829D;
-  --tone-gap-text: #3D4963;
-  --tone-attention-bg: #F7F0DF;
-  --tone-attention-border: #D5BE84;
-  --tone-attention-text: #6A5210;
-  --tone-rejected-bg: #F8ECEA;
-  --tone-rejected-border: #DDAFA6;
-  --tone-rejected-text: #8A2F22;
+  --tone-gap-bg: #F4F7FE;
+  --tone-gap-border: #6D80CE;
+  --tone-gap-text: #2E3A74;
+  --tone-attention-bg: #FDF6E8;
+  --tone-attention-border: #F3D79E;
+  --tone-attention-text: #523C01;
+  --tone-rejected-bg: #FFF4F2;
+  --tone-rejected-border: #FDCEC6;
+  --tone-rejected-text: #702016;
   --verified-bg: var(--tone-confirm-bg);
   --verified-border: var(--tone-confirm-border);
   --verified-text: var(--tone-confirm-text);
@@ -254,6 +335,24 @@
   --z-notice: 40;
   --z-overlay: 50;
   --z-splash: 60;
+}
+
+/* v2: the risk levels and the data palette. The risk levels are one hue (honey) that darkens as the level rises;
+   never red. The data colours differ in lightness as well as hue. */
+:root {
+  --risk-low: #FBEBCB;
+  --on-risk-low: #523C01;
+  --risk-medium: #E5BF6D;
+  --on-risk-medium: #0E1516;
+  --risk-high: #87660C;
+  --on-risk-high: #FFFFFF;
+  --risk-very-high: #3C2B02;
+  --on-risk-very-high: #FFFFFF;
+  --viz-1: #0B7A85;
+  --viz-2: #2E3A74;
+  --viz-3: #C89E3A;
+  --viz-4: #954E87;
+  --viz-5: #BCC6C8;
 }
 
 /* The page heading grows from 640px. */

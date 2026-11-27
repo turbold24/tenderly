@@ -8,7 +8,7 @@
  */
 import type { SignalStatus } from "@/generated/prisma/enums";
 import { formatMntText } from "@/lib/format";
-import { REGISTER_BY_NAME_SIGNAL } from "@/lib/labels";
+import { REGISTER_BY_NAME_BLACKLIST, REGISTER_BY_NAME_SIGNAL } from "@/lib/labels";
 import type { Json } from "./types";
 
 export const POSSIBLY_OVERDUE_TEXT = {
@@ -44,6 +44,24 @@ export const RULE_TITLES: Record<string, string> = {
   "tender-opening-not-published": "Тендер нээсэн тухай бүртгэл олдоогүй",
   "funding-without-contract": "Санхүүжилт олгогдсон ч гэрээ олдоогүй",
   "budget-without-tender": "Төсөв батлагдсан ч тендер олдоогүй",
+  "long-evaluation": "Тендерийн үнэлгээ хуульд заасан дээд хугацаанаас урт үргэлжилсэн",
+  "short-evaluation": "Хэд хэдэн оролцогчтой тендерийг маш богино хугацаанд шалгаруулсан",
+  "contract-soon-after-notice": "Шалгаруулалтын мэдэгдлээс хойш хүлээх хугацаа дуусахаас өмнө гэрээ байгуулсан",
+  "award-notice-late": "Шалгаруулалтын мэдэгдэл хуулийн хугацаанаас хожуу нийтлэгдсэн",
+  "supplier-category-share": "Нэг нийлүүлэгч тухайн ангиллын зардлын өндөр хувийг эзэлсэн",
+  "supplier-repeat-in-category": "Нэг захиалагчаас ижил ангилалд давтан шалгарсан",
+  "funding-above-contract": "Олгогдсон санхүүжилт гэрээний дүнгээс их",
+  "supplier-blacklisted": "Гэрээ байгуулах үед гүйцэтгэгч хар жагсаалтад байсан",
+  "contract-during-complaint": "Гомдол шийдвэрлэгдээгүй байхад гэрээ байгуулсан",
+  "tender-complaint": "Тендерт гомдол гаргасан",
+  "late-document-amendment": "Тендер нээхээс хэдхэн өдрийн өмнө баримт бичгийг өөрчилсөн, хугацааг сунгаагүй",
+  "deadline-extended-repeatedly": "Тендер хүлээн авах хугацааг хэд хэдэн удаа сунгасан",
+  "evaluation-unextended-over-limit": "Үнэлгээ сунгалтгүйгээр хуулийн хугацаанаас урт үргэлжилсэн",
+  "award-notice-not-found": "Шалгаруулалтын мэдэгдлийг хайсан, олдоогүй",
+  "retender-after-valid-bids": "Шаардлага хангасан санал ирсэн тендерийг цуцалж, дахин зарласан",
+  "young-supplier": "Гүйцэтгэгч компани гэрээ байгуулахаас өмнөхөн үүсгэн байгуулагдсан",
+  "contract-supplier-changed": "Гэрээний гүйцэтгэгч өөрчлөгдсөн гэж бүртгэгдсэн",
+  "contract-extended-repeatedly": "Гэрээний хугацааг хэд хэдэн удаа сунгасан",
 };
 
 export const REASONS: Record<string, string> = {
@@ -69,6 +87,31 @@ export const REASONS: Record<string, string> = {
   too_few_contracts: "Бүртгэгдсэн гэрээ цөөн тул эзлэх хувийг тооцоогүй.",
   no_contract_amount: "Бүртгэгдсэн гэрээний нийт дүн тодорхойгүй.",
   no_progress_report: "Санхүүжилтийн гүйцэтгэлийн тайлан байхгүй.",
+  no_award_date: "Тендер шалгаруулсан огноо бүртгэгдээгүй.",
+  award_dates_inconsistent: "Шалгаруулсан огноо нээсэн огнооноос өмнө бичигдсэн.",
+  no_notice_date: "Шалгаруулалтын мэдэгдэл нийтэлсэн огноо бүртгэгдээгүй.",
+  notice_after_contract: "Мэдэгдлийн огноо гэрээний огнооноос хойш бичигдсэн.",
+  notice_before_award: "Мэдэгдлийн огноо шалгаруулсан огнооноос өмнө бичигдсэн.",
+  no_category: "Тендерийн ангилал бүртгэгдээгүй.",
+  too_few_in_category: "Энэ ангилалд бүртгэгдсэн гэрээ цөөн тул эзлэх хувийг тооцоогүй.",
+  no_paid_amount: "Олгогдсон мөнгөн дүн бүртгэгдээгүй тул нийт санхүүжилтийг тооцох боломжгүй.",
+  no_blacklist: "Хар жагсаалт бүртгэгдээгүй тул жагсаалтад байгаа эсэхийг хэлэх боломжгүй.",
+  no_supplier_register: "Гүйцэтгэгчийн улсын бүртгэлийн дугаар байхгүй. Зөвхөн нэрээр хар жагсаалттай тулгахгүй.",
+  complaints_not_searched: "Гомдлын бүртгэлийг шалгаагүй тул гомдол байгаагүй гэж үзэх боломжгүй.",
+  no_amendment_date: "Тендерийн баримт бичгийг өөрчилсөн огноо бүртгэгдээгүй.",
+  amendment_after_opening: "Баримт бичгийг өөрчилсөн огноо нээсэн огнооноос хойш бичигдсэн.",
+  no_extension_count: "Тендер хүлээн авах хугацааг хэдэн удаа сунгасан нь бүртгэгдээгүй.",
+  extension_order_unknown:
+    "Хугацааг сунгасан бүртгэл байгаа ч өөрчлөлтийн өмнө эсвэл хойно сунгасан нь тодорхойгүй тул тооцоогүй.",
+  evaluation_extension_unknown: "Үнэлгээний хугацааг сунгасан эсэх нь бүртгэгдээгүй.",
+  award_notice_not_searched: "Шалгаруулалтын мэдэгдлийг хайгаагүй тул нийтлэгдээгүй гэж үзэх боломжгүй.",
+  tender_not_awarded: "Тендер шалгарсан гэж бүртгэгдээгүй тул мэдэгдэл гарах ёстой эсэх нь тодорхойгүй.",
+  retender_unknown: "Энэ тендер дахин зарласан тендер эсэх нь бүртгэгдээгүй.",
+  original_tender_missing: "Дахин зарлахаас өмнөх анхны тендер бүртгэлд алга, эсвэл татгалзсан мөр.",
+  no_founding_date: "Компанийн үүсгэн байгуулагдсан огноо бүртгэгдээгүй.",
+  founded_after_contract: "Үүсгэн байгуулагдсан огноо гэрээний огнооноос хойш бичигдсэн.",
+  supplier_change_unknown: "Гэрээний гүйцэтгэгч өөрчлөгдсөн эсэх нь бүртгэгдээгүй.",
+  no_contract_extension_count: "Гэрээний хугацааг хэдэн удаа сунгасан нь бүртгэгдээгүй.",
   no_published_date: "Тендер зарласан огноо байхгүй.",
   too_few_same_method: "Ижил аргаар зарласан тендер цөөн тул дундажтай харьцуулаагүй.",
   too_few_bids: "Ирүүлсэн санал цөөн.",
@@ -346,6 +389,144 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
       `Санхүүжилтийн тайлан: ${numberField(inputs, "reportCount")}`,
       `Гэрээ: ${numberField(inputs, "contractCount")}`,
       `Гэрээний хайлтын төлөв: ${stringField(inputs, "contractSearchStatus")}`,
+    ];
+  },
+
+  "long-evaluation": perTender((t) => {
+    const days = numberField(t, "workingDays");
+    return days === null
+      ? "хугацаа тодорхойгүй"
+      : `нээсэн ${stringField(t, "openedAt")} → шалгаруулсан ${stringField(t, "awardedAt")}: ажлын ${days} өдөр (дээд хязгаар ${numberField(t, "limit")})`;
+  }),
+
+  "short-evaluation": perTender((t) => {
+    const days = numberField(t, "workingDays");
+    const bidders = numberField(t, "bidderCount");
+    return days === null
+      ? `оролцогч: ${bidders}`
+      : `${bidders} оролцогчтой тендерийг ажлын ${days} өдөрт шалгаруулсан`;
+  }),
+
+  "contract-soon-after-notice": perContract((c) => {
+    const days = numberField(c, "workingDays");
+    if (days === null) return "хугацааг тооцоогүй";
+    return `мэдэгдэл ${stringField(c, "noticePublishedAt")} → гэрээ ${stringField(c, "signedAt")}: ажлын ${days} өдөр < ${numberField(c, "minDays")}`;
+  }),
+
+  "award-notice-late": perTender((t) => {
+    const days = numberField(t, "workingDays");
+    return days === null
+      ? "хугацааг тооцоогүй"
+      : `шалгаруулсан ${stringField(t, "awardedAt")} → мэдэгдэл ${stringField(t, "noticePublishedAt")}: ажлын ${days} өдөр (хязгаар ${numberField(t, "limit")})`;
+  }),
+
+  "supplier-category-share": perContract((c) => {
+    const mine = stringField(c, "supplierAmountMnt");
+    const total = stringField(c, "categoryTotalMnt");
+    if (mine === null || total === null) return "эзлэх хувийг тооцоогүй";
+    return `«${stringField(c, "category")}» ангилал, ${numberField(c, "fiscalYear")} он: ${formatMntText(mine)} / ${formatMntText(total)} = ${numberField(c, "sharePercent")}% (${numberField(c, "categoryContractCount")} гэрээнээс)`;
+  }),
+
+  "supplier-repeat-in-category": perContract((c) => {
+    const count = numberField(c, "contractCount");
+    return count === null
+      ? "ангиллыг тооцоогүй"
+      : `${stringField(c, "procuringEntity")} захиалагчаас «${stringField(c, "category")}» ангилалд ${numberField(c, "fiscalYear")} онд ${count} гэрээ`;
+  }),
+
+  "supplier-blacklisted": perContract((c) => {
+    const from = stringField(c, "barredFrom");
+    if (from === null) return `улсын бүртгэлийн дугаар ${stringField(c, "supplierRegister")}: жагсаалтад алга`;
+    const until = stringField(c, "barredUntil") ?? "хугацаа заагаагүй";
+    const lines = `хар жагсаалтад ${from} - ${until}, гэрээ ${stringField(c, "signedAt")}`;
+    return isObject(c) && c.registerByName === true ? `${lines}. ${REGISTER_BY_NAME_BLACKLIST}` : lines;
+  }),
+
+  "contract-during-complaint": perContract((c) => {
+    const open = arrayField(c, "complaintsOpenWhenSigned")
+      .map((q) => `${stringField(q, "filedAt")} → ${stringField(q, "resolvedAt") ?? "шийдэгдээгүй"}`)
+      .join("; ");
+    if (open === "") return `гэрээ ${stringField(c, "signedAt")}: шийдэгдээгүй гомдол байгаагүй`;
+    return `гэрээ ${stringField(c, "signedAt")}, тухайн үед хүлээгдэж байсан гомдол: ${open}`;
+  }),
+
+  "tender-complaint": perTender((t) => {
+    const count = numberField(t, "complaintCount") ?? 0;
+    const upheld = numberField(t, "upheldCount") ?? 0;
+    return count === 0
+      ? "гомдол бүртгэгдээгүй"
+      : `гомдол ${count}${upheld > 0 ? `, үүнээс үндэслэлтэй гэж шийдвэрлэсэн ${upheld}` : ""}`;
+  }),
+
+  "late-document-amendment": perTender((t) => {
+    const days = numberField(t, "workingDays");
+    return days === null
+      ? "хугацааг тооцоогүй"
+      : `баримт бичгийг өөрчилсөн ${stringField(t, "documentsAmendedAt")} → нээсэн ${stringField(t, "openedAt")}: ажлын ${days} өдөр, хугацааг сунгаагүй`;
+  }),
+
+  "deadline-extended-repeatedly": perTender(
+    (t) => `хүлээн авах хугацааг сунгасан: ${numberField(t, "deadlineExtensionCount")} удаа`,
+  ),
+
+  "evaluation-unextended-over-limit": perTender((t) => {
+    const days = numberField(t, "workingDays");
+    if (days === null) return "хугацаа тодорхойгүй";
+    const extended = isObject(t) && t.evaluationExtended === true ? ", сунгасан" : isObject(t) && t.evaluationExtended === false ? ", сунгаагүй" : "";
+    return `нээсэн ${stringField(t, "openedAt")} → шалгаруулсан ${stringField(t, "awardedAt")}: ажлын ${days} өдөр (сунгалтгүй үеийн хязгаар ${numberField(t, "limit")})${extended}`;
+  }),
+
+  "award-notice-not-found": perTender((t) => {
+    const published = stringField(t, "noticePublishedAt");
+    if (published !== null) return `мэдэгдэл нийтлэгдсэн: ${published}`;
+    const search = stringField(t, "awardNoticeSearchStatus");
+    if (search === "FOUND") return "мэдэгдэл олдсон";
+    const awarded = stringField(t, "awardedAt");
+    const due = isObject(t) && t.notDueYet === true ? ", нийтлэх хугацаа хараахан дуусаагүй" : "";
+    return `мэдэгдлийг хайсан, олдоогүй${awarded === null ? "" : ` (шалгаруулсан ${awarded})`}${due}`;
+  }),
+
+  "retender-after-valid-bids": perTender((t) => {
+    const valid = numberField(t, "originalValidBidCount");
+    const original = stringField(t, "retenderOf");
+    if (valid === null || valid === 0) return `анхны тендер ${original}: шаардлага хангасан санал бүртгэгдээгүй`;
+    const winner = stringField(t, "winnerName");
+    const before = isObject(t) ? t.winnerBidBefore : null;
+    const tail =
+      winner === null
+        ? "дахин зарласан тендерийн шалгарсан санал тэмдэглэгдээгүй"
+        : before === true
+          ? `шалгарсан ${winner} анхны тендерт шаардлага хангаж байсан`
+          : `шалгарсан ${winner} анхны тендерийн шаардлага хангасан оролцогчдын дунд алга`;
+    return `анхны тендер ${original}: шаардлага хангасан ${valid} санал ирсэн ч дахин зарласан; ${tail}`;
+  }),
+
+  "young-supplier": perContract((c) => {
+    const years = numberField(c, "fullYears");
+    if (years === null) return "хугацааг тооцоогүй";
+    return `үүсгэн байгуулагдсан ${stringField(c, "supplierFoundedAt")} → гэрээ ${stringField(c, "signedAt")}: бүтэн ${years} жил`;
+  }),
+
+  "contract-supplier-changed": perContract((c) =>
+    isObject(c) && c.supplierChanged === true
+      ? "гэрээ байгуулснаас хойш гүйцэтгэгч өөрчлөгдсөн гэж бүртгэгдсэн"
+      : "гүйцэтгэгч өөрчлөгдөөгүй гэж бүртгэгдсэн",
+  ),
+
+  "contract-extended-repeatedly": perContract((c) => {
+    const extended = stringField(c, "extendedEndDate");
+    const dates = extended === null ? "" : ` (анхны дуусах огноо ${stringField(c, "endDate")}, сунгасан ${extended})`;
+    return `гэрээний хугацааг сунгасан: ${numberField(c, "extensionCount")} удаа${dates}`;
+  }),
+
+  "funding-above-contract"(inputs) {
+    const years = arrayField(inputs, "years").map(
+      (y) => `${numberField(y, "year")}: ${stringField(y, "paidAmountMnt") ? formatMntText(stringField(y, "paidAmountMnt")!) : "мэдээлэл алга"}`,
+    );
+    return [
+      `Гэрээний нийт дүн: ${formatMntText(stringField(inputs, "contractTotalMnt") ?? "0")}`,
+      `Олгогдсон нийт: ${formatMntText(stringField(inputs, "paidTotalMnt") ?? "0")}`,
+      `Жил бүрийн сүүлийн тайлангаар — ${years.join("; ")}`,
     ];
   },
 

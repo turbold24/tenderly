@@ -2,6 +2,6 @@
 Явцын тайлан,,,,,,,
 Нэг тайлан/явцын шинэчлэлт = нэг мөр. Хувь нь 0–100 тоо байна.,,,,,,,
 ,,,,,,,
-project_id,report_date,percent,note,source_document_id,source_page,verification_status,notes
-Projects дахь ID,"Шаардлагатай, тайлангийн огноо","Шаардлагатай, 0–100",Тайлангийн товч агуулга,"Шаардлагатай, Sources дахь ID",Хуудас/заалт байвал,PM-ийн шалгалтын төлөв,Тайлбар
-ЖИШЭЭ-P001,2026-05-30,80,ЖИШЭЭ: ажлын явц 80 хувь,ЖИШЭЭ-SRC-005,2,VERIFIED,Зохиомол жишээ
+project_id,report_date,percent,paid_amount,paid_amount_unit,year_budget_amount,year_budget_amount_unit,note,source_document_id,source_page,verification_status,notes
+Projects дахь ID,"Шаардлагатай, тайлангийн огноо","Шаардлагатай, 0–100",Тухайн огноонд олгогдсон мөнгөн дүн. Plain text форматаар. Мэдэхгүй бол хоосон.,paid_amount-ийн нэгж: MNT / THOUSAND_MNT / MILLION_MNT.,Тухайн жилийн төсөв (percent-ийн хуваарь). paid_amount бөглөсөн бол заавал.,year_budget_amount-ийн нэгж: MNT / THOUSAND_MNT / MILLION_MNT.,Тайлангийн товч агуулга,"Шаардлагатай, Sources дахь ID",Хуудас/заалт байвал,PM-ийн шалгалтын төлөв,Тайлбар
+ЖИШЭЭ-P001,2026-05-30,80,,,,,ЖИШЭЭ: ажлын явц 80 хувь,ЖИШЭЭ-SRC-005,2,VERIFIED,Зохиомол жишээ

@@ -38,11 +38,11 @@ const C = {
   text: "#0E1516",
   muted: "#4A5759",
   line: "#DCE3E4",
-  lineStrong: "#748487",
-  foundText: "#075C65",
-  gapBg: "#EEF1F7",
-  gapBorder: "#75829D",
-  gapText: "#3D4963",
+  lineStrong: "#7C898B",
+  foundText: "#00494F",
+  gapBg: "#F4F7FE",
+  gapBorder: "#6D80CE",
+  gapText: "#2E3A74",
 };
 
 const PAD = 56;

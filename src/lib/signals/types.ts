@@ -10,12 +10,14 @@
 import type {
   AmountScope,
   BidListStatus,
+  ComplaintOutcome,
   BudgetLevel,
   BudgetLineKind,
   EvaluationStatus,
   SearchStatus,
   SignalCategory,
   SignalStatus,
+  TenderStatus,
   VerificationStatus,
 } from "@/generated/prisma/enums";
 import type { IndicatorFamily } from "./config";
@@ -35,6 +37,10 @@ export type BudgetLineFact = {
 
 export type BidFact = {
   supplierName: string;
+  /** Supplier identity key (lib/suppliers.ts): the register, or the folded name. */
+  supplierKey: string;
+  /** The name with its legal form and spacing folded away, for a cautious "same company?". */
+  supplierSimilarKey: string;
   priceMnt: bigint | null;
   evaluationStatus: EvaluationStatus;
   isWinner: boolean;
@@ -43,6 +49,10 @@ export type BidFact = {
 
 export type TenderFact = {
   id: string;
+  /** Who is buying; the grouping key of the indicators that compare one buyer's contracts. */
+  procuringEntity: string;
+  /** What is being bought, as the source words it. Null = not known. */
+  category: string | null;
   budgetAmountMnt: bigint | null;
   bidListStatus: BidListStatus;
   reportedBidderCount: number | null;
@@ -50,9 +60,36 @@ export type TenderFact = {
   method: string | null;
   publishedAt: Date | null;
   openedAt: Date | null;
+  /** When the evaluation ended and a winner was chosen. Null = not known. */
+  awardedAt: Date | null;
+  /** When the award notice was published. Null = not known, never "not published". */
+  awardNoticePublishedAt: Date | null;
+  /** Whether the complaints register was checked for this tender. */
+  complaintSearchStatus: SearchStatus;
+  status: TenderStatus;
+  /** Times the bid deadline was moved later. Null = not known; 0 = checked, never. */
+  deadlineExtensionCount: number | null;
+  /** When the tender documents were last changed. Null = not known. */
+  documentsAmendedAt: Date | null;
+  /** Whether the evaluation period was formally extended. Null = not known. */
+  evaluationExtended: boolean | null;
+  /** Whether anyone looked for the award notice. */
+  awardNoticeSearchStatus: SearchStatus;
+  /** The cancelled tender this one re-announces, in the same project. */
+  retenderOfId: string | null;
   sourceDocumentId: string;
   verificationStatus: VerificationStatus;
   bids: BidFact[];
+  complaints: ComplaintFact[];
+};
+
+export type ComplaintFact = {
+  filedAt: Date;
+  /** Null while the complaint is still open. */
+  resolvedAt: Date | null;
+  outcome: ComplaintOutcome;
+  sourceDocumentId: string;
+  sourcePage: string | null;
 };
 
 export type ContractFact = {
@@ -60,11 +97,21 @@ export type ContractFact = {
   supplierName: string;
   /** Supplier identity key (lib/suppliers.ts): the register, or the folded name. */
   supplierKey: string;
+  /** The company's register number, where a document gives one. */
+  supplierRegister: string | null;
+  /** True when that register was looked up in the registry by the company's name. */
+  registerByName: boolean;
   amountMnt: bigint;
   signedAt: Date | null;
   startDate: Date | null;
   endDate: Date | null;
   extendedEndDate: Date | null;
+  /** Times the end date was moved later. Null = not known. */
+  extensionCount: number | null;
+  /** Whether the contract passed to a different company. Null = not known. */
+  supplierChanged: boolean | null;
+  /** When the supplier was founded, from the state registry. Null = not known. */
+  supplierFoundedAt: Date | null;
   handedOverAt: Date | null;
   sourceDocumentId: string;
   sourcePage: string | null;
@@ -75,6 +122,15 @@ export type ProgressFact = {
   reportDate: Date;
   /** percent > 0: some of the year's budget had been paid by reportDate. */
   fundsPaid: boolean;
+  /**
+   * Money paid by reportDate, in whole MNT, cumulative within its calendar
+   * year. Null until the sheet has the column. Rules must never add two
+   * reports of the same year together: the later one already contains the
+   * earlier.
+   */
+  paidAmountMnt: bigint | null;
+  /** That year's budget, the denominator of the percent. Null = not known. */
+  yearBudgetAmountMnt: bigint | null;
   sourceDocumentId: string;
   sourcePage: string | null;
   verificationStatus: VerificationStatus;
@@ -82,6 +138,7 @@ export type ProgressFact = {
 
 export type ProjectFacts = {
   projectId: string;
+  fiscalYear: number;
   budgetLines: BudgetLineFact[];
   tenders: TenderFact[];
   contracts: ContractFact[];
@@ -105,10 +162,38 @@ export type Corpus = {
   biddingWindow: Map<string, { median: number; count: number }>;
   /** Every contract in the dataset by supplier key, in the order they were signed. */
   contractsBySupplier: Map<string, CorpusContract[]>;
+  /**
+   * Every contract by `categoryYearKey(category, fiscalYear)`. Contracts
+   * whose tender records no category are in no group: an unnamed category
+   * is not a category of its own.
+   */
+  contractsByCategoryYear: Map<string, CorpusContract[]>;
+  /**
+   * The published procurement blacklist by register number. `held` says
+   * whether we have the list at all: without it, absence from this map means
+   * nothing, and the blacklist rule must not decide.
+   */
+  blacklist: { held: boolean; byRegister: Map<string, BlacklistFact[]> };
+};
+
+export type BlacklistFact = {
+  supplierRegister: string;
+  supplierName: string;
+  startsAt: Date;
+  /** Null when the published list gives no end date; the bar is then open-ended. */
+  endsAt: Date | null;
+  reason: string | null;
+  sourceDocumentId: string;
+  sourcePage: string | null;
 };
 
 export type CorpusContract = {
   projectId: string;
+  supplierKey: string;
+  /** From the tender it names; null when unlinked or the tender has none. */
+  category: string | null;
+  procuringEntity: string | null;
+  fiscalYear: number;
   amountMnt: bigint;
   signedAt: Date | null;
   endDate: Date | null;
@@ -119,11 +204,21 @@ export type CorpusContract = {
   verificationStatus: VerificationStatus;
 };
 
-export const EMPTY_CORPUS: Corpus = { biddingWindow: new Map(), contractsBySupplier: new Map() };
+export const EMPTY_CORPUS: Corpus = {
+  biddingWindow: new Map(),
+  contractsBySupplier: new Map(),
+  contractsByCategoryYear: new Map(),
+  blacklist: { held: false, byRegister: new Map() },
+};
+
+/** Case and spacing folded, so "Замын ажил" and "замын  ажил" are one category. */
+export function categoryYearKey(category: string, fiscalYear: number): string {
+  return `${category.toLowerCase().replace(/\s+/g, " ").trim()}|${fiscalYear}`;
+}
 
 /** A row a rule's result rests on, so the UI can link its source. */
 export type Evidence = {
-  table: "budget_lines" | "tenders" | "contracts" | "progress_reports";
+  table: "budget_lines" | "tenders" | "contracts" | "progress_reports" | "complaints" | "blacklist";
   /** Human-readable pointer to the row: a tender ID, a date, a supplier. */
   ref: string;
   sourceDocumentId: string;

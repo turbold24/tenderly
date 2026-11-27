@@ -12,7 +12,7 @@ import { parseArgs } from "node:util";
 import { type CliEnv, type CliIo, EXIT, runImportCli } from "@/lib/import/cli";
 import { formatIssue, sortIssues } from "@/lib/import/errors";
 import { validateDatasetDir } from "@/lib/import/read";
-import { SHEET_TAB, TABLE_NAMES, type TableName, fileNameOf } from "@/lib/import/tables";
+import { OPTIONAL_TABLES, SHEET_TAB, TABLE_NAMES, type TableName, fileNameOf } from "@/lib/import/tables";
 import { FILE_ORDER } from "@/lib/import/validate";
 import { type FetchLike, createSheetsClient, fetchAccessToken, parseServiceAccount } from "./google";
 import { DEFAULT_ERRORS_TAB, type SyncOutcome, buildReportRows } from "./report";
@@ -98,19 +98,26 @@ export async function runSyncCli(
     const byTitle = new Map(tabs.map((t) => [t.title, t.sheetId]));
     errorsTabExists = byTitle.has(errorsTab);
 
-    const missing = TABLE_NAMES.filter((t) => !byTitle.has(SHEET_TAB[t]));
+    // An optional tab the sheet does not have yet is skipped, not an error;
+    // the importer reads a missing file as a tab with no rows.
+    const present = TABLE_NAMES.filter((t) => byTitle.has(SHEET_TAB[t]));
+    const missing = TABLE_NAMES.filter((t) => !byTitle.has(SHEET_TAB[t]) && !OPTIONAL_TABLES.has(t));
     if (missing.length > 0) {
       io.err(`The sheet has no tab named: ${missing.map((t) => SHEET_TAB[t]).join(", ")}. Tab names must not be changed.`);
       return SYNC_EXIT.pullFailed;
     }
-    const values = await client.readTabs(TABLE_NAMES.map((t) => SHEET_TAB[t]));
+    const values = await client.readTabs(present.map((t) => SHEET_TAB[t]));
     await mkdir(outDir, { recursive: true });
-    for (const [i, table] of TABLE_NAMES.entries()) {
+    for (const [i, table] of present.entries()) {
       tabValues[table] = values[i] ?? [];
       sheetIds[table] = byTitle.get(SHEET_TAB[table]);
       await writeFile(path.join(outDir, fileNameOf(table)), toCsv(tabValues[table]), "utf8");
     }
-    io.out(`Pulled ${TABLE_NAMES.length} tabs from the sheet into ${outDir}.`);
+    const skipped = TABLE_NAMES.filter((t) => !byTitle.has(SHEET_TAB[t]));
+    io.out(
+      `Pulled ${present.length} tabs from the sheet into ${outDir}.` +
+        (skipped.length > 0 ? ` The sheet has no ${skipped.map((t) => SHEET_TAB[t]).join(", ")} tab yet; read as empty.` : ""),
+    );
   } catch (error) {
     io.err("Could not read the Google Sheet; nothing was imported.");
     io.err(error instanceof Error ? error.message : String(error));

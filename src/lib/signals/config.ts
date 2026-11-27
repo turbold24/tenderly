@@ -65,6 +65,39 @@ export const SIGNAL_CONFIG = {
   contractToBudgetPercent: { high: 98, medium: 95 },
   /** G1.9: months from the budget decision with no tender recorded. */
   tenderDelayMonths: 6,
+
+  // --------------------------- indicators the new sheet columns unlock
+
+  /** A3.3: working days from the opening to the award, extensions included. */
+  maxEvaluationWorkingDays: 30,
+  /** A3.4: an evaluation this short, with at least minBidders bidders. */
+  shortEvaluation: { high: 1, medium: 2, minBidders: 3 },
+  /** A4.1: working days the law leaves between the award notice and the contract. */
+  minDaysNoticeToContract: 6,
+  /** G1.5: working days from the award to publishing the notice. */
+  maxDaysAwardToNotice: 5,
+  /** D3.3: a supplier's share of one category's contract spend in one year, in percent. */
+  categorySharePercent: { high: 50, medium: 30, minContracts: 3 },
+  /** D3.4: contracts one buyer gave one supplier in one category in one year. */
+  repeatInCategory: { high: 3, medium: 2 },
+
+  // ------------------------- indicators the two new sheet tabs unlock
+
+  /** G1.8: complaints about one tender. One upheld complaint scores 1 on its own. */
+  complaintCount: { high: 2, medium: 1 },
+
+  // ------------- indicators the amendment and registry columns unlock
+
+  /** A2.2: working days from the last change of the tender documents to the opening, with no extension. */
+  lateAmendmentWorkingDays: { high: 3, medium: 5 },
+  /** A2.4: times the bid deadline was moved later. */
+  deadlineExtensions: { high: 3, medium: 2 },
+  /** A3.2: working days from the opening to the award where the evaluation was not extended (24.1). */
+  maxEvaluationWorkingDaysUnextended: 15,
+  /** D3.1: full years from the supplier's founding to the contract; below `high` scores 1, below `medium` 0.5. */
+  youngSupplierYears: { high: 1, medium: 3 },
+  /** F1.2: times a contract's end date was moved later. */
+  contractExtensions: { high: 3, medium: 2 },
 } as const;
 
 /**

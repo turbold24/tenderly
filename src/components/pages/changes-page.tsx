@@ -7,6 +7,8 @@ import { getImportChanges, getLatestImportRun } from "@/lib/data/queries";
 import { type District, getDistrict, scopeLabel } from "@/lib/districts";
 import { formatDate, formatMnt } from "@/lib/format";
 import { DISCLAIMER, WHATS_NEW } from "@/lib/labels";
+import { NO_LEVEL } from "@/lib/import/changes";
+import { RISK_LEVELS } from "@/lib/signals/config";
 import { RULE_TITLES } from "@/lib/signals/messages";
 import { RULES } from "@/lib/signals/rules";
 
@@ -17,8 +19,15 @@ const stamp = (run: { asOfDate: Date; importedAt: Date }) => `${formatDate(run.a
 
 const EMPTY = "m-0 rounded-xl border border-line bg-surface p-4 text-fg-muted shadow-card sm:p-6";
 
-/** What the entry points at, after its kind: a supplier and amount, a tender code, a rule's title. */
+/** "MEDIUM>HIGH" as "Дунд → Өндөр", in the words the index card uses. */
+function levelChange(ref: string): string {
+  const label = (key: string) => (key === NO_LEVEL ? WHATS_NEW.noLevel : (RISK_LEVELS.find((l) => l.key === key)?.label ?? key));
+  return ref.split(">").map(label).join(" → ");
+}
+
+/** What the entry points at, after its kind: a supplier and amount, a tender code, a rule's title, two levels. */
 function detail(line: ChangeLine): string | null {
+  if (line.kind === "RISK_LEVEL_CHANGED") return line.ref ? levelChange(line.ref) : null;
   const isSignal = line.kind === "SIGNAL_FIRED" || line.kind === "SIGNAL_CLEARED";
   const ref = isSignal && line.ref ? (RULE_TITLES[line.ref] ?? line.ref) : line.ref;
   const parts = [ref, line.amountMnt === null ? null : formatMnt(line.amountMnt)].filter((p) => p !== null);
@@ -33,7 +42,7 @@ export async function ChangesPage({ district }: { district?: District }) {
   const [rows, run] = await Promise.all([getImportChanges(district?.code), getLatestImportRun()]);
   const groups = groupChanges(rows);
   const latestUnchanged = run && groups[0]?.importedAt.getTime() !== run.ranAt.getTime();
-  const hasSignal = rows.changes.some((c) => c.kind === "SIGNAL_FIRED");
+  const hasSignal = rows.changes.some((c) => c.kind === "SIGNAL_FIRED" || c.kind === "RISK_LEVEL_CHANGED");
 
   return (
     <div className="grid gap-8">

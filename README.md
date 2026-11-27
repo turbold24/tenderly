@@ -173,30 +173,144 @@ them; `src/lib/signals/score.ts` is the formula.
 | Critical override | one of the six "Чухал дохио" indicators scoring 1 lifts the level to at least "Өндөр" |
 | Levels | 0-19.9 Бага · 20-39.9 Дунд · 40-59.9 Өндөр · 60-100 Маш өндөр |
 
-**17 of the 55 are computed today**; the rest say on `/ersdel` what they
-would need. Fourteen rules were added for them (`rules.ts`, "Workbook
-indicators"): A1.3, A4.3, A5.1, B1.3, C1.1, C1.4, D2.2, D3.2, D3.6, E1.1,
-G1.2, G1.3, G1.6 and G1.9. Four rules that existed already score A1.1, A4.3,
-C1.3 and E1.2. The four data-gap rules of the spec and
-`weak-competition-near-budget` score nothing: the last is C1.1 and E1.1
+**35 of the 55 are computed today**; the rest say on `/ersdel` what they
+would need. Thirty-two rules were added for them (`rules.ts`, "Workbook
+indicators", "Indicators the new sheet columns unlock", "Indicators the
+Complaints and Blacklist tabs unlock" and "Indicators the amendment and
+registry columns unlock"): A1.3, A2.2, A2.4, A3.2, A3.3, A3.4, A4.1, A4.2,
+A4.3, A5.1, B1.3, C1.1, C1.4, C1.5, D1.1, D2.2, D3.1, D3.2, D3.3, D3.4,
+D3.6, E1.1, E1.3, F1.1, F1.2, G1.2, G1.3, G1.4, G1.5, G1.6, G1.8 and G1.9.
+Four rules that existed
+already score A1.1, A4.3, C1.3 and E1.2. The four data-gap rules of the spec
+and `weak-competition-near-budget` score nothing: the last is C1.1 and E1.1
 together, which the workbook scores apart, and counting it too would weigh
 the same facts twice.
 
+Fifteen of those indicators rest on columns added to the sheet on
+2026-11-27 (see "Sheet columns for the index" below). Until the Google Sheet
+has them every cell reads as blank and those fifteen return "Тооцох
+боломжгүй"; the sample data exercises them. Category F (contract changes)
+had no computable indicator before the second batch of columns; it now has
+both of its two.
+
 Two things to know before reading an index:
 
-- **Coverage** is the covered indicators over the 17 a rule can score, and it
+- **Coverage** is the covered indicators over the 35 a rule can score, and it
   is always shown beside the number. Below `MIN_INDEX_COVERAGE` (40%) the
   number is not shown at all: resting on two or three indicators it would
   read as a finding rather than a measurement. The categories and the
   signals are still listed.
-- **The critical override cannot fire yet.** Five of the six critical
-  indicators need a blacklist, a complaints register or company ownership
-  data, and the sixth needs an award-notice date. Until then the override is
-  inert, and `/ersdel` says so.
+- **The critical override works, for two of the six.** D1.1 (the winner was
+  on the blacklist) and A4.2 (signed while a complaint was open) are
+  computed; either scoring 1 lifts a project to at least "Өндөр" whatever
+  the index says, and the card names the indicator that did it. The level
+  shows even where the coverage floor withholds the number, because a
+  blacklisted supplier does not depend on how much else we know. The other
+  four need court records or company ownership data — see "Category D and
+  personal data" below.
 
 `short-bidding-window` now uses the law's own minimums (15 / 21 / 5 working
 days) as the workbook writes them, instead of one working day less; its rule
 version went to 3, so a re-import is needed for it to take effect.
+
+### Sheet tabs for the index
+
+Two optional tabs were added on 2026-11-27 (`OPTIONAL_TABLES` in
+`src/lib/import/tables.ts`): a directory without the file, and a sheet
+without the tab, both read as a tab with no rows, so nothing breaks before
+the team creates them. `pnpm run sync` skips a tab the sheet does not have
+and says so.
+
+| Tab | Holds | Unlocks |
+| --- | ----- | ------- |
+| `Complaints` | one row per complaint about a tender: when it was filed, when it was decided, and how | A4.2 contract signed while a complaint was open (**critical**), G1.8 complaints lodged |
+| `Blacklist` | the published procurement blacklist: register, name, the period barred | D1.1 the winner was barred when it signed (**critical**) |
+
+Two guards sit in the rules rather than the data:
+
+- A contract is matched against the blacklist **on the register number
+  only**. A supplier known by name alone is never matched: a wrong match
+  would say a real company was barred, and no name comparison is good enough
+  to claim that. Where the register itself was looked up in the registry by
+  name, the card says so before the finding.
+- `Tenders.complaint_search_status` (`NOT_SEARCHED`, `SEARCHED_NOT_FOUND`,
+  `FOUND`) says whether anyone checked the complaints register for that
+  tender. Until it says so, A4.2 and G1.8 are not computed: no complaint on
+  record is not the same as no complaint. The importer refuses a tender
+  marked `FOUND` with no complaint row, and one marked `SEARCHED_NOT_FOUND`
+  that has them.
+
+### Category D and personal data
+
+Four of the workbook's D indicators — D1.3 (convictions), D2.1 (bidders
+sharing a director or owner), D2.4 (the consultant who wrote the
+specification) and D2.5 (a winner connected to an official) — need records
+about **named individuals**. The data model holds nothing about private
+individuals today, the submission form is built to keep it that way, and the
+importer rejects anything that looks like a personal register number
+(`src/lib/import/fields.ts`). Building them reverses that, so they are left
+as `needs-data` with that reason on `/ersdel`; it is a decision for the team,
+not a coding task. D1.2 (tax and social-insurance debt) and G1.1 (the
+procurement plan) are about organisations but need datasets we do not have.
+
+### Sheet columns for the index
+
+Seven columns were added to the importer on 2026-11-27, all optional
+(`OPTIONAL_COLUMNS` in `src/lib/import/schemas.ts`): a tab without them is
+read as if every cell were blank, so nothing breaks before the team fills
+them in. [docs/sheets.md](docs/sheets.md) is the contract;
+`data/template/README.md` records that the live Google Sheet does not have
+them yet.
+
+| Tab | Column | Unlocks |
+| --- | ------ | ------- |
+| `Tenders` | `awarded_at` | A3.3 evaluation longer than 30 working days, A3.4 evaluation of one or two days |
+| `Tenders` | `award_notice_published_at` | A4.1 contract signed inside the standstill, G1.5 notice published late |
+| `Tenders` | `category` | D3.3 one supplier's share of a category, D3.4 repeat awards in a category |
+| `Progress` | `paid_amount`, `paid_amount_unit`, `year_budget_amount`, `year_budget_amount_unit` | E1.3 financing above the contract |
+
+The importer refuses `awarded_at` before `opened_at`, and
+`award_notice_published_at` before `awarded_at`. `paid_amount` without
+`year_budget_amount` is refused too: a figure with no denominator cannot be
+checked against the row's percent.
+
+Eight more followed the same day, for the indicators about changes to a
+tender or a contract and about the company's age:
+
+| Tab | Column | Unlocks |
+| --- | ------ | ------- |
+| `Tenders` | `deadline_extension_count` | A2.4 bid deadline extended two or more times; also needed by A2.2 |
+| `Tenders` | `documents_amended_at` | A2.2 documents changed within five working days of the opening, deadline not moved |
+| `Tenders` | `evaluation_extended` | A3.2 evaluation over 15 working days with no extension |
+| `Tenders` | `award_notice_search_status` | G1.4 award notice looked for and not found |
+| `Tenders` | `retender_of` | C1.5 cancelled and re-announced although a qualifying bid had come |
+| `Contracts` | `extension_count` | F1.2 contract extended two or more times |
+| `Contracts` | `supplier_changed` | F1.1 contract passed to another company |
+| `Contracts` | `supplier_founded_at` | D3.1 supplier founded less than three years before signing |
+
+Three things these rules will not do:
+
+- **Read a blank as "no".** `0` extensions and `FALSE` are findings somebody
+  made; a blank cell is NOT_COMPUTABLE. The two TRUE/FALSE columns are
+  dropdowns that may be blank, never checkboxes.
+- **Treat a blank notice date as an unpublished notice.** Only
+  `award_notice_search_status = SEARCHED_NOT_FOUND` fires G1.4, and not
+  while the notice is still inside the five working days the law gives.
+- **Guess the order of events.** A2.2 is decided only where the deadline is
+  known never to have moved; with an extension on record we cannot tell
+  whether it came before or after the change to the documents.
+
+Two limits worth knowing. C1.5 can only fire or stay uncomputed: a tender
+with no `retender_of` is not known to be a first announcement, so it never
+scores 0 on that indicator. And D3.1 is about the company's age only — a
+founding date is recorded for a supplier identified by its register number,
+and nothing about its founders or directors is stored (see "Category D and
+personal data").
+
+`src/lib/funding.ts` now prefers the two Progress amount columns and falls
+back to reading the Shilen Dans sentence out of `note` only while they are
+blank, so the dependency on that exact wording (open question 8) ends as
+soon as the sheet is filled in.
 
 The 7-day threshold is a default that has not been agreed with the PM or
 checked against the procurement law.
@@ -243,12 +357,16 @@ top (`src/components/data-tabs.tsx`).
   first, grouped by project. The date in the notice bar links to it. An
   entry is a new project, a removed project, a new budget line, tender,
   contract or financing report on a project that was already there, a
-  handover date recorded on an existing contract, or a signal that started
-  or stopped firing (`src/lib/import/changes.ts`). A new project is one
+  handover date recorded on an existing contract, a signal that started
+  or stopped firing, or a risk level that moved
+  (`src/lib/import/changes.ts`). A new project is one
   entry; its rows are not listed again. Corrections to an existing row (an
   amount, a supplier name's case or spacing) are not entries, `REJECTED`
   rows never appear, and a signal is compared only with the same version of
-  its rule, so adding or rewriting a rule does not fill the list. A signal
+  its rule, so adding or rewriting a rule does not fill the list. A risk
+  level is compared the same way: only with a level the same rules, weights
+  and bands produced, and an import from before the index was stored has
+  nothing to compare with. A signal
   can fire with no change in the sheet, because a date passed. The page
   shows the last 20 imports that changed something.
 
@@ -411,6 +529,8 @@ What the import does (`scripts/import.ts`, code in `src/lib/import/`):
 5. Computes the signals (`src/lib/signals/`) for every project with the same
    `asOfDate` and writes them in the same transaction, then prints how many
    fired, did not fire, could not be computed, and rest on UNVERIFIED rows.
+   Each project's risk index is stored beside them (`ProjectRiskIndex`) with
+   a fingerprint of the rules, weights and bands that produced it.
 6. Compares the data and signals with what was there before and adds the
    differences to `ImportChange` in the same transaction (the `/shinechlel`
    page). This is the one table an import never clears. The first import
@@ -791,13 +911,13 @@ Open questions for the team, with the default currently implemented:
    a CSV download uses the displayed value (with `#,##0`, `158.5` would have
    been exported as `159`). If someone reformats them, decimals can be lost
    again without any import error.
-8. A financing report's paid amount and the year's budget have no columns
-   of their own. The project page reads them from the row's `note`, only in
-   the exact Shilen Dans sentence ("…тухайн жилийн төсөв X₮-өөс Y₮
-   олгогдсон.") and only when Y / X matches the stored percent
-   (`src/lib/funding.ts`). Any other wording shows "мэдээлэл алга" for both
-   and the note as written. Two typed columns on the Progress tab would
-   remove this dependency on wording.
+8. A financing report's paid amount and the year's budget now have columns
+   of their own (`paid_amount`, `year_budget_amount`), but **the live Google
+   Sheet does not have them yet**. Until it does, the project page keeps
+   reading them from the row's `note`, only in the exact Shilen Dans
+   sentence ("…тухайн жилийн төсөв X₮-өөс Y₮ олгогдсон.") and only when
+   Y / X matches the stored percent (`src/lib/funding.ts`). Any other
+   wording shows "мэдээлэл алга" for both and the note as written.
 9. The national map promises every aimag, but nothing below the map is
    built for one: no aimag page, no soum level, and the importer knows only
    the nine district codes (see "Scope"). How aimag and soum projects are

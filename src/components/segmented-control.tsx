@@ -1,5 +1,5 @@
 /**
- * The segmented control: two to four choices in one bordered box, the chosen one filled with the brand tint.
+ * The segmented control: two to four choices on one muted track, the chosen one a raised white thumb.
  * It switches the view of what is beside or below it; it is not navigation and not a filter.
  *
  * Three ways in, one look:
@@ -10,11 +10,11 @@
  */
 import type { LucideIcon } from "lucide-react";
 
-export const SEGMENTED_LIST = "inline-flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-line bg-surface p-1";
+export const SEGMENTED_LIST = "inline-flex w-fit max-w-full flex-wrap gap-0.5 rounded-xl bg-surface-muted p-1";
 
 export const SEGMENTED_ITEM =
-  "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-3 font-[inherit] text-small font-medium text-fg-muted hover:bg-surface-muted hover:text-fg " +
-  "aria-selected:bg-brand-soft aria-selected:font-semibold aria-selected:text-link aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-link";
+  "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-3.5 font-[inherit] text-small font-medium text-fg-muted hover:text-fg " +
+  "aria-selected:bg-surface aria-selected:font-semibold aria-selected:text-fg aria-selected:shadow-card aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-fg aria-pressed:shadow-card";
 
 export function SegmentedControl<K extends string>({ label, value, onChange, options }: {
   /** Names the group for assistive technology. */

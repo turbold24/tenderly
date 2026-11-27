@@ -94,6 +94,10 @@ export const REGISTER_BY_NAME_SHORT = "нэрээр тулгасан";
 export const REGISTER_BY_NAME_SIGNAL =
   "Гэрээнүүдийг регистрийн дугаараар нэгтгэсэн. Дугаарыг улсын бүртгэлийн мэдээллээс компанийн нэрээр нь тулгаж авсан.";
 
+/** The same, as a line of the blacklist signal, where the match matters most. */
+export const REGISTER_BY_NAME_BLACKLIST =
+  "Анхаар: гүйцэтгэгчийн регистрийн дугаарыг гэрээнд бичээгүй, улсын бүртгэлээс компанийн нэрээр тулгасан. Хар жагсаалттай тулгалт энэ дугаарт тулгуурласан.";
+
 /**
  * The assistant panel (components/chat). Wording still to be reviewed by the
  * team, like the rest of this file.
@@ -195,7 +199,7 @@ export const WHATS_NEW = {
   title: "Шинэчлэл",
   intro: "Өгөгдлийг шинэчлэх бүрд өмнөх хувилбартай харьцуулахад юу нэмэгдэж, өөрчлөгдсөнийг шинээс нь эхлэн жагсаав.",
   caution:
-    "Энд шинээр бүртгэгдсэн мөр, дохионы өөрчлөлт л гарна. Байсан мөрийн засвар болон «Татгалзсан» мөр орохгүй. «Бүртгэгдсэн» гэдэг нь энэ сайтад орсон өдрийг хэлнэ, баримт гарсан өдрийг биш.",
+    "Энд шинээр бүртгэгдсэн мөр, дохионы болон эрсдэлийн түвшний өөрчлөлт л гарна. Түвшнийг зөвхөн ижил дүрэм, жингээр тооцсон хоёр шинэчлэлийн хооронд харьцуулна. Байсан мөрийн засвар болон «Татгалзсан» мөр орохгүй. «Бүртгэгдсэн» гэдэг нь энэ сайтад орсон өдрийг хэлнэ, баримт гарсан өдрийг биш.",
   kinds: {
     PROJECT_ADDED: "Шинэ төсөл нэмэгдсэн",
     PROJECT_REMOVED: "Төсөл жагсаалтаас хасагдсан",
@@ -206,7 +210,10 @@ export const WHATS_NEW = {
     PROGRESS_REPORT_ADDED: "Санхүүжилтийн гүйцэтгэлийн тайлан нэмэгдсэн",
     SIGNAL_FIRED: "Дохио гарсан",
     SIGNAL_CLEARED: "Дохио гарахаа больсон",
+    RISK_LEVEL_CHANGED: "Эрсдэлийн түвшин өөрчлөгдсөн",
   },
+  /** A project with no level: the index was withheld for low coverage and no critical indicator fired. */
+  noLevel: "тооцоогүй",
   count: (n: number) => `${n} өөрчлөлт`,
   /** The newest import, when it changed nothing. */
   unchanged: (date: string) => `Сүүлийн шинэчлэл (${date}): өмнөхөөс өөрчлөгдсөн зүйл алга.`,

@@ -10,18 +10,21 @@
 import { formatIsoDate } from "@/lib/dates";
 import type { SignalStatus } from "@/generated/prisma/enums";
 import { SIGNAL_CONFIG } from "./config";
-import type {
-  BudgetLineFact,
-  ContractFact,
-  Corpus,
-  CorpusContract,
-  Evidence,
-  Json,
-  ProgressFact,
-  ProjectFacts,
-  Rule,
-  RuleOutcome,
-  TenderFact,
+import {
+  type BlacklistFact,
+  type BudgetLineFact,
+  categoryYearKey,
+  type ComplaintFact,
+  type ContractFact,
+  type Corpus,
+  type CorpusContract,
+  type Evidence,
+  type Json,
+  type ProgressFact,
+  type ProjectFacts,
+  type Rule,
+  type RuleOutcome,
+  type TenderFact,
 } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -1334,6 +1337,1096 @@ export const budgetWithoutTender: Rule = {
   },
 };
 
+
+// ========================================================================
+// Indicators the new sheet columns unlock (rules 23-29)
+//
+// awarded_at, award_notice_published_at and category on Tenders;
+// paid_amount and year_budget_amount on Progress. Every one of these
+// columns may be missing from the sheet, in which case it reads as blank
+// and these rules return NOT_COMPUTABLE — never a guess.
+// ========================================================================
+
+/** The tender a contract names, within this project. */
+function tenderOf(facts: ProjectFacts, contract: ContractFact): TenderFact | null {
+  if (contract.tenderId === null) return null;
+  return facts.tenders.find((t) => t.id === contract.tenderId) ?? null;
+}
+
+/**
+ * The contracts and the tenders they name, without duplicates. A rule that
+ * reads a tender's fields through a contract rests on both rows, so both
+ * belong in its evidence: otherwise an UNVERIFIED tender could change the
+ * result with nothing for the page to link.
+ */
+function contractAndTenderEvidence(facts: ProjectFacts): Evidence[] {
+  const tenders = new Map<string, TenderFact>();
+  for (const c of facts.contracts) {
+    const t = tenderOf(facts, c);
+    if (t !== null) tenders.set(t.id, t);
+  }
+  return [...facts.contracts.map(contractEvidence), ...[...tenders.values()].map(tenderEvidence)];
+}
+
+// ------------------------------------------------------------------ A3.3
+
+/**
+ * long-evaluation (ATTENTION), per tender: more working days from the
+ * opening to the award than the law allows even with an extension (24.3).
+ * The shorter limit of 24.1 is a separate indicator (A3.2) and needs the
+ * extension records we do not hold, so only this one is computed.
+ */
+export const longEvaluation: Rule = {
+  id: "long-evaluation",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A3.3", family: "A", weight: 2, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 24.3" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const limit = SIGNAL_CONFIG.maxEvaluationWorkingDays;
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (t.openedAt === null || t.awardedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_award_date";
+      } else if (t.awardedAt.getTime() < t.openedAt.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "award_dates_inconsistent";
+      } else {
+        days = workingDaysBetween(t.openedAt, t.awardedAt);
+        status = days > limit ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: { tenderId: t.id, openedAt: iso(t.openedAt), awardedAt: iso(t.awardedAt), workingDays: days, limit, status, reason },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { tenders: items.map((i) => i.inputs) }, evidence: facts.tenders.map(tenderEvidence) };
+  },
+};
+
+// ------------------------------------------------------------------ A3.4
+
+/**
+ * short-evaluation (ATTENTION), per tender: at least minBidders took part
+ * and the winner was chosen within a working day or two of the opening.
+ * Judging several bids that fast is worth a look, not a breach.
+ */
+export const shortEvaluation: Rule = {
+  id: "short-evaluation",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A3.4", family: "A", weight: 1, critical: false, kind: "RISK", legalBasis: "IMF WP/22/94" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const { high, medium, minBidders } = SIGNAL_CONFIG.shortEvaluation;
+    const items = facts.tenders.map((t) => {
+      const bidders = t.reportedBidderCount ?? (t.bidListStatus === "COMPLETE" ? t.bids.length : null);
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (t.openedAt === null || t.awardedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_award_date";
+      } else if (t.awardedAt.getTime() < t.openedAt.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "award_dates_inconsistent";
+      } else if (bidders === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "bidder_count_unknown";
+      } else if (bidders < minBidders) {
+        // Judging one or two bids quickly says nothing.
+        status = "NOT_FIRED";
+      } else {
+        days = workingDaysBetween(t.openedAt, t.awardedAt);
+        status = days <= medium ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        score: (days !== null && days <= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: { tenderId: t.id, bidderCount: bidders, workingDays: days, status, reason },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { tenders: items.map((i) => i.inputs) },
+      evidence: facts.tenders.map(tenderEvidence),
+    };
+  },
+};
+
+// ------------------------------------------------------------------ A4.1
+
+/**
+ * contract-soon-after-notice (ATTENTION), per contract: signed before the
+ * standstill of 30.1 had run from the award notice. The law excepts a
+ * single-bidder tender and a directly awarded contract, so neither fires
+ * here.
+ */
+export const contractSoonAfterNotice: Rule = {
+  id: "contract-soon-after-notice",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A4.1", family: "A", weight: 2, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 30.1, 30.2" },
+  evaluate(facts) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const minDays = SIGNAL_CONFIG.minDaysNoticeToContract;
+    const items = facts.contracts.map((c) => {
+      const tender = tenderOf(facts, c);
+      const notice = tender?.awardNoticePublishedAt ?? null;
+      const bidders = tender === null ? null : (tender.reportedBidderCount ?? (tender.bidListStatus === "COMPLETE" ? tender.bids.length : null));
+      const direct = (tender?.method ?? "").toLowerCase().includes("шууд гэрээ");
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (tender === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_tender_link";
+      } else if (notice === null || c.signedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_notice_date";
+      } else if (c.signedAt.getTime() < notice.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "notice_after_contract";
+      } else if (direct || bidders === 1) {
+        // The standstill does not apply to these (30.2).
+        status = "NOT_FIRED";
+      } else {
+        days = workingDaysBetween(notice, c.signedAt);
+        status = days < minDays ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          tenderId: c.tenderId,
+          supplierName: c.supplierName,
+          noticePublishedAt: iso(notice),
+          signedAt: iso(c.signedAt),
+          workingDays: days,
+          minDays,
+          exempt: direct || bidders === 1,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { contracts: items.map((i) => i.inputs) }, evidence: contractAndTenderEvidence(facts) };
+  },
+};
+
+// ------------------------------------------------------------------ G1.5
+
+/**
+ * award-notice-late (DATA_GAP), per tender: the award notice was published
+ * more working days after the award than 29.2 allows.
+ *
+ * Only the workbook's middle condition, so it never scores more than 0.5:
+ * the stronger one is "never published", and a blank date here means we do
+ * not know, not that nothing was published.
+ */
+export const awardNoticeLate: Rule = {
+  id: "award-notice-late",
+  version: 1,
+  category: "DATA_GAP",
+  indicator: { code: "G1.5", family: "G", weight: 1, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 29.2" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const limit = SIGNAL_CONFIG.maxDaysAwardToNotice;
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (t.awardedAt === null || t.awardNoticePublishedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_notice_date";
+      } else if (t.awardNoticePublishedAt.getTime() < t.awardedAt.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "notice_before_award";
+      } else {
+        days = workingDaysBetween(t.awardedAt, t.awardNoticePublishedAt);
+        status = days > limit ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        score: 0.5 as const,
+        inputs: {
+          tenderId: t.id,
+          awardedAt: iso(t.awardedAt),
+          noticePublishedAt: iso(t.awardNoticePublishedAt),
+          workingDays: days,
+          limit,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { tenders: items.map((i) => i.inputs) },
+      evidence: facts.tenders.map(tenderEvidence),
+    };
+  },
+};
+
+// ------------------------------------------------------------ D3.3, D3.4
+
+/** Every contract of this project's category and year, across the dataset. */
+function categoryGroup(corpus: Corpus, category: string | null, fiscalYear: number): CorpusContract[] {
+  if (category === null) return [];
+  return corpus.contractsByCategoryYear.get(categoryYearKey(category, fiscalYear)) ?? [];
+}
+
+/**
+ * supplier-category-share (ATTENTION), per contract: of everything spent on
+ * this kind of work in this year, this supplier holds a large share. The
+ * share is of the contracts recorded here, not of everything the district
+ * signed, and the card says so.
+ */
+export const supplierCategoryShare: Rule = {
+  id: "supplier-category-share",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "D3.3", family: "D", weight: 2, critical: false, kind: "RISK", legalBasis: "IMF WP/22/94" },
+  evaluate(facts, _asOfDate, corpus) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const { high, medium, minContracts } = SIGNAL_CONFIG.categorySharePercent;
+    const items = facts.contracts.map((c) => {
+      const category = tenderOf(facts, c)?.category ?? null;
+      const group = categoryGroup(corpus, category, facts.fiscalYear);
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let share: number | null = null;
+      let total = 0n;
+      let mine = 0n;
+      if (category === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_category";
+      } else if (group.length < minContracts) {
+        status = "NOT_COMPUTABLE";
+        reason = "too_few_in_category";
+      } else {
+        for (const row of group) {
+          total += row.amountMnt;
+          if (row.supplierKey === c.supplierKey) mine += row.amountMnt;
+        }
+        if (total <= 0n) {
+          status = "NOT_COMPUTABLE";
+          reason = "no_contract_amount";
+        } else {
+          share = percentOf(mine, total);
+          status = share >= medium ? "FIRED" : "NOT_FIRED";
+        }
+      }
+      return {
+        status,
+        reason,
+        score: (share !== null && share >= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: {
+          supplierName: c.supplierName,
+          category,
+          fiscalYear: facts.fiscalYear,
+          categoryContractCount: group.length,
+          supplierAmountMnt: mine.toString(),
+          categoryTotalMnt: total.toString(),
+          sharePercent: share,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { contracts: items.map((i) => i.inputs) },
+      evidence: contractAndTenderEvidence(facts),
+    };
+  },
+};
+
+/**
+ * supplier-repeat-in-category (ATTENTION), per contract: the same buyer gave
+ * this supplier several contracts for the same kind of work in one year.
+ */
+export const supplierRepeatInCategory: Rule = {
+  id: "supplier-repeat-in-category",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "D3.4", family: "D", weight: 2, critical: false, kind: "RISK", legalBasis: "Статистик (давтан шалгаралт)" },
+  evaluate(facts, _asOfDate, corpus) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const { high, medium } = SIGNAL_CONFIG.repeatInCategory;
+    const items = facts.contracts.map((c) => {
+      const tender = tenderOf(facts, c);
+      const category = tender?.category ?? null;
+      const buyer = tender?.procuringEntity ?? null;
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let count: number | null = null;
+      if (category === null || buyer === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_category";
+      } else {
+        count = categoryGroup(corpus, category, facts.fiscalYear).filter(
+          (row) => row.supplierKey === c.supplierKey && row.procuringEntity === buyer,
+        ).length;
+        status = count >= medium ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        score: (count !== null && count >= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: {
+          supplierName: c.supplierName,
+          procuringEntity: buyer,
+          category,
+          fiscalYear: facts.fiscalYear,
+          contractCount: count,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { contracts: items.map((i) => i.inputs) },
+      evidence: contractAndTenderEvidence(facts),
+    };
+  },
+};
+
+// ------------------------------------------------------------------ E1.3
+
+/**
+ * funding-above-contract (ATTENTION), per project: more money was reported
+ * paid than the recorded contracts are worth.
+ *
+ * A financing report's amount is that calendar year's running total, so the
+ * years are added, never the reports: within a year only the latest report
+ * counts. A year whose latest report has no amount makes the whole sum
+ * unknown, because the missing year could be any size.
+ */
+export const fundingAboveContract: Rule = {
+  id: "funding-above-contract",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "E1.3", family: "E", weight: 3, critical: false, kind: "LEGAL", legalBasis: "Өгөгдлийн логик; ТБОНӨХБАҮХАтХ 40.1-40.2" },
+  evaluate(facts) {
+    const contractTotal = facts.contracts.reduce((sum, c) => sum + c.amountMnt, 0n);
+    const latestByYear = new Map<number, ProgressFact>();
+    for (const r of facts.progressReports) {
+      const year = r.reportDate.getUTCFullYear();
+      const seen = latestByYear.get(year);
+      if (seen === undefined || r.reportDate.getTime() > seen.reportDate.getTime()) latestByYear.set(year, r);
+    }
+    const years = [...latestByYear.entries()].sort(([a], [b]) => a - b);
+    const paidTotal = years.reduce((sum, [, r]) => sum + (r.paidAmountMnt ?? 0n), 0n);
+    const inputs = {
+      contractCount: facts.contracts.length,
+      contractTotalMnt: contractTotal.toString(),
+      years: years.map(([year, r]) => ({
+        year,
+        reportDate: iso(r.reportDate),
+        paidAmountMnt: r.paidAmountMnt?.toString() ?? null,
+      })),
+      paidTotalMnt: paidTotal.toString(),
+    };
+    if (facts.contracts.length === 0 || contractTotal <= 0n) return notComputable("no_contract", inputs, []);
+    if (years.length === 0) return notComputable("no_progress_report", inputs, []);
+    if (years.some(([, r]) => r.paidAmountMnt === null)) return notComputable("no_paid_amount", inputs, []);
+    const evidence = [...facts.contracts.map(contractEvidence), ...years.map(([, r]) => reportEvidence(r))];
+    return { status: paidTotal > contractTotal ? "FIRED" : "NOT_FIRED", reason: null, inputs, evidence };
+  },
+};
+
+
+// ========================================================================
+// Indicators the Complaints and Blacklist tabs unlock (rules 30-32)
+//
+// Two of these are the workbook's "Чухал дохио": a critical indicator that
+// scores 1 lifts a project to at least "Өндөр" whatever the index says
+// (score.ts). Both rest on a record of something that happened, never on an
+// absence: a tender nobody checked the complaints register for, and a
+// supplier whose register we do not hold, are both "Тооцох боломжгүй".
+// ========================================================================
+
+const complaintEvidence = (c: ComplaintFact): Evidence => ({
+  table: "complaints",
+  ref: formatIsoDate(c.filedAt),
+  sourceDocumentId: c.sourceDocumentId,
+  sourcePage: c.sourcePage,
+  // A complaint record is a published decision, not a row we verify ourselves.
+  verificationStatus: "VERIFIED",
+});
+
+const blacklistEvidence = (b: BlacklistFact): Evidence => ({
+  table: "blacklist",
+  ref: `${b.supplierRegister} ${formatIsoDate(b.startsAt)}`,
+  sourceDocumentId: b.sourceDocumentId,
+  sourcePage: b.sourcePage,
+  verificationStatus: "VERIFIED",
+});
+
+// ------------------------------------------------------------------ D1.1
+
+/**
+ * supplier-blacklisted (ATTENTION, critical), per contract: the company
+ * holding it was on the published procurement blacklist on the day the
+ * contract was signed.
+ *
+ * Matched on the register number only. A supplier we know by name alone is
+ * never matched against the list: a wrong match here would say a real
+ * company was barred, which no name comparison is good enough to claim.
+ * Where the register itself was looked up in the registry by name, the card
+ * says so.
+ *
+ * Absence from the list counts as "not barred" only because we hold the
+ * list; with no list at all the rule cannot be computed.
+ */
+export const supplierBlacklisted: Rule = {
+  id: "supplier-blacklisted",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "D1.1", family: "D", weight: 3, critical: true, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 7.1.8, 56.8" },
+  evaluate(facts, _asOfDate, corpus) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    if (!corpus.blacklist.held) return notComputable("no_blacklist", { contracts: [] }, []);
+    const hits: BlacklistFact[] = [];
+    const items = facts.contracts.map((c) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let matched: BlacklistFact | null = null;
+      if (c.supplierRegister === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_supplier_register";
+      } else if (c.signedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_signed_date";
+      } else {
+        const signed = c.signedAt.getTime();
+        matched =
+          (corpus.blacklist.byRegister.get(c.supplierRegister) ?? []).find(
+            (b) => b.startsAt.getTime() <= signed && (b.endsAt === null || signed <= b.endsAt.getTime()),
+          ) ?? null;
+        if (matched !== null) hits.push(matched);
+        status = matched !== null ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          supplierName: c.supplierName,
+          supplierRegister: c.supplierRegister,
+          registerByName: c.registerByName,
+          signedAt: iso(c.signedAt),
+          barredFrom: iso(matched?.startsAt ?? null),
+          barredUntil: iso(matched?.endsAt ?? null),
+          blacklistName: matched?.supplierName ?? null,
+          reasonGiven: matched?.reason ?? null,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      inputs: { contracts: items.map((i) => i.inputs) },
+      evidence: [...facts.contracts.map(contractEvidence), ...hits.map(blacklistEvidence)],
+    };
+  },
+};
+
+// ------------------------------------------------------------------ A4.2
+
+/**
+ * contract-during-complaint (ATTENTION, critical), per contract: it was
+ * signed while a complaint about its tender was still being decided.
+ *
+ * Only a tender whose complaints register was checked (`FOUND` or
+ * `SEARCHED_NOT_FOUND`) can be decided: with no check, no complaint on
+ * record is not the same as no complaint.
+ */
+export const contractDuringComplaint: Rule = {
+  id: "contract-during-complaint",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A4.2", family: "A", weight: 3, critical: true, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 30.3.2, 59.6-59.7" },
+  evaluate(facts) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const open: ComplaintFact[] = [];
+    const items = facts.contracts.map((c) => {
+      const tender = tenderOf(facts, c);
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let during: ComplaintFact[] = [];
+      if (tender === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_tender_link";
+      } else if (tender.complaintSearchStatus === "NOT_SEARCHED") {
+        status = "NOT_COMPUTABLE";
+        reason = "complaints_not_searched";
+      } else if (c.signedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_signed_date";
+      } else {
+        const signed = c.signedAt.getTime();
+        during = tender.complaints.filter(
+          (q) => q.filedAt.getTime() < signed && (q.resolvedAt === null || signed < q.resolvedAt.getTime()),
+        );
+        open.push(...during);
+        status = during.length > 0 ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          tenderId: c.tenderId,
+          supplierName: c.supplierName,
+          signedAt: iso(c.signedAt),
+          complaintSearchStatus: tender?.complaintSearchStatus ?? null,
+          complaintsOpenWhenSigned: during.map((q) => ({ filedAt: iso(q.filedAt), resolvedAt: iso(q.resolvedAt) })),
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      inputs: { contracts: items.map((i) => i.inputs) },
+      evidence: [...contractAndTenderEvidence(facts), ...open.map(complaintEvidence)],
+    };
+  },
+};
+
+// ------------------------------------------------------------------ G1.8
+
+/**
+ * tender-complaint (ATTENTION), per tender: complaints were lodged about
+ * it. An upheld one, or two or more of any kind, scores 1; a single
+ * complaint that was dismissed or withdrawn scores 0.5. A complaint is not
+ * a finding against anyone; it is a reason to read the file.
+ */
+export const tenderComplaint: Rule = {
+  id: "tender-complaint",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "G1.8", family: "G", weight: 1, critical: false, kind: "RISK", legalBasis: "ТБОНӨХБАҮХАтХ 57.1" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const { high, medium } = SIGNAL_CONFIG.complaintCount;
+    const shown: ComplaintFact[] = [];
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let score: 0.5 | 1 = 0.5;
+      const upheld = t.complaints.filter((q) => q.outcome === "UPHELD").length;
+      if (t.complaintSearchStatus === "NOT_SEARCHED") {
+        status = "NOT_COMPUTABLE";
+        reason = "complaints_not_searched";
+      } else if (t.complaints.length < medium) {
+        status = "NOT_FIRED";
+      } else {
+        shown.push(...t.complaints);
+        score = upheld > 0 || t.complaints.length >= high ? 1 : 0.5;
+        status = "FIRED";
+      }
+      return {
+        status,
+        reason,
+        score,
+        inputs: {
+          tenderId: t.id,
+          complaintSearchStatus: t.complaintSearchStatus,
+          complaintCount: t.complaints.length,
+          upheldCount: upheld,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { tenders: items.map((i) => i.inputs) },
+      evidence: [...facts.tenders.map(tenderEvidence), ...shown.map(complaintEvidence)],
+    };
+  },
+};
+
+// ========================================================================
+// Indicators the amendment and registry columns unlock (rules 33-40)
+//
+// deadline_extension_count, documents_amended_at, evaluation_extended,
+// award_notice_search_status and retender_of on Tenders; extension_count,
+// supplier_changed and supplier_founded_at on Contracts. As before, a
+// missing column reads as blank and a blank is "not known": 0 and FALSE are
+// findings somebody has to have made, and are never assumed.
+// ========================================================================
+
+// ------------------------------------------------------------------ A2.2
+
+/**
+ * late-document-amendment (ATTENTION), per tender: the tender documents
+ * were last changed a few working days before the opening and the deadline
+ * was never moved. The opening date stands in for the deadline, as it does
+ * in the bidding-window rules.
+ *
+ * Only decided where the deadline is known never to have been extended.
+ * With an extension on record we cannot tell whether it came before or
+ * after the change, so the rule does not guess.
+ */
+export const lateDocumentAmendment: Rule = {
+  id: "late-document-amendment",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A2.2", family: "A", weight: 1, critical: false, kind: "RISK", legalBasis: "ТБОНӨХБАҮХАтХ 11.12, 19.2" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const { high, medium } = SIGNAL_CONFIG.lateAmendmentWorkingDays;
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (t.documentsAmendedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_amendment_date";
+      } else if (t.openedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_opening_date";
+      } else if (t.documentsAmendedAt.getTime() > t.openedAt.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "amendment_after_opening";
+      } else if (t.deadlineExtensionCount === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_extension_count";
+      } else if (t.deadlineExtensionCount > 0) {
+        status = "NOT_COMPUTABLE";
+        reason = "extension_order_unknown";
+      } else {
+        days = workingDaysBetween(t.documentsAmendedAt, t.openedAt);
+        status = days <= medium ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        score: (days !== null && days <= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: {
+          tenderId: t.id,
+          documentsAmendedAt: iso(t.documentsAmendedAt),
+          openedAt: iso(t.openedAt),
+          deadlineExtensionCount: t.deadlineExtensionCount,
+          workingDays: days,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { tenders: items.map((i) => i.inputs) },
+      evidence: facts.tenders.map(tenderEvidence),
+    };
+  },
+};
+
+// ------------------------------------------------------------------ A2.4
+
+/**
+ * deadline-extended-repeatedly (ATTENTION), per tender: the bid deadline
+ * was moved later two or more times.
+ */
+export const deadlineExtendedRepeatedly: Rule = {
+  id: "deadline-extended-repeatedly",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A2.4", family: "A", weight: 1, critical: false, kind: "RISK", legalBasis: "ТБОНӨХБАҮХАтХ 11.12" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const { high, medium } = SIGNAL_CONFIG.deadlineExtensions;
+    const items = facts.tenders.map((t) => {
+      const count = t.deadlineExtensionCount;
+      const status: SignalStatus = count === null ? "NOT_COMPUTABLE" : count >= medium ? "FIRED" : "NOT_FIRED";
+      const reason = count === null ? "no_extension_count" : null;
+      return {
+        status,
+        reason,
+        score: (count !== null && count >= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: { tenderId: t.id, deadlineExtensionCount: count, status, reason },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { tenders: items.map((i) => i.inputs) },
+      evidence: facts.tenders.map(tenderEvidence),
+    };
+  },
+};
+
+// ------------------------------------------------------------------ A3.2
+
+/**
+ * evaluation-unextended-over-limit (ATTENTION), per tender: the evaluation
+ * ran past the limit of 24.1 and was not extended. An evaluation inside the
+ * limit does not fire whatever the extension cell says; one past it is only
+ * decided when the cell says TRUE or FALSE. An extended evaluation is
+ * checked against the longer limit by long-evaluation (A3.3).
+ */
+export const evaluationUnextendedOverLimit: Rule = {
+  id: "evaluation-unextended-over-limit",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A3.2", family: "A", weight: 1, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 24.1" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const limit = SIGNAL_CONFIG.maxEvaluationWorkingDaysUnextended;
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let days: number | null = null;
+      if (t.openedAt === null || t.awardedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_award_date";
+      } else if (t.awardedAt.getTime() < t.openedAt.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "award_dates_inconsistent";
+      } else {
+        days = workingDaysBetween(t.openedAt, t.awardedAt);
+        if (days <= limit || t.evaluationExtended === true) {
+          status = "NOT_FIRED";
+        } else if (t.evaluationExtended === null) {
+          status = "NOT_COMPUTABLE";
+          reason = "evaluation_extension_unknown";
+        } else {
+          status = "FIRED";
+        }
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          tenderId: t.id,
+          openedAt: iso(t.openedAt),
+          awardedAt: iso(t.awardedAt),
+          workingDays: days,
+          limit,
+          evaluationExtended: t.evaluationExtended,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { tenders: items.map((i) => i.inputs) }, evidence: facts.tenders.map(tenderEvidence) };
+  },
+};
+
+// ------------------------------------------------------------------ G1.4
+
+/**
+ * award-notice-not-found (DATA_GAP), per tender: the tender was awarded,
+ * somebody looked for the award notice and did not find one. A blank notice
+ * date alone never fires this; only award_notice_search_status =
+ * SEARCHED_NOT_FOUND does. A notice that is not yet due (the award is
+ * younger than the time 29.2 gives to publish it) does not fire either.
+ */
+export const awardNoticeNotFound: Rule = {
+  id: "award-notice-not-found",
+  version: 1,
+  category: "DATA_GAP",
+  indicator: { code: "G1.4", family: "G", weight: 2, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 28.3" },
+  evaluate(facts, asOfDate) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const limit = SIGNAL_CONFIG.maxDaysAwardToNotice;
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      const awarded = t.status === "AWARDED" || t.awardedAt !== null;
+      const notDueYet = t.awardedAt !== null && workingDaysBetween(t.awardedAt, asOfDate) <= limit;
+      if (t.awardNoticePublishedAt !== null || t.awardNoticeSearchStatus === "FOUND") {
+        status = "NOT_FIRED";
+      } else if (t.awardNoticeSearchStatus === "NOT_SEARCHED") {
+        status = "NOT_COMPUTABLE";
+        reason = "award_notice_not_searched";
+      } else if (!awarded) {
+        status = "NOT_COMPUTABLE";
+        reason = "tender_not_awarded";
+      } else {
+        status = notDueYet ? "NOT_FIRED" : "FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          tenderId: t.id,
+          tenderStatus: t.status,
+          awardedAt: iso(t.awardedAt),
+          noticePublishedAt: iso(t.awardNoticePublishedAt),
+          awardNoticeSearchStatus: t.awardNoticeSearchStatus,
+          notDueYet,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { tenders: items.map((i) => i.inputs) }, evidence: facts.tenders.map(tenderEvidence) };
+  },
+};
+
+// ------------------------------------------------------------------ C1.5
+
+/**
+ * retender-after-valid-bids (ATTENTION), per re-announced tender: the
+ * tender it repeats had at least one bid that met the requirements, and was
+ * cancelled anyway. Scores 1 when the re-announcement was then won by a
+ * company that was not among those qualifying bidders, 0.5 otherwise.
+ *
+ * "A different company" is decided cautiously: the winner counts as one of
+ * the earlier bidders when either its register or its folded name matches,
+ * so a company written two ways scores 0.5, not 1.
+ *
+ * A tender with no retender_of is not known to be a first announcement, so
+ * it is not computed rather than counted as clean.
+ */
+export const retenderAfterValidBids: Rule = {
+  id: "retender-after-valid-bids",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "C1.5", family: "C", weight: 2, critical: false, kind: "RISK", legalBasis: "ТБОНӨХБАҮХАтХ 28.4" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const cited = new Map<string, TenderFact>();
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let score: 0.5 | 1 = 0.5;
+      let validBefore: number | null = null;
+      let winnerName: string | null = null;
+      let winnerBidBefore: boolean | null = null;
+      const original = t.retenderOfId === null ? null : (facts.tenders.find((o) => o.id === t.retenderOfId) ?? null);
+      if (t.retenderOfId === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "retender_unknown";
+      } else if (original === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "original_tender_missing";
+      } else {
+        cited.set(t.id, t);
+        cited.set(original.id, original);
+        const valid = original.bids.filter((b) => b.evaluationStatus === "VALID");
+        validBefore = valid.length;
+        if (valid.length === 0) {
+          // No qualifying bid on record: clean only if the record is whole.
+          const whole = original.bidListStatus === "COMPLETE" && original.bids.every((b) => b.evaluationStatus !== "UNKNOWN");
+          status = whole ? "NOT_FIRED" : "NOT_COMPUTABLE";
+          reason = whole ? null : "bid_list_not_complete";
+        } else {
+          status = "FIRED";
+          const winners = t.bids.filter((b) => b.isWinner);
+          const winner = winners.length === 1 ? winners[0] : undefined;
+          if (winner !== undefined) {
+            winnerName = winner.supplierName;
+            winnerBidBefore = valid.some(
+              (b) => b.supplierKey === winner.supplierKey || b.supplierSimilarKey === winner.supplierSimilarKey,
+            );
+            // Only a complete list of the first round can show the winner was not in it.
+            if (!winnerBidBefore && original.bidListStatus === "COMPLETE") score = 1;
+          }
+        }
+      }
+      return {
+        status,
+        reason,
+        score,
+        inputs: {
+          tenderId: t.id,
+          retenderOf: t.retenderOfId,
+          originalStatus: original?.status ?? null,
+          originalValidBidCount: validBefore,
+          winnerName,
+          winnerBidBefore,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    const evidenceTenders = cited.size > 0 ? [...cited.values()] : facts.tenders;
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { tenders: items.map((i) => i.inputs) },
+      evidence: evidenceTenders.map(tenderEvidence),
+    };
+  },
+};
+
+// ------------------------------------------------------------------ D3.1
+
+/** Whole years from `from` to `to`, counting an anniversary only once it is reached. */
+export function fullYearsBetween(from: Date, to: Date): number {
+  let years = to.getUTCFullYear() - from.getUTCFullYear();
+  const beforeAnniversary =
+    to.getUTCMonth() < from.getUTCMonth() ||
+    (to.getUTCMonth() === from.getUTCMonth() && to.getUTCDate() < from.getUTCDate());
+  if (beforeAnniversary) years -= 1;
+  return years;
+}
+
+/**
+ * young-supplier (ATTENTION), per contract: the company was founded less
+ * than a year (or less than three) before it signed. The law asks for three
+ * years of experience (17.2); a younger winner is a reason to read how its
+ * experience was assessed, not a finding that it had none.
+ */
+export const youngSupplier: Rule = {
+  id: "young-supplier",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "D3.1", family: "D", weight: 2, critical: false, kind: "RISK", legalBasis: "ТБОНӨХБАҮХАтХ 17.2" },
+  evaluate(facts) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const { high, medium } = SIGNAL_CONFIG.youngSupplierYears;
+    const items = facts.contracts.map((c) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let years: number | null = null;
+      if (c.supplierFoundedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_founding_date";
+      } else if (c.signedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_signed_date";
+      } else if (c.signedAt.getTime() < c.supplierFoundedAt.getTime()) {
+        status = "NOT_COMPUTABLE";
+        reason = "founded_after_contract";
+      } else {
+        years = fullYearsBetween(c.supplierFoundedAt, c.signedAt);
+        status = years < medium ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        score: (years !== null && years < high ? 1 : 0.5) as 0.5 | 1,
+        inputs: {
+          supplierName: c.supplierName,
+          supplierFoundedAt: iso(c.supplierFoundedAt),
+          signedAt: iso(c.signedAt),
+          fullYears: years,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { contracts: items.map((i) => i.inputs) },
+      evidence: facts.contracts.map(contractEvidence),
+    };
+  },
+};
+
+// ------------------------------------------------------------ F1.1, F1.2
+
+/**
+ * contract-supplier-changed (ATTENTION), per contract: the sheet records
+ * that the contract passed to a different company after it was signed
+ * (40.2.2). Decided only where the cell says TRUE or FALSE.
+ */
+export const contractSupplierChanged: Rule = {
+  id: "contract-supplier-changed",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "F1.1", family: "F", weight: 3, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 40.2.2" },
+  evaluate(facts) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const items = facts.contracts.map((c) => {
+      const status: SignalStatus =
+        c.supplierChanged === null ? "NOT_COMPUTABLE" : c.supplierChanged ? "FIRED" : "NOT_FIRED";
+      const reason = c.supplierChanged === null ? "supplier_change_unknown" : null;
+      return { status, reason, inputs: { supplierName: c.supplierName, supplierChanged: c.supplierChanged, status, reason } };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { contracts: items.map((i) => i.inputs) }, evidence: facts.contracts.map(contractEvidence) };
+  },
+};
+
+/**
+ * contract-extended-repeatedly (ATTENTION), per contract: its end date was
+ * moved later two or more times. One recorded extension does not fire;
+ * possibly-overdue already reads the extended end date.
+ */
+export const contractExtendedRepeatedly: Rule = {
+  id: "contract-extended-repeatedly",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "F1.2", family: "F", weight: 1, critical: false, kind: "RISK", legalBasis: "ТБОНӨХБАҮХАтХ 40.1" },
+  evaluate(facts) {
+    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+    const { high, medium } = SIGNAL_CONFIG.contractExtensions;
+    const items = facts.contracts.map((c) => {
+      const count = c.extensionCount;
+      const status: SignalStatus = count === null ? "NOT_COMPUTABLE" : count >= medium ? "FIRED" : "NOT_FIRED";
+      const reason = count === null ? "no_contract_extension_count" : null;
+      return {
+        status,
+        reason,
+        score: (count !== null && count >= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: {
+          supplierName: c.supplierName,
+          extensionCount: count,
+          endDate: iso(c.endDate),
+          extendedEndDate: iso(c.extendedEndDate),
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { contracts: items.map((i) => i.inputs) },
+      evidence: facts.contracts.map(contractEvidence),
+    };
+  },
+};
+
 /**
  * Every project rule, in the order the methodology page lists them: the
  * four of the spec, the four added after it, then the workbook indicators.
@@ -1361,4 +2454,22 @@ export const RULES: readonly Rule[] = [
   tenderOpeningNotPublished,
   fundingWithoutContract,
   budgetWithoutTender,
+  longEvaluation,
+  shortEvaluation,
+  contractSoonAfterNotice,
+  awardNoticeLate,
+  supplierCategoryShare,
+  supplierRepeatInCategory,
+  fundingAboveContract,
+  supplierBlacklisted,
+  contractDuringComplaint,
+  tenderComplaint,
+  lateDocumentAmendment,
+  deadlineExtendedRepeatedly,
+  evaluationUnextendedOverLimit,
+  awardNoticeNotFound,
+  retenderAfterValidBids,
+  youngSupplier,
+  contractSupplierChanged,
+  contractExtendedRepeatedly,
 ];

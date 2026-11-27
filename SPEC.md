@@ -112,6 +112,11 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   status (FIRED | NOT_FIRED | NOT_COMPUTABLE), inputs (Json: the values used,
   the NOT_COMPUTABLE reason, and the evidence rows with their source
   documents), basedOnUnverified, unverifiedSourceIds, computedAt
+- **ProjectRiskIndex**: projectId, value, level, coverage, coveredCount,
+  liveCount, liftedByCritical, fingerprint, computedAt. The risk index as
+  the import computed it, replaced with every import. Kept only so the next
+  import can tell whether a level moved; pages recompute the index from the
+  signals they show and never read this table.
 - **ImportRun**: id, ranAt, asOfDate, sourceDir. Keep only the latest
   successful run.
 - **ImportChange**: importedAt, asOfDate, kind, projectId, projectName,
@@ -183,8 +188,12 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
 - Then compares the public data (REJECTED rows left out) and the signals with
   what the previous import left, and appends the differences to ImportChange
   in the same transaction. Rows are matched by what they say, since generated
-  IDs change with every import; only additions, a new handover date and a
-  signal's FIRED status changing under the same rule version are entries.
+  IDs change with every import; only additions, a new handover date, a
+  signal's FIRED status changing under the same rule version and a risk
+  level changing under the same index fingerprint are entries. The
+  fingerprint covers the scoring rules and their versions, the weights, the
+  bands and the coverage floor, so adding an indicator never fills the list
+  with levels that moved while the data stood still.
 - Safety: when NODE_ENV=production, refuse to run without
   `--allow-production`, and always refuse a directory named `sample`.
   Refuse an import with no projects (it would empty the site) unless
@@ -487,6 +496,30 @@ Adding an indicator means adding the rule, flipping its catalogue entry to
 `live` and testing it in all three statuses. Removing one from the index is
 a catalogue change, not a deletion: an indicator we cannot compute still
 belongs on the page, with what it needs.
+
+An indicator that needs a whole new tab gets it as an **optional** tab
+(`OPTIONAL_TABLES`), read as a tab with no rows when the sheet has not got
+it. Two exist: `Complaints` and `Blacklist`.
+
+Indicators that would record **named individuals** are not built. The data
+model holds nothing about private individuals, and the importer rejects a
+personal register number outright; D1.3, D2.1, D2.4 and D2.5 stay
+`needs-data` with that reason on the page until the team decides otherwise.
+
+An indicator that needs a new column gets it as an **optional** column
+(`OPTIONAL_COLUMNS`), never a required one: the sheet is filled in by hand
+over weeks, and a required column would break every import until the last
+row is done. A blank cell in such a column is "not known", so the rule
+returns NOT_COMPUTABLE; it must never read a blank as "did not happen".
+`data/sample` is updated at the same time so the new rule has data to run
+on, and `data/template/README.md` records that the live sheet does not have
+the column yet.
+
+The same holds for a count or a yes/no column: `0` and `FALSE` are findings
+("checked, none"), so the cell is a number or a TRUE/FALSE dropdown that may
+be blank, never a checkbox, and blank is NOT_COMPUTABLE. Where "not found"
+is itself the indicator (G1.4), the column is a search status and only
+`SEARCHED_NOT_FOUND` may fire it.
 
 ## Out of scope (do not build)
 
