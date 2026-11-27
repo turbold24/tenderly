@@ -336,6 +336,28 @@
     .td-nav[data-phase="done"] .td-nav__bar { transform: translateX(-15%); transition: opacity 200ms ease-in; }
   }
 
+  /* ---------- Notice bar: newest articles' titles ---------- */
+  /* Two copies of the list of titles, each at least as wide as the window, slide left by one copy and start again,
+     so the loop has no seam. Both edges fade out. It stops under the pointer and while a title has keyboard focus. */
+  .td-ticker { overflow: hidden; -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); }
+  .td-ticker__track { display: flex; width: max-content; min-width: 200%; }
+  .td-ticker__group { display: flex; flex: none; justify-content: space-around; min-width: 50%; margin: 0; padding: 0; list-style: none; }
+  .td-ticker__item { display: flex; flex: none; align-items: center; gap: var(--space-6); padding-inline-end: var(--space-6); white-space: nowrap; }
+  .td-ticker__item::before { content: ""; flex: none; width: 4px; height: 4px; background: var(--brand); }
+  @media (prefers-reduced-motion: no-preference) {
+    .td-ticker__track { animation: td-ticker 60s linear infinite; }
+    .td-ticker:hover .td-ticker__track, .td-ticker:focus-within .td-ticker__track { animation-play-state: paused; }
+  }
+  /* Less motion: the newest title only, standing still, cut with an ellipsis and no fade. */
+  @media (prefers-reduced-motion: reduce) {
+    .td-ticker { -webkit-mask-image: none; mask-image: none; }
+    .td-ticker__track, .td-ticker__group { display: block; width: auto; min-width: 0; }
+    .td-ticker__group + .td-ticker__group, .td-ticker__item + .td-ticker__item { display: none; }
+    .td-ticker__item { display: block; padding: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+    .td-ticker__item::before { content: none; }
+  }
+  @keyframes td-ticker { to { transform: translateX(-50%); } }
+
   /* ---------- Home page: entrance motion ---------- */
   /* Blocks rise once on load, staggered by --i; chart bars grow from the left. Off when the reader asks for less motion. */
   @media (prefers-reduced-motion: no-preference) {
