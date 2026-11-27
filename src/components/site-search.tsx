@@ -110,17 +110,18 @@ export function SiteSearch() {
 
   return (
     <>
-      <Button
-        variant="plain"
-        iconOnly
+      <button
+        type="button"
         aria-label="Хайх"
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
         title="Хайх (⌘K / Ctrl+K)"
         onClick={() => setOpen(true)}
+        // Drawn 36px square; the ::after widens what can be tapped to 44px.
+        className="relative inline-flex size-9 flex-none cursor-pointer items-center justify-center rounded-lg border border-line bg-bg p-0 text-fg-muted after:absolute after:-inset-1 after:content-[''] hover:border-brand-border hover:bg-brand-soft hover:text-link"
       >
-        <Search aria-hidden="true" size={20} />
-      </Button>
+        <Search aria-hidden="true" size={16} />
+      </button>
       <dialog
         ref={dialog}
         id="site-search"
