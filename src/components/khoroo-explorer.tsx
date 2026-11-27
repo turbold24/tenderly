@@ -12,7 +12,7 @@ import NextLink from "next/link";
 import { useState } from "react";
 import { cx } from "@/lib/cx";
 import type { KhorooMap } from "@/lib/khoroo";
-import { KhorooMapLegend, KhorooMapSvg, MAP_STEPS } from "./khoroo-map";
+import { KhorooMapLegend, KhorooMapSvg, mapStep } from "./khoroo-map";
 import { card } from "./card";
 import { SegmentedControl } from "./segmented-control";
 
@@ -88,7 +88,7 @@ export function KhorooExplorer({ districtName, numbers, projects, maps }: {
           <ul className="m-0 grid list-none grid-cols-5 gap-1.5 p-0 sm:grid-cols-8 md:grid-cols-9">
             {numbers.map((n) => {
               const count = counts.get(n) ?? 0;
-              const step = MAP_STEPS.find((s) => count >= s.min);
+              const step = mapStep(count);
               return (
                 <li key={n}>
                   <button
@@ -97,12 +97,12 @@ export function KhorooExplorer({ districtName, numbers, projects, maps }: {
                     aria-label={`${n}-р хороо: ${count} төсөл`}
                     onClick={() => select(n)}
                     className={cx(
-                      "relative grid aspect-square w-full cursor-pointer place-items-center overflow-hidden rounded-lg border border-line-strong bg-surface-muted p-0 font-[inherit] tabular-nums",
+                      "relative grid aspect-square w-full cursor-pointer place-items-center overflow-hidden rounded-lg border border-line-strong p-0 font-[inherit] tabular-nums",
+                      step.bg,
                       "hover:border-fg aria-pressed:border-fg aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-focus",
                     )}
                   >
-                    <span aria-hidden="true" className="absolute inset-0 bg-brand" style={{ opacity: step?.opacity ?? 0 }} />
-                    <span className={cx("relative grid leading-tight", step && step.min >= 5 ? "text-on-brand" : "text-fg")}>
+                    <span className={cx("relative grid leading-tight", step.ink)}>
                       <span className="text-small font-semibold">{n}</span>
                       {count > 0 ? <span className="text-micro font-medium">{count}</span> : null}
                     </span>

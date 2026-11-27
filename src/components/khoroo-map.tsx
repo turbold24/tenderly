@@ -6,15 +6,22 @@
  */
 import type { KhorooMap } from "@/lib/khoroo";
 
-/** Shading steps: none, 1-2, 3-4, 5 or more projects. */
+/**
+ * Shading steps: none, 1-2, 3-4, 5 or more projects. Three fixed steps of the teal ramp, each a
+ * lightness apart, so the steps read without a legend and the number on top always has contrast:
+ * ink on the two light steps, white on the dark one.
+ */
 export const MAP_STEPS = [
-  { min: 5, label: "5 ба түүнээс олон", opacity: 0.85 },
-  { min: 3, label: "3–4", opacity: 0.55 },
-  { min: 1, label: "1–2", opacity: 0.28 },
+  { min: 5, label: "5 ба түүнээс олон", fill: "fill-teal-700", bg: "bg-teal-700", text: "fill-white", ink: "text-white" },
+  { min: 3, label: "3–4", fill: "fill-teal-400", bg: "bg-teal-400", text: "fill-fg", ink: "text-fg" },
+  { min: 1, label: "1–2", fill: "fill-teal-200", bg: "bg-teal-200", text: "fill-fg", ink: "text-fg" },
 ] as const;
 
-function opacityFor(count: number): number {
-  return MAP_STEPS.find((s) => count >= s.min)?.opacity ?? 0;
+/** A khoroo no project names. */
+export const MAP_EMPTY = { fill: "fill-surface-muted", bg: "bg-surface-muted", text: "fill-fg-muted", ink: "text-fg-muted" } as const;
+
+export function mapStep(count: number) {
+  return MAP_STEPS.find((s) => count >= s.min) ?? MAP_EMPTY;
 }
 
 export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hrefBase = "", selected = null, onSelect }: {
@@ -35,6 +42,7 @@ export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hre
     <svg viewBox={`-4 -4 ${map.width + 8} ${map.height + 8}`} role="img" aria-label={label} className="block h-auto w-full">
       {map.shapes.map((s) => {
         const count = counts.get(s.number) ?? 0;
+        const step = mapStep(count);
         const fits = labelOnly ? labelOnly.has(s.number) : s.width >= fontSize * 1.5 && s.height >= fontSize * 1.2;
         return (
           <a
@@ -53,14 +61,12 @@ export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hre
             className="group"
           >
             <title>{`${s.number}-р хороо: ${count} төсөл`}</title>
-            <path d={s.path} fillRule="evenodd" className="fill-surface-muted" />
             <path
               d={s.path}
               fillRule="evenodd"
-              fillOpacity={opacityFor(count)}
               strokeWidth={1.2}
               vectorEffect="non-scaling-stroke"
-              className="fill-brand stroke-line-strong group-hover:stroke-fg group-focus-visible:stroke-fg group-aria-[current]:stroke-fg group-aria-[current]:stroke-[3px]"
+              className={`${step.fill} stroke-line-strong group-hover:stroke-fg group-focus-visible:stroke-fg group-aria-[current]:stroke-fg group-aria-[current]:stroke-[3px]`}
             />
             {fits ? (
               <text
@@ -69,7 +75,7 @@ export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hre
                 textAnchor="middle"
                 dominantBaseline="central"
                 fontSize={fontSize}
-                className="pointer-events-none fill-fg font-semibold tabular-nums"
+                className={`pointer-events-none ${step.text} font-semibold tabular-nums`}
               >
                 {s.number}
               </text>
@@ -86,9 +92,7 @@ export function KhorooMapLegend() {
     <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-small text-fg-muted">
       {[...MAP_STEPS].reverse().map((s) => (
         <li key={s.label} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="relative inline-block size-3.5 overflow-hidden rounded-[2px] border border-line-strong bg-surface-muted">
-            <span className="absolute inset-0 bg-brand" style={{ opacity: s.opacity }} />
-          </span>
+          <span aria-hidden="true" className={`inline-block size-3.5 rounded-[2px] ${s.bg}`} />
           {s.label} төсөл
         </li>
       ))}
