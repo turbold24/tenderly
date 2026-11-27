@@ -1,21 +1,27 @@
 "use client";
 
 /**
- * The assistant: a button fixed to the corner of every page that opens a
- * panel where a reader asks about the data in plain words. The question, the
+ * The assistant: a round button fixed to the corner of every page that opens
+ * a panel where a reader asks about the data in plain words. The question, the
  * conversation so far and the current address go to POST /asuult, and the
  * answer streams back (lib/chat/protocol.ts).
  *
  * The conversation lives in this component only: it survives moving between
  * pages (the root layout keeps it mounted) and is gone on reload. Escape
  * closes the panel and returns focus to the button. From 640px the panel is a
- * card in the corner; below that it fills the screen.
+ * card above the button, which stays and turns into the close control; below
+ * that the panel fills the screen and covers the button.
+ *
+ * Motion, where the reader allows it: the button pops in on load and grows
+ * under the pointer, its icon turns into a chevron, and the panel grows out
+ * of the button's corner. The panel stays mounted while closed (hidden and
+ * inert) so it can also shrink back.
  *
  * The look follows the redesign: the monogram on an ink tile for the
  * assistant, the reader's question in a brand bubble, the records an answer
  * used in a box of link rows, and one bordered box for the input.
  */
-import { ArrowUp, ArrowUpRight, Building2, Check, Copy, FileQuestion, FileText, MessageCircle, RotateCcw, TrendingUp, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Building2, Check, ChevronDown, Copy, FileQuestion, FileText, MessageCircle, RotateCcw, TrendingUp, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { CHAT_LIMITS, type ChatErrorCode, type ChatEvent, type ChatRole, type ChatSource, type ChatTurn } from "@/lib/chat/protocol";
@@ -63,14 +69,17 @@ export function ChatLauncher() {
   const request = useRef<AbortController | null>(null);
   const nextId = useRef(1);
 
+  const close = () => {
+    setOpen(false);
+    // On a phone the launcher is shown again on the next paint.
+    requestAnimationFrame(() => launcher.current?.focus());
+  };
+
   useEffect(() => {
     if (!open) return;
     input.current?.focus();
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      // The launcher is rendered again on the next paint.
-      requestAnimationFrame(() => launcher.current?.focus());
+      if (e.key === "Escape") close();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -152,38 +161,17 @@ export function ChatLauncher() {
   const examples = onProject ? [CHAT.projectExample, ...CHAT.examples.slice(1)] : CHAT.examples;
   const left = CHAT_LIMITS.questionChars - draft.length;
 
-  if (!open) {
-    return (
-      <button
-        ref={launcher}
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        className={cx(
-          "fixed right-4 bottom-4 z-50 inline-flex size-12 cursor-pointer items-center justify-center gap-2.5 rounded-full border border-brand bg-brand text-[15px] font-semibold text-on-brand hover:border-brand-hover hover:bg-brand-hover sm:right-6 sm:bottom-6 sm:w-auto sm:px-5",
-          "motion-safe:transition-transform motion-safe:hover:-translate-y-0.5",
-          FLOAT_SHADOW,
-        )}
-      >
-        <MessageCircle aria-hidden="true" size={20} />
-        {/* On a phone the round button alone, so it covers little of the page. */}
-        <span className="sr-only sm:not-sr-only">{CHAT.open}</span>
-      </button>
-    );
-  }
-
-  const close = () => {
-    setOpen(false);
-    // The launcher is rendered again on the next paint.
-    requestAnimationFrame(() => launcher.current?.focus());
-  };
-
   return (
+    <>
     <section
       role="dialog"
       aria-label={CHAT.title}
+      inert={!open}
       className={cx(
-        "fixed inset-0 z-50 flex flex-col overflow-hidden bg-bg text-fg sm:inset-auto sm:right-6 sm:bottom-6 sm:h-[min(43rem,calc(100dvh-3rem))] sm:w-[27rem] sm:rounded-2xl sm:border sm:border-line",
+        "fixed inset-0 z-50 flex origin-bottom-right flex-col overflow-hidden bg-bg text-fg sm:inset-auto sm:right-6 sm:bottom-[5.75rem] sm:h-[min(43rem,calc(100dvh-7.25rem))] sm:w-[27rem] sm:rounded-2xl sm:border sm:border-line",
+        "motion-safe:duration-250 motion-safe:ease-[cubic-bezier(0.2,1.2,0.4,1)]",
+        // Visibility waits for the fade only on the way out: on the way in the panel must be visible at once, to take focus.
+        open ? "motion-safe:transition-[opacity,scale]" : "invisible scale-75 opacity-0 motion-safe:transition-[opacity,scale,visibility]",
         FLOAT_SHADOW,
       )}
     >
@@ -312,8 +300,35 @@ export function ChatLauncher() {
         <p className="m-0 text-center text-[12px] leading-4 text-fg-muted">{CHAT.caution}</p>
       </form>
     </section>
+    <button
+      ref={launcher}
+      type="button"
+      onClick={open ? close : () => setOpen(true)}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label={open ? CHAT.close : CHAT.open}
+      title={open ? CHAT.close : CHAT.open}
+      className={cx(
+        "td-launcher-in fixed right-4 bottom-4 z-50 size-12 cursor-pointer rounded-full border-0 bg-brand text-on-brand hover:bg-brand-hover sm:right-6 sm:bottom-6 sm:size-14",
+        "motion-safe:transition-[scale,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.2,1.6,0.4,1)] motion-safe:hover:scale-110 motion-safe:active:scale-90",
+        // On a phone the open panel fills the screen; its header closes it.
+        open && "max-sm:hidden",
+        FLOAT_SHADOW,
+      )}
+    >
+      <span aria-hidden="true" className={cx(LAUNCHER_ICON, open && "scale-30 rotate-60 opacity-0")}>
+        <MessageCircle size={24} />
+      </span>
+      <span aria-hidden="true" className={cx(LAUNCHER_ICON, !open && "scale-30 -rotate-60 opacity-0")}>
+        <ChevronDown size={26} />
+      </span>
+    </button>
+    </>
   );
 }
+
+/** The launcher's two icons sit on top of each other; one turns into the other. */
+const LAUNCHER_ICON = "absolute inset-0 flex items-center justify-center motion-safe:transition-[opacity,rotate,scale] motion-safe:duration-200";
 
 /** Soft and wide: the launcher and the panel float above the page. */
 const FLOAT_SHADOW = "shadow-[0_24px_70px_-24px_rgba(14,21,22,0.28),0_4px_16px_-8px_rgba(14,21,22,0.1)]";
