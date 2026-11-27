@@ -273,15 +273,26 @@ export function ProjectDates({ project }: { project: ProjectPageData }) {
   if (events.length < 2) return null;
   const now = Date.now();
   return (
-    <Panel id="dates" title="Цаг хугацааны шугам" sub="Баримтад бичигдсэн огноонууд, эхнээс нь.">
+    <Panel id="dates" title="Цаг хугацааны шугам" sub="Баримтад бичигдсэн огноонууд, эхнээс нь, хоорондох хугацаатай нь.">
       <ol className="relative m-0 grid list-none gap-4 p-0 lg:flex lg:gap-2">
         <span aria-hidden="true" className="absolute top-3.5 right-0 left-0 hidden h-0.5 bg-line lg:block" />
         <span aria-hidden="true" className="absolute top-0 bottom-0 left-3.5 w-0.5 -translate-x-1/2 bg-line lg:hidden" />
-        {events.map((e) => {
+        {events.map((e, i) => {
           const past = e.date.getTime() <= now;
           const date = formatDate(e.date)!;
+          // Calendar days since the event before it; nothing between two events of one day.
+          const days = i === 0 ? 0 : Math.round((e.date.getTime() - events[i - 1]!.date.getTime()) / 86_400_000);
           return (
             <li key={`${date} ${e.label}`} className="relative flex min-w-0 gap-3 lg:flex-1 lg:flex-col lg:items-center lg:text-center">
+              {/* From 1024px the interval sits on the line, halfway between the two dots. */}
+              {days > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-3.5 left-0 hidden -translate-x-1/2 -translate-y-1/2 rounded-full border border-line bg-surface px-1.5 text-meta whitespace-nowrap text-fg-muted tabular-nums lg:block"
+                >
+                  {days} хоног
+                </span>
+              ) : null}
               <span
                 className={cx(
                   "relative grid size-7 flex-none place-items-center rounded-full",
@@ -298,6 +309,7 @@ export function ProjectDates({ project }: { project: ProjectPageData }) {
                   {e.label}
                   {past ? null : <span className="sr-only"> (ирээдүйн огноо)</span>}
                 </span>
+                {days > 0 ? <span className="text-meta text-fg-muted tabular-nums lg:sr-only">Өмнөх огнооноос {days} хоногийн дараа</span> : null}
               </span>
             </li>
           );

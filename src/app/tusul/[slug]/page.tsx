@@ -94,14 +94,6 @@ export default async function ProjectPage({ params }: Props) {
 
       <ProjectKpis project={project} steps={steps} />
 
-      <RiskIndexCard signals={project.signals} />
-
-      <Signals
-        signals={project.signals}
-        sources={sources}
-        context={{ subject: { kind: "project", name: project.name, id: project.id }, asOf }}
-      />
-
       <MoneyFlow project={project} />
 
       <ProjectDates project={project} />
@@ -118,6 +110,15 @@ export default async function ProjectPage({ params }: Props) {
           </div>
         </section>
       ) : null}
+
+      {/* The index and its signals come after the facts they are computed from. */}
+      <RiskIndexCard signals={project.signals} />
+
+      <Signals
+        signals={project.signals}
+        sources={sources}
+        context={{ subject: { kind: "project", name: project.name, id: project.id }, asOf }}
+      />
 
       <SourceFold id="sources" title="Эх сурвалж" documents={documents} />
     </div>
