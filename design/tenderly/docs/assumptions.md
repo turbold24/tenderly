@@ -10,10 +10,10 @@ Every choice below was made without being specified. Change any of them and the 
 
 ## Colour
 
-- Only nine values existed: `#0B7A85`, `#5CC6D0`, `#0E1516`, `#4A5759`, `#A9B6B8`, `#F2F5F5`, `#FFFFFF`, `#DCE3E4`, `#F4F6F6`. Every other value is new: the Colour section lists them.
+- Only nine values existed: `#0B7A85`, `#5CC6D0`, `#0E1516`, `#4A5759`, `#A9B6B8`, `#F2F5F5`, `#FFFFFF`, `#DCE3E4`, `#F4F6F6`. Every other value is new: the Colour section lists them. Version 2 keeps the nine and replaces the rest with six ramps (teal, slate, honey, indigo, brick, plum) on one lightness scale.
 - In the dark theme `brand` is `#5CC6D0`, the logo's on-dark colour, with ink text on it.
 - `link` is a darker teal than `brand` in the light theme so that links pass 4.5:1 on tinted surfaces.
-- Eleven states share six tones (`NOT_SEARCHED` uses none). `VERIFIED` and `FOUND` share teal; `UNVERIFIED` and `NOT_FIRED` share grey; `NOT_SEARCHED` has no fill; `DATA_GAP`, `NOT_COMPUTABLE` and `SEARCHED_NOT_FOUND` share the dashed blue-grey; `FIRED` is a strong grey with no hue.
+- Eleven states share six tones (`NOT_SEARCHED` uses none). `VERIFIED` and `FOUND` share teal; `UNVERIFIED` and `NOT_FIRED` share grey; `NOT_SEARCHED` has no fill; `DATA_GAP`, `NOT_COMPUTABLE` and `SEARCHED_NOT_FOUND` share the dashed indigo; `FIRED` is a strong grey with no hue.
 - The notice bar uses the brand tint, not a warning colour.
 - Dark mode switches on a `data-theme` attribute. With no attribute, `tokens.css` in this handoff follows the operating system.
 

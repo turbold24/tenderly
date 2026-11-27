@@ -1,8 +1,8 @@
 # Button
 
-Primary, secondary, ghost and icon buttons.
+Primary, ink, soft, secondary, ghost and icon buttons.
 
-**Use** primary once per view at most; secondary for everything else; ghost for low-emphasis actions in cards; icon for the menu.
+**Use** primary once per view at most; ink on or beside an `ink` surface; soft for a second action that still belongs to the brand; secondary for everything else; ghost for low-emphasis actions in cards; icon for the menu.
 
 **Provide** a label that starts with a verb, or an `aria-label` for an icon button.
 
