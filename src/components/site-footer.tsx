@@ -6,6 +6,7 @@
 import { Info } from "lucide-react";
 import NextLink from "next/link";
 import { DISCLAIMER, NOTICE, TAGLINE } from "@/lib/labels";
+import { CITY_PATH } from "@/lib/provinces";
 import { DATA_PAGES } from "./data-tabs";
 import { Logo } from "./logo";
 
@@ -14,6 +15,7 @@ const COLUMNS = [
     title: "Товч тойм",
     items: [
       { href: "/", label: "Нүүр" },
+      { href: CITY_PATH, label: "Улаанбаатар хот" },
       { href: "/tusul", label: "Төслүүд" },
       { href: "/gazriin-zurag", label: "Газрын зураг" },
       { href: "/niiluulegch", label: "Нийлүүлэгчид" },

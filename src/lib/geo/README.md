@@ -33,3 +33,21 @@ rounded to 5 decimals.
 
 The two sets come from different sources, so Bayanzurkh's outline on the
 district map and the outer edge of its khoroos do not match exactly.
+
+## Provinces
+
+`mongolia-provinces.json` holds the outlines of the 21 aimags and the
+capital, as `{ slug, path, centre, label }`: SVG path data already projected
+to a flat map (`viewBox` is its frame), a point inside the shape and where
+the name goes. The home page's national map draws it.
+
+- Source: Natural Earth 1:10m Admin 1 (states and provinces),
+  https://www.naturalearthdata.com. Public domain; the map's caption names
+  it anyway.
+- Taken from the Lovable prototype (`src/lib/provinces.ts`), which had
+  projected and simplified it for a 1200-unit-wide drawing. The slugs match
+  `lib/provinces.ts`.
+- **A general outline**, simplified: Ulaanbaatar is about 15 points. Good
+  for choosing an aimag on a national map; not for anything that needs the
+  boundary itself. It does not match the district outlines above, which come
+  from a different, more detailed source.

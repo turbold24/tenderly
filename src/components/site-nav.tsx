@@ -4,7 +4,7 @@
  * Main navigation: inline links from 1024px, one menu button below it. The
  * links follow the scope: inside a district (/duureg/<slug>/…) they point at
  * that district's pages and start with its overview; elsewhere they are the
- * city-wide pages; articles are city-wide at both scopes. The project list is a button from 640px and the first
+ * city-wide pages and start with the city's overview; articles are city-wide at both scopes. The project list is a button from 640px and the first
  * menu item below it. Escape
  * or a click outside closes the menu; Escape returns focus to the button.
  */
@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { DISTRICT_PARAM } from "@/lib/article-list";
 import { cx } from "@/lib/cx";
 import { type District, districtFromPath, districtPath, scopePath } from "@/lib/districts";
+import { CITY_PATH } from "@/lib/provinces";
 import { Button } from "./button";
 import { SiteSearch } from "./site-search";
 
@@ -38,7 +39,7 @@ function navItems(district: District | undefined): { projects: NavItem; items: N
   return {
     projects: { href: to("/tusul"), label: "Төслүүд" },
     items: [
-      ...(district ? [{ href: districtPath(district), label: `${district.name} дүүрэг`, exact: true }] : []),
+      district ? { href: districtPath(district), label: `${district.name} дүүрэг`, exact: true } : { href: CITY_PATH, label: "Улаанбаатар", exact: true },
       { href: to("/gazriin-zurag"), label: "Газрын зураг" },
       { href: to("/niiluulegch"), label: "Нийлүүлэгчид" },
       { href: district ? `/posts?${DISTRICT_PARAM}=${district.slug}` : "/posts", label: "Нийтлэл" },

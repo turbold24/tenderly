@@ -24,6 +24,7 @@ import { budgetTotals, resolveBudgets } from "@/lib/budget/effective";
 import { createPrismaClient } from "@/lib/db";
 import { formatIsoDate, parseIsoDate } from "@/lib/dates";
 import { DISTRICTS, districtPath, getDistrict } from "@/lib/districts";
+import { CITY_PATH, PROVINCES, provinceLabel } from "@/lib/provinces";
 import { formatMnt } from "@/lib/format";
 import { EXIT, runImportCli } from "@/lib/import/cli";
 import { KHOROO_COUNT, khoroosFromName } from "@/lib/khoroo";
@@ -121,12 +122,20 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
       check(list.html.includes(`href="/tusul/${p.slug}"`), `/tusul links to /tusul/${p.slug}`);
     }
 
-    // The city home lists all nine districts; only those with projects link to their pages.
+    // The national home shows the 21 aimags and the capital; only the capital has data and a page.
+    check(home.text.includes(`Өгөгдөлтэй орон нутаг 1 / ${PROVINCES.length}`), `home counts 1 of ${PROVINCES.length} provinces with data`);
+    check(hasLink(home.html, CITY_PATH), `home links to ${CITY_PATH}`);
+    check(PROVINCES.every((p) => home.html.includes(`${provinceLabel(p)}: `)), "home's map names every province");
+    check((await page(`${base}/aimag/dornod`)).status === 404, "an aimag without data returns 404");
+
+    // The city page lists all nine districts; only those with projects link to their pages.
+    const city = await page(`${base}${CITY_PATH}`);
+    check(city.status === 200, `${CITY_PATH} returns 200`);
     const withData = new Set(projects.map((p) => p.districtCode));
-    check(home.text.includes(`Өгөгдөлтэй дүүрэг ${withData.size} / ${DISTRICTS.length}`), `home counts ${withData.size} of ${DISTRICTS.length} districts with data`);
+    check(city.text.includes(`Өгөгдөлтэй дүүрэг ${withData.size} / ${DISTRICTS.length}`), `the city page counts ${withData.size} of ${DISTRICTS.length} districts with data`);
     for (const d of DISTRICTS) {
-      check(home.text.includes(`${d.name} дүүрэг`), `home names ${d.name} district`);
-      check(hasLink(home.html, districtPath(d)) === withData.has(d.code), `home links to ${districtPath(d)} only if it has projects`);
+      check(city.text.includes(`${d.name} дүүрэг`), `the city page names ${d.name} district`);
+      check(hasLink(city.html, districtPath(d)) === withData.has(d.code), `the city page links to ${districtPath(d)} only if it has projects`);
       if (!withData.has(d.code)) check((await page(`${base}${districtPath(d)}`)).status === 404, `${districtPath(d)} returns 404 while it has no projects`);
     }
     check((await page(`${base}/duureg/BZD`)).status === 404, "a district slug in upper case returns 404");

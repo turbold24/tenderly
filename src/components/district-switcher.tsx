@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The scope the reader is in, at the end of the notice bar: the whole city or one
- * district, with a list to switch. Switching keeps the page (the supplier
+ * The scope the reader is in, at the end of the notice bar: the country (the
+ * national home only), the whole city or one district, with a list to switch. Switching keeps the page (the supplier
  * list of one district → the supplier list of another) where that page
  * exists at both scopes. The districts with no projects yet have no pages,
  * so they are named in one line under the list, not as rows.
@@ -17,9 +17,12 @@ import { useDismiss } from "@/lib/use-dismiss";
 
 const ROW_LINK = cx("flex min-h-11 items-center justify-between gap-3 rounded-md px-3 text-small font-medium text-fg no-underline hover:bg-surface-muted aria-[current]:bg-brand-soft aria-[current]:font-semibold aria-[current]:text-link");
 
+const NATION = "Монгол улс";
+
 export function DistrictSwitcher({ withData }: { /** Codes of the districts that have projects. */ withData: string[] }) {
   const pathname = usePathname();
   const current = districtFromPath(pathname);
+  const national = pathname === "/";
   const [open, setOpen] = useState(false);
   // The query string, read when the menu opens: the server-rendered links must not depend on it.
   const [search, setSearch] = useState("");
@@ -40,7 +43,7 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
   const noData = DISTRICTS.filter((d) => !withData.includes(d.code));
 
   const row = (district: (typeof DISTRICTS)[number] | undefined, label: string) => {
-    const isCurrent = district?.code === current?.code;
+    const isCurrent = !national && district?.code === current?.code;
     return (
       <NextLink href={switchScopePath(pathname, district, search)} className={ROW_LINK} aria-current={isCurrent ? "true" : undefined} onClick={() => setOpen(false)}>
         {label}
@@ -54,7 +57,7 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
       <button
         ref={button}
         type="button"
-        aria-label={`Хамрах хүрээ: ${scopeLabel(current)}. Солих`}
+        aria-label={`Хамрах хүрээ: ${national ? NATION : scopeLabel(current)}. Солих`}
         aria-expanded={open}
         aria-controls="scope-menu"
         onClick={() => {
@@ -64,8 +67,8 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
         className="inline-flex min-h-11 flex-none cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2 font-[inherit] text-small font-semibold text-fg hover:text-link"
       >
         <MapPin aria-hidden="true" size={14} className="flex-none text-link" />
-        <span className="sm:hidden">{current?.short ?? "УБ"}</span>
-        <span className="hidden max-w-36 truncate sm:inline">{current?.name ?? "Улаанбаатар"}</span>
+        <span className="sm:hidden">{current?.short ?? (national ? "МУ" : "УБ")}</span>
+        <span className="hidden max-w-36 truncate sm:inline">{current?.name ?? (national ? NATION : "Улаанбаатар")}</span>
         <ChevronDown aria-hidden="true" size={16} className={cx("flex-none text-fg-muted", open && "rotate-180")} />
       </button>
       <div
@@ -77,6 +80,12 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
       >
         <nav aria-label="Хамрах хүрээ">
           <ul className="m-0 grid list-none gap-0.5 p-0">
+            <li>
+              <NextLink href="/" className={ROW_LINK} aria-current={national ? "true" : undefined} onClick={() => setOpen(false)}>
+                {NATION}
+                {national && <Check aria-hidden="true" size={16} className="flex-none" />}
+              </NextLink>
+            </li>
             <li>{row(undefined, "Улаанбаатар хот")}</li>
             <li role="separator" className="my-1 border-t border-line" />
             {DISTRICTS.filter((d) => withData.includes(d.code)).map((d) => (
