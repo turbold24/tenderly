@@ -149,6 +149,29 @@ export const CHAT = {
  * says "not recorded" or "not searched", never that something was not done.
  * Still to be reviewed by the team, like the rest of this file.
  */
+/** The project page's complaints section (components/project-complaints.tsx). */
+export const COMPLAINTS = {
+  title: "Иргэний санал, гомдол",
+  intro:
+    "Энэ төслийн тендерийн талаар албан ёсоор гаргасан гомдлын бүртгэл. Гомдол гаргагчийн нэрийг бүртгэдэггүй; гомдол гарсан нь зөрчил байсан гэсэн нотолгоо биш.",
+  noTender: "Энэ төсөлд тендер бүртгэгдээгүй тул гомдлын бүртгэлийг шалгах тендер алга.",
+  notSearched: "Энэ тендерийн гомдлын бүртгэлийг хараахан шалгаагүй. Гомдол байхгүй гэсэн үг биш.",
+  noneFound: "Гомдлын бүртгэлийг шалгасан, энэ тендерт гомдол олдоогүй.",
+  open: "шийдвэрлэгдээгүй",
+  outcome: {
+    UPHELD: "үндэслэлтэй гэж үзсэн",
+    DISMISSED: "үндэслэлгүй гэж үзсэн",
+    WITHDRAWN: "гомдлоо татсан",
+    UNKNOWN: "шийдвэр нь бүртгэлд тодорхойгүй",
+  },
+  sendTitle: "Танд хэлэх зүйл байна уу?",
+  sendText:
+    "Сайт сэтгэгдэл хадгалдаггүй, нийтэлдэггүй. Энэ төслийн талаарх мэдээлэл, баримтаа багт илгээвэл шалгаж, эх сурвалжтай нь бүртгэсний дараа л сайтад гарна.",
+  send: "Санал, мэдээлэл илгээх",
+  /** What the form's "item" field is prefilled with. */
+  formItem: "Санал, гомдол",
+} as const;
+
 export const GAPS = {
   title: "Дутуу баримт",
   intro: "Төсөл бүрийн мөнгөний мөрөөс ямар баримт, мэдээлэл дутуу байгааг төсөвт өртөг ихтэйгээс нь эхлэн жагсаав.",
