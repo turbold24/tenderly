@@ -140,7 +140,7 @@ Every state is an icon plus a label plus a colour. Colour alone never carries a 
 ## Type
 
 - One family: Manrope, weights 400, 500, 600 and 700. It has ө, ү and ₮.
-- Headings `h1` 28/34 (32/40 from 640px), `h2` 22/28, `h3` 18/24, `h4` 16/22. Text `lead` 18/28, `body` 16/24, `small` 14/20, `meta` 13/18, `caption` 12/16, `micro` 11/16. Control labels `control` 15/20. Amounts `amount-xl` 36/42, `amount-lg` 24/30, `amount` 16/24, `amount-sm` 14/20. `display` 40/46 and `display-lg` 48/56 are for the heading of a landing page.
+- Headings `h1` 28/34 (32/40 from 640px), `h2` 22/28, `h3` 18/24, `h4` 16/22. Text `lead` 18/28, `body` 16/24, `small` 14/20, `meta` 13/18, `caption` 12/16, `micro` 11/16. Control labels `control` 15/20. Amounts `amount-xl` 36/42, `amount-lg` 24/30, `amount` 16/24, `amount-sm` 14/20. `display` 40/46, `display-lg` 48/56 and `display-xl` 64/68 are for the heading of a landing page; `display-xl` is the home hero from 1280px.
 - Use a step of the scale, never a size of your own. `lead` is the introduction under a page heading; `meta` is a secondary fact under a value (a register number, a retrieved date).
 - Every amount carries `font-variant-numeric: tabular-nums` and never wraps.
 - Body copy is never below 16px on phones. Nothing is below 12px except `micro`, which is for keycaps, counts inside a map tile and overline labels: never a sentence.
@@ -186,4 +186,4 @@ The money trail is drawn as one strip folded at every step. MoneyTrailStepper sh
 - Lucide icons, 24px grid, 2px stroke, round caps, drawn with `currentColor`. In the app import the same names from `lucide-react`.
 - 14px in badges, 16px inline, 20px in buttons and empty states.
 - An icon beside a label is decoration: `aria-hidden="true"`. An icon alone needs an `aria-label` on its button.
-- No emoji, no illustration, no photographs.
+- No emoji, no illustration. One photograph: the home hero (`src/assets/home/`), a view of the place the data is about, credited under it, with no text set on it except in a solid card. Article covers come from the CMS.
