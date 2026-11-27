@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { ArticleCard } from "@/components/article-card";
 import { buttonLinkClass } from "@/components/button";
 import { DistrictCard } from "@/components/district-card";
+import { FeaturedProjects } from "@/components/featured-projects";
 import { Link } from "@/components/link";
 import { MoneyPipeline } from "@/components/money-pipeline";
 import { getLatestArticles } from "@/lib/articles";
@@ -76,6 +77,8 @@ export default async function HomePage() {
           ))}
         </ul>
       </section>
+
+      <FeaturedProjects items={items} />
 
       {articles.length > 0 ? (
         <section aria-labelledby="articles" className="grid gap-4">
