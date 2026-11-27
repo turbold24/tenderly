@@ -98,6 +98,8 @@ export const SIGNAL_CONFIG = {
   youngSupplierYears: { high: 1, medium: 3 },
   /** F1.2: times a contract's end date was moved later. */
   contractExtensions: { high: 3, medium: 2 },
+  /** A3.1: minutes the law leaves between the bid deadline and the opening (23.1). */
+  maxMinutesDeadlineToOpening: 60,
 } as const;
 
 /**

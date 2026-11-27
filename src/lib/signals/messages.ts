@@ -62,6 +62,8 @@ export const RULE_TITLES: Record<string, string> = {
   "young-supplier": "Гүйцэтгэгч компани гэрээ байгуулахаас өмнөхөн үүсгэн байгуулагдсан",
   "contract-supplier-changed": "Гэрээний гүйцэтгэгч өөрчлөгдсөн гэж бүртгэгдсэн",
   "contract-extended-repeatedly": "Гэрээний хугацааг хэд хэдэн удаа сунгасан",
+  "late-opening": "Тендерийг хүлээн авах хугацаа дууссанаас хойш 1 цагаас хожуу нээсэн",
+  "cancellation-reason-not-found": "Шалгаруулалгүй дууссан тендерийн шалтгааныг хайсан, олдоогүй",
 };
 
 export const REASONS: Record<string, string> = {
@@ -112,6 +114,11 @@ export const REASONS: Record<string, string> = {
   founded_after_contract: "Үүсгэн байгуулагдсан огноо гэрээний огнооноос хойш бичигдсэн.",
   supplier_change_unknown: "Гэрээний гүйцэтгэгч өөрчлөгдсөн эсэх нь бүртгэгдээгүй.",
   no_contract_extension_count: "Гэрээний хугацааг хэдэн удаа сунгасан нь бүртгэгдээгүй.",
+  no_bid_deadline: "Тендер хүлээн авах эцсийн хугацаа (цагтай) бүртгэгдээгүй.",
+  no_opening_time: "Тендер нээсэн цаг бүртгэгдээгүй. Зөвхөн огноогоор нэг цагийн зөрүүг хэлэх боломжгүй.",
+  opening_before_deadline: "Нээсэн цаг эцсийн хугацаанаас өмнө бичигдсэн.",
+  tender_status_unknown: "Тендерийн төлөв тодорхойгүй.",
+  cancellation_reason_not_searched: "Шалтгааныг нийтэлсэн эсэхийг хайгаагүй тул нийтлэгдээгүй гэж үзэх боломжгүй.",
   no_published_date: "Тендер зарласан огноо байхгүй.",
   too_few_same_method: "Ижил аргаар зарласан тендер цөөн тул дундажтай харьцуулаагүй.",
   too_few_bids: "Ирүүлсэн санал цөөн.",
@@ -517,6 +524,22 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
     const extended = stringField(c, "extendedEndDate");
     const dates = extended === null ? "" : ` (анхны дуусах огноо ${stringField(c, "endDate")}, сунгасан ${extended})`;
     return `гэрээний хугацааг сунгасан: ${numberField(c, "extensionCount")} удаа${dates}`;
+  }),
+
+  "late-opening": perTender((t) => {
+    const deadline = stringField(t, "bidDeadlineAt");
+    const time = stringField(t, "openedTime");
+    const opened = `${stringField(t, "openedAt")}${time === null ? "" : ` ${time}`}`;
+    const minutes = numberField(t, "minutesAfterDeadline");
+    const gap = minutes === null ? "өөр өдөр нээсэн" : `${minutes} минутын дараа`;
+    return `эцсийн хугацаа ${deadline} → нээсэн ${opened}: ${gap} (хязгаар ${numberField(t, "limit")} минут)`;
+  }),
+
+  "cancellation-reason-not-found": perTender((t) => {
+    if (stringField(t, "tenderStatus") !== "CANCELLED") return "тендер шалгаруулалгүй дууссан гэж бүртгэгдээгүй";
+    return stringField(t, "cancellationReasonSearchStatus") === "FOUND"
+      ? "шалгаруулалгүй дууссан, шалтгааныг нийтэлсэн баримт олдсон"
+      : "шалгаруулалгүй дууссан, шалтгааныг нийтэлсэн баримтыг хайсан, олдоогүй";
   }),
 
   "funding-above-contract"(inputs) {

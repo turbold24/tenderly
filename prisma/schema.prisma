@@ -279,6 +279,13 @@ model Tender {
   awardNoticeSearchStatus SearchStatus   @default(NOT_SEARCHED)
   /// The cancelled tender this one re-announces, in the same project.
   retenderOfId        String?
+  /// When bids closed, to the minute, as the wall clock in Ulaanbaatar read
+  /// (stored as if UTC, like the date-only columns). Null = not known.
+  bidDeadlineAt       DateTime?
+  /// When the bids were opened on openedAt, "HH:MM" on the same clock. Null = not known.
+  openedTime          String?
+  /// For a CANCELLED tender: whether anyone looked for the published reason.
+  cancellationReasonSearchStatus SearchStatus @default(NOT_SEARCHED)
   bidListStatus       BidListStatus
   /// Number of bidders stated in a source document. Null = not known.
   reportedBidderCount Int?

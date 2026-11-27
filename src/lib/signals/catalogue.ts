@@ -110,7 +110,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 1, critical: false,
     high: "Нээсэн цаг − эцсийн хугацаа > 1 цаг", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 23.1",
-    state: "needs-data", ruleIds: [], needs: "Огноонууд цагийн нарийвчлалтай. Одоо зөвхөн өдрөөр хадгалдаг.",
+    state: "live", ruleIds: ["late-opening"], needs: null,
   },
   {
     code: "A3.2", family: "A", group: "A3. Нээлт, үнэлгээ",
@@ -212,8 +212,7 @@ export const INDICATOR_CATALOGUE: CatalogueEntry[] = [
     kind: "LEGAL", weight: 2, critical: false,
     high: "Бүгдээс татгалзсан, шалтгаан нийтлэгдээгүй", medium: null,
     legalBasis: "ТБОНӨХБАҮХАтХ 28.4",
-    state: "needs-data", ruleIds: [],
-    needs: "Шалгаруулалтын шийдвэр ба татгалзсан шалтгаан. Тендерийн төлөв дангаараа шалтгааныг хэлэхгүй.",
+    state: "live", ruleIds: ["cancellation-reason-not-found"], needs: null,
   },
   {
     code: "C1.3", family: "C", group: "C1. Оролцоо, үнэлгээ",

@@ -680,3 +680,43 @@ describe("amendment and registry columns", () => {
     });
   });
 });
+
+describe("opening time and cancellation reason columns", () => {
+  it("reads a deadline to the minute and a time of day, in either spelling", async () => {
+    const raw = setCell(await sampleRaw(), "tenders", 8, "opened_time", "9:05");
+    setCell(raw, "tenders", 8, "bid_deadline_at", "2026-06-04T09:00");
+    const result = validateDataset(raw);
+    expect(issuesOf(result)).toEqual([]);
+    if (!result.ok) return;
+    expect(result.dataset.tenders[0]!.openedTime).toBe("09:05");
+    expect(result.dataset.tenders[0]!.bidDeadlineAt).toEqual(new Date("2026-06-04T09:00:00Z"));
+  });
+
+  it("rejects a time or a deadline that is not written as asked", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "opened_time", "25:00"), {
+      file: "tenders.csv", row: 8, field: "opened_time", message: /HH:MM on a 24-hour clock.*got "25:00"/,
+    });
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "bid_deadline_at", "2026-06-04"), {
+      file: "tenders.csv", row: 8, field: "bid_deadline_at", message: /YYYY-MM-DD HH:MM.*got "2026-06-04"/,
+    });
+  });
+
+  it("rejects a deadline after the opening, or before the publication", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "bid_deadline_at", "2026-06-04 10:31"), {
+      file: "tenders.csv", row: 8, field: "bid_deadline_at", message: /later than the opening/,
+    });
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "bid_deadline_at", "2026-05-04 10:00"), {
+      file: "tenders.csv", row: 8, field: "bid_deadline_at", message: /earlier than published_at/,
+    });
+    // With no time of day the opening may be at any minute of its date.
+    const raw = setCell(await sampleRaw(), "tenders", 8, "opened_time", "");
+    setCell(raw, "tenders", 8, "bid_deadline_at", "2026-06-04 16:00");
+    expect(issuesOf(validateDataset(raw))).toEqual([]);
+  });
+
+  it("accepts a cancellation-reason search only on a cancelled tender", async () => {
+    expectOnlyIssue(setCell(await sampleRaw(), "tenders", 8, "cancellation_reason_search_status", "SEARCHED_NOT_FOUND"), {
+      file: "tenders.csv", row: 8, field: "cancellation_reason_search_status", message: /status is AWARDED; it applies to a CANCELLED tender only/,
+    });
+  });
+});

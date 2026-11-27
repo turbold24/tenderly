@@ -2427,6 +2427,120 @@ export const contractExtendedRepeatedly: Rule = {
   },
 };
 
+// ------------------------------------------------------------------ A3.1
+
+const clock = (minutes: number): string =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/**
+ * late-opening (ATTENTION), per tender: the bids were opened more than an
+ * hour after the deadline (23.1). Needs the deadline and the opening to the
+ * minute; a date alone cannot show an hour's delay, so without both times
+ * the rule does not decide — except that an opening on a later day than the
+ * deadline is more than an hour late whatever the time of day.
+ */
+export const lateOpening: Rule = {
+  id: "late-opening",
+  version: 1,
+  category: "ATTENTION",
+  indicator: { code: "A3.1", family: "A", weight: 1, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 23.1" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const limit = SIGNAL_CONFIG.maxMinutesDeadlineToOpening;
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let minutes: number | null = null;
+      if (t.bidDeadlineAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_bid_deadline";
+      } else if (t.openedAt === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_opening_date";
+      } else if (t.openedMinutes === null) {
+        // Midnight of the opening date is the earliest it can have happened.
+        const atLeast = (t.openedAt.getTime() - t.bidDeadlineAt.getTime()) / 60_000;
+        status = atLeast > limit ? "FIRED" : "NOT_COMPUTABLE";
+        reason = atLeast > limit ? null : "no_opening_time";
+      } else {
+        minutes = (t.openedAt.getTime() + t.openedMinutes * 60_000 - t.bidDeadlineAt.getTime()) / 60_000;
+        if (minutes < 0) {
+          status = "NOT_COMPUTABLE";
+          reason = "opening_before_deadline";
+        } else {
+          status = minutes > limit ? "FIRED" : "NOT_FIRED";
+        }
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          tenderId: t.id,
+          bidDeadlineAt: t.bidDeadlineAt === null ? null : t.bidDeadlineAt.toISOString().slice(0, 16).replace("T", " "),
+          openedAt: iso(t.openedAt),
+          openedTime: t.openedMinutes === null ? null : clock(t.openedMinutes),
+          minutesAfterDeadline: minutes,
+          limit,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { tenders: items.map((i) => i.inputs) }, evidence: facts.tenders.map(tenderEvidence) };
+  },
+};
+
+// ------------------------------------------------------------------ C1.2
+
+/**
+ * cancellation-reason-not-found (DATA_GAP), per tender: the tender ended
+ * with no award (status CANCELLED), somebody looked for the published
+ * reason and did not find one (28.4). The status alone never fires this:
+ * only cancellation_reason_search_status = SEARCHED_NOT_FOUND does.
+ *
+ * The sheet has one status for a tender that ended without an award, so
+ * "all bids rejected" and "cancelled" are not told apart here; either way
+ * the law asks for the reason to be published.
+ */
+export const cancellationReasonNotFound: Rule = {
+  id: "cancellation-reason-not-found",
+  version: 1,
+  category: "DATA_GAP",
+  indicator: { code: "C1.2", family: "C", weight: 2, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 28.4" },
+  evaluate(facts) {
+    if (facts.tenders.length === 0) return notComputable("no_tender", { tenders: [] }, []);
+    const items = facts.tenders.map((t) => {
+      let status: SignalStatus;
+      let reason: string | null = null;
+      if (t.status === "UNKNOWN") {
+        status = "NOT_COMPUTABLE";
+        reason = "tender_status_unknown";
+      } else if (t.status !== "CANCELLED") {
+        status = "NOT_FIRED";
+      } else if (t.cancellationReasonSearchStatus === "NOT_SEARCHED") {
+        status = "NOT_COMPUTABLE";
+        reason = "cancellation_reason_not_searched";
+      } else {
+        status = t.cancellationReasonSearchStatus === "SEARCHED_NOT_FOUND" ? "FIRED" : "NOT_FIRED";
+      }
+      return {
+        status,
+        reason,
+        inputs: {
+          tenderId: t.id,
+          tenderStatus: t.status,
+          cancellationReasonSearchStatus: t.cancellationReasonSearchStatus,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return { status, reason, inputs: { tenders: items.map((i) => i.inputs) }, evidence: facts.tenders.map(tenderEvidence) };
+  },
+};
+
 /**
  * Every project rule, in the order the methodology page lists them: the
  * four of the spec, the four added after it, then the workbook indicators.
@@ -2472,4 +2586,6 @@ export const RULES: readonly Rule[] = [
   youngSupplier,
   contractSupplierChanged,
   contractExtendedRepeatedly,
+  lateOpening,
+  cancellationReasonNotFound,
 ];
