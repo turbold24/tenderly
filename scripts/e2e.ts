@@ -30,7 +30,10 @@ import { EXIT, runImportCli } from "@/lib/import/cli";
 import { KHOROO_COUNT, khoroosFromName } from "@/lib/khoroo";
 import { GAPS, REGISTER_BY_NAME, UNKNOWN_AMOUNT, UNVERIFIED_BASIS, WHATS_NEW } from "@/lib/labels";
 import { RULE_TITLES, describeSignal } from "@/lib/signals/messages";
+import { INDICATOR_CATALOGUE } from "@/lib/signals/catalogue";
+import { CATEGORY_WEIGHTS, FAMILY_NAMES } from "@/lib/signals/config";
 import { METHODOLOGY } from "@/lib/signals/methodology";
+import { scoreProject } from "@/lib/signals/score";
 import { RULES } from "@/lib/signals/rules";
 import { REPEAT_WINNER } from "@/lib/signals/supplier-rules";
 import { supplierIdentity } from "@/lib/suppliers";
@@ -248,6 +251,7 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean, withFor
     await checkDownloads(base, projects, formatIsoDate(run.asOfDate));
     await checkSearch(base, projects);
     await checkMethodology(base);
+    await checkRiskIndex(base, projects);
     await checkCoverage(base, projects);
     await checkGaps(base, projects, withForm);
     await checkChanges(base, prisma, projects);
@@ -281,7 +285,7 @@ type ProjectRow = {
     verificationStatus: string;
   }[];
   progressReports: { verificationStatus: string }[];
-  signals: { ruleId: string; status: string }[];
+  signals: { ruleId: string; status: string; indicatorScore: number | null }[];
 };
 
 const kept = <T extends { verificationStatus: string }>(rows: T[]): T[] => rows.filter((r) => r.verificationStatus !== "REJECTED");
@@ -488,6 +492,46 @@ async function checkMethodology(base: string): Promise<void> {
     check(res.text.includes(norm(RULE_TITLES[id] ?? id)), `/argachlal names ${id}`);
     check(res.text.includes(norm(entry.formula)), `/argachlal gives the formula of ${id}`);
     if (entry.indicator) check(res.html.includes(`href="${entry.indicator.url}"`), `/argachlal links ${id} to ${entry.indicator.code}`);
+  }
+}
+
+/**
+ * /ersdel lists every indicator of the workbook, and a project page shows
+ * the index recomputed from that project's own stored signals.
+ */
+async function checkRiskIndex(base: string, projects: ProjectRow[]): Promise<void> {
+  const res = await page(`${base}/ersdel`);
+  check(res.status === 200, "/ersdel returns 200");
+  check(hasLink(res.html, "/argachlal"), "/ersdel links to /argachlal");
+  for (const entry of INDICATOR_CATALOGUE) {
+    check(res.text.includes(norm(entry.code)), `/ersdel names indicator ${entry.code}`);
+    check(res.text.includes(norm(entry.title)), `/ersdel gives the title of ${entry.code}`);
+    check(res.text.includes(norm(entry.high)), `/ersdel gives the score-1 condition of ${entry.code}`);
+    if (entry.state === "live") {
+      for (const ruleId of entry.ruleIds) {
+        check(res.text.includes(norm(RULE_TITLES[ruleId] ?? ruleId)), `/ersdel names the rule of ${entry.code}`);
+      }
+    } else {
+      check(entry.needs !== null && res.text.includes(norm(entry.needs)), `/ersdel says what ${entry.code} needs`);
+    }
+  }
+  for (const [family, weight] of Object.entries(CATEGORY_WEIGHTS)) {
+    check(res.text.includes(norm(`${family}. ${FAMILY_NAMES[family as "A"]}`)), `/ersdel names category ${family}`);
+    check(res.text.includes(norm(`${weight}%`)), `/ersdel gives the weight of category ${family}`);
+  }
+
+  // Every project: the page shows the number this project's signals give, or
+  // says the coverage is too thin for one.
+  for (const p of projects) {
+    const index = scoreProject(p.signals);
+    const { text } = await page(`${base}/tusul/${p.slug}`);
+    check(text.includes(norm(`${index.coveredCount} / ${index.liveCount} индикатор`)), `${p.id} shows its coverage`);
+    if (index.value === null) {
+      check(text.includes(norm("нэгдсэн оноог харуулахгүй")), `${p.id} says why it has no index`);
+    } else {
+      check(text.includes(norm(String(index.value))), `${p.id} shows its index ${index.value}`);
+      check(index.level !== null && text.includes(norm(index.level.label)), `${p.id} shows its level`);
+    }
   }
 }
 
