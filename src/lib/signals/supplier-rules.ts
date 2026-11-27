@@ -35,6 +35,8 @@ export type SupplierContractFact = {
   similarKey: string;
   /** True when the supplier is identified by name only. */
   byName: boolean;
+  /** True when its register number was matched from a registry by the name, not given by a contract or bid document. */
+  registerByName: boolean;
   amountMnt: bigint;
   sourceDocumentId: string;
   sourcePage: string | null;
@@ -91,6 +93,7 @@ export function repeatWinner(supplierKey: string, contracts: SupplierContractFac
     // in the wrong direction.
     sharePercent: total.amountMnt > 0n ? Number((mine.amountMnt * 1000n) / total.amountMnt) / 10 : null,
     identityByName: own.some((c) => c.byName),
+    registerByName: own.some((c) => c.registerByName),
     similarNameContractCount: similar.length,
   };
 

@@ -5,7 +5,7 @@
  * announced as one table.
  */
 import type { EvaluationStatus } from "@/generated/prisma/enums";
-import { EVALUATION_STATUS } from "@/lib/labels";
+import { EVALUATION_STATUS, REGISTER_BY_NAME_SHORT } from "@/lib/labels";
 import { supplierIdentity } from "@/lib/suppliers";
 import { Amount } from "./amount";
 import { Tag } from "./badge";
@@ -15,6 +15,8 @@ export type BidRow = {
   id: number;
   supplierName: string;
   supplierRegister: string | null;
+  /** Set when the register was taken from another document, matched by the name. */
+  registerSourceDocumentId: string | null;
   priceMnt: bigint | null;
   evaluationStatus: EvaluationStatus;
   isWinner: boolean;
@@ -58,7 +60,10 @@ export function BidTable({ bids }: { bids: BidRow[] }) {
                 {b.supplierName}
               </Link>
               {b.supplierRegister ? (
-                <span className="block text-meta text-fg-muted">РД {b.supplierRegister}</span>
+                <span className="block text-meta text-fg-muted">
+                  РД {b.supplierRegister}
+                  {b.registerSourceDocumentId ? ` (${REGISTER_BY_NAME_SHORT})` : null}
+                </span>
               ) : null}
               {b.comment ? <span className="block text-meta text-fg-muted">{b.comment}</span> : null}
             </td>

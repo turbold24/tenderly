@@ -10,7 +10,7 @@ import { type CSSProperties, useState } from "react";
 import type { SignalCategory } from "@/generated/prisma/enums";
 import { cx } from "@/lib/cx";
 import { formatPercent } from "@/lib/format";
-import { NO_REGISTER_SHORT } from "@/lib/labels";
+import { NO_REGISTER_SHORT, REGISTER_BY_NAME_SHORT } from "@/lib/labels";
 import { Amount } from "./amount";
 import { Badge, BadgeList } from "./badge";
 import { SearchField } from "./field";
@@ -22,6 +22,8 @@ export type SupplierItem = {
   slug: string;
   name: string;
   register: string | null;
+  /** True when the register was matched from the state registry by the name. */
+  registerByName: boolean;
   contractCount: number;
   projectCount: number;
   bidCount: number;
@@ -156,7 +158,7 @@ function Meta({ supplier: s }: { supplier: SupplierItem }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <p className="m-0 text-small text-fg-muted">
-        {s.register ? `РД ${s.register}` : NO_REGISTER_SHORT} · Гэрээ: {s.contractCount} · Гэрээтэй төсөл: {s.projectCount} · Үнийн
+        {s.register ? `РД ${s.register}${s.registerByName ? ` (${REGISTER_BY_NAME_SHORT})` : ""}` : NO_REGISTER_SHORT} · Гэрээ: {s.contractCount} · Гэрээтэй төсөл: {s.projectCount} · Үнийн
         санал: {s.bidCount}
       </p>
       {s.fired ? <BadgeList>{[<Badge key="category" state={s.fired} />]}</BadgeList> : null}

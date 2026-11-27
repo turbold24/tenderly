@@ -55,7 +55,7 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
 
   const SAMPLE_COUNTS = {
     adminUnits: 4,
-    sourceDocuments: 16,
+    sourceDocuments: 17,
     projects: 3,
     budgetLines: 9,
     tenders: 3,
@@ -201,7 +201,7 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
       const file = path.join(dir, "bids.csv");
       const text = await readFile(file, "utf8");
       // Row 7 is the template's ЖИШЭЭ example (also VALID,TRUE); break sample row 8 instead.
-      const winner = '0000001,ЖИШЭЭ Барилга ХХК,"298,000,000",MNT,VALID,TRUE';
+      const winner = '0000001,,ЖИШЭЭ Барилга ХХК,"298,000,000",MNT,VALID,TRUE';
       expect(text).toContain(winner);
       await writeFile(file, text.replace(winner, winner.replace("VALID,TRUE", "ELIMINATED,TRUE")));
 

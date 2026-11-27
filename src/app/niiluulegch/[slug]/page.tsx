@@ -12,7 +12,7 @@ import { getLatestImportRun, getSupplierRows } from "@/lib/data/queries";
 import { type Supplier, type SupplierBid, buildSuppliers, supplierSources } from "@/lib/data/suppliers";
 import { getDistrict } from "@/lib/districts";
 import { formatDate, formatPercent } from "@/lib/format";
-import { EVALUATION_STATUS, MISSING, NO_REGISTER, NO_REGISTER_SHORT } from "@/lib/labels";
+import { EVALUATION_STATUS, MISSING, NO_REGISTER, NO_REGISTER_SHORT, REGISTER_BY_NAME, REGISTER_BY_NAME_SHORT } from "@/lib/labels";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -67,12 +67,24 @@ export default async function SupplierPage({ params }: Props) {
               {d.name} дүүрэг
             </li>
           ))}
-          <li className={CHIP}>{supplier.identity.register ? `РД ${supplier.identity.register}` : NO_REGISTER_SHORT}</li>
+          <li className={CHIP}>
+            {supplier.identity.register
+              ? `РД ${supplier.identity.register}${supplier.registerByName ? ` · ${REGISTER_BY_NAME_SHORT}` : ""}`
+              : NO_REGISTER_SHORT}
+          </li>
         </ul>
         <h1 className="m-0 text-h1 break-words">{supplier.name}</h1>
         <p className="m-0 max-w-prose text-small text-fg-muted">
           {supplier.identity.register ? `Регистрийн дугаар: ${supplier.identity.register}` : NO_REGISTER}
         </p>
+        {supplier.registerByName ? (
+          <p className="m-0 max-w-prose text-small text-fg-muted">
+            {REGISTER_BY_NAME}{" "}
+            {supplier.registerSources.map((document) => (
+              <SourceLink key={document.id} document={document} label="Улсын бүртгэлийн мэдээлэл" />
+            ))}
+          </p>
+        ) : null}
         {supplier.names.length > 1 ? (
           <p className="m-0 text-small text-fg-muted">Баримтад бичигдсэн нэрс: {supplier.names.join("; ")}</p>
         ) : null}

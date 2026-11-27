@@ -36,6 +36,7 @@ export async function SuppliersPage({ district }: { district?: District }) {
     slug: s.identity.slug,
     name: s.name,
     register: s.identity.register,
+    registerByName: s.registerByName,
     contractCount: s.contracts.length,
     projectCount: s.projectCount,
     bidCount: s.bids.length,
