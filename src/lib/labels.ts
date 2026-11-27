@@ -126,3 +126,54 @@ export const CHAT = {
     failed: "Хариулт авахад алдаа гарлаа. Дахин оролдоно уу.",
   },
 } as const;
+
+/**
+ * The gap queue (components/pages/gaps-page.tsx) and the "send a document"
+ * link. A gap is data the site does not have, never a finding: the wording
+ * says "not recorded" or "not searched", never that something was not done.
+ * Still to be reviewed by the team, like the rest of this file.
+ */
+export const GAPS = {
+  title: "Дутуу баримт",
+  intro: "Төсөл бүрийн мөнгөний мөрөөс ямар баримт, мэдээлэл дутуу байгааг төсөвт өртөг ихтэйгээс нь эхлэн жагсаав.",
+  caution:
+    "«Дутуу» гэдэг нь энд бүртгэгдээгүй, эсвэл хараахан хайгаагүй гэсэн үг. Баримт байхгүй, эсвэл ямар нэг зүйл болоогүй гэсэн нотолгоо биш. «Татгалзсан» мөрийг тоолоогүй.",
+  /** Shown only when the form is configured. */
+  submitIntro:
+    "Танд холбогдох баримтын нээлттэй холбоос байвал «Баримт илгээх»-ийг дарж маягтаар илгээнэ үү. Илгээсэн баримтыг баг шалгаж, эх сурвалжтай нь бүртгэсний дараа л сайтад гарна.",
+  submit: "Баримт илгээх",
+  /** The filter's options and the lines of a project's row. */
+  types: {
+    tender: "Тендер бүртгэгдээгүй",
+    contract: "Гэрээ бүртгэгдээгүй",
+    funding: "Санхүүжилтийн гүйцэтгэлийн тайлан бүртгэгдээгүй",
+    bidList: "Саналын жагсаалт бүрэн гэж тэмдэглэгдээгүй",
+    handover: "Хүлээлцсэн огноо бүртгэгдээгүй",
+    unverified: "Баталгаажаагүй мөртэй",
+  },
+  /** What the form is prefilled with: the document that would close the gap. */
+  items: {
+    tender: "Тендерийн урилга эсвэл үр дүн",
+    contract: "Гэрээ",
+    funding: "Санхүүжилтийн гүйцэтгэлийн тайлан",
+    bidList: "Тендерт ирсэн бүх саналын жагсаалт",
+    handover: "Хүлээлцсэн акт",
+  },
+  tiles: {
+    projects: "Дутуу мэдээлэлтэй төсөл",
+    contract: "Гэрээ бүртгэгдээгүй төсөл",
+    bidList: "Саналын жагсаалт бүрэн гэж тэмдэглэгдээгүй тендер",
+    handover: "Хүлээлцсэн огноо бүртгэгдээгүй гэрээ",
+  },
+  unverified: {
+    lead: "Баталгаажаагүй мөр",
+    budgetLines: "төсөв",
+    tenders: "тендер",
+    contracts: "гэрээ",
+    reports: "тайлан",
+  },
+  filterLabel: "Дутуу зүйлийн төрөл",
+  all: "Бүгд",
+  none: "Энэ шүүлтэд тохирох төсөл алга.",
+  empty: "Дутуу мэдээлэлтэй төсөл алга.",
+} as const;

@@ -8,18 +8,22 @@ import { CircleQuestionMark } from "lucide-react";
 import type { ReactNode } from "react";
 import type { SearchStatus, VerificationStatus } from "@/generated/prisma/enums";
 import { cx } from "@/lib/cx";
+import { GAPS } from "@/lib/labels";
 import { STATES } from "@/lib/states";
 import { NO_INFO } from "@/lib/steps";
 import { Badge } from "./badge";
 import { CARD } from "./card";
 import { EmptyArt } from "./empty-art";
+import { Link } from "./link";
 
-export function StepCard({ number, title, anchor, state, children }: {
+export function StepCard({ number, title, anchor, state, submitHref, children }: {
   number: number;
   title: string;
   anchor: string;
   /** FOUND shows the children; anything else shows its empty state. */
   state: SearchStatus | null;
+  /** The form a reader sends this step's missing document through (lib/submit.ts); shown only in the empty state. */
+  submitHref?: string | null;
   children?: ReactNode;
 }) {
   const headingId = `${anchor}-title`;
@@ -34,7 +38,7 @@ export function StepCard({ number, title, anchor, state, children }: {
         </div>
         {state ? <Badge state={state} /> : null}
       </div>
-      {state === "FOUND" ? children : <EmptyState state={state} />}
+      {state === "FOUND" ? children : <EmptyState state={state} submitHref={submitHref ?? null} />}
     </article>
   );
 }
@@ -58,7 +62,7 @@ const EMPTY = {
   },
 } as const;
 
-function EmptyState({ state }: { state: SearchStatus | null }) {
+function EmptyState({ state, submitHref }: { state: SearchStatus | null; submitHref: string | null }) {
   const key = state === "NOT_SEARCHED" || state === "SEARCHED_NOT_FOUND" ? state : "none";
   const { Icon, label } = key === "none" ? { Icon: CircleQuestionMark, label: NO_INFO.label } : STATES[key];
   const { text, box, icon } = EMPTY[key];
@@ -69,6 +73,13 @@ function EmptyState({ state }: { state: SearchStatus | null }) {
       <div>
         <p className="m-0 text-[15px] leading-[22px] font-semibold">{label}</p>
         <p className="mt-0.5 mb-0 text-small text-fg-muted">{text}</p>
+        {submitHref ? (
+          <p className="mt-1 mb-0 text-small">
+            <Link href={submitHref} external block>
+              {GAPS.submit}
+            </Link>
+          </p>
+        ) : null}
       </div>
       <EmptyArt kind={key} className="col-start-2 sm:col-start-3" />
     </div>

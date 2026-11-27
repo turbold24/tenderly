@@ -28,7 +28,7 @@ import { CITY_PATH, PROVINCES, provinceLabel } from "@/lib/provinces";
 import { formatMnt } from "@/lib/format";
 import { EXIT, runImportCli } from "@/lib/import/cli";
 import { KHOROO_COUNT, khoroosFromName } from "@/lib/khoroo";
-import { UNKNOWN_AMOUNT, UNVERIFIED_BASIS } from "@/lib/labels";
+import { GAPS, UNKNOWN_AMOUNT, UNVERIFIED_BASIS } from "@/lib/labels";
 import { RULE_TITLES, describeSignal } from "@/lib/signals/messages";
 import { METHODOLOGY } from "@/lib/signals/methodology";
 import { RULES } from "@/lib/signals/rules";
@@ -43,6 +43,10 @@ const BZD = getDistrict("BZD")!;
 const AS_OF = "2026-11-14";
 const NEXT_BIN = path.join("node_modules", "next", "dist", "bin", "next");
 const UNREACHABLE_DB = "postgresql://nobody:nothing@127.0.0.1:1/none";
+/** A stand-in for the team's Google Form: the pages only build links to it, nothing fetches it. */
+const FORM_URL = "https://docs.google.com/forms/d/e/E2E-FORM/viewform";
+const FORM_ENV = { SUBMIT_FORM_URL: FORM_URL, SUBMIT_FORM_ENTRY_PROJECT: "111", SUBMIT_FORM_ENTRY_ITEM: "222" };
+const NO_FORM_ENV = { SUBMIT_FORM_URL: "", SUBMIT_FORM_ENTRY_PROJECT: "", SUBMIT_FORM_ENTRY_ITEM: "" };
 
 const failures: string[] = [];
 let passed = 0;
@@ -79,9 +83,11 @@ async function main(): Promise<void> {
       continue;
     }
     const port = await freePort();
-    const server = await startServer(port, testUrl);
+    // The sample run has the submission form configured, the real-data run has not, so both are checked.
+    const withForm = dir === "data/sample";
+    const server = await startServer(port, testUrl, withForm ? FORM_ENV : NO_FORM_ENV);
     try {
-      await checkSite(`http://127.0.0.1:${port}`, testUrl, dir === "data/sample");
+      await checkSite(`http://127.0.0.1:${port}`, testUrl, dir === "data/sample", withForm);
     } finally {
       await stop(server);
     }
@@ -94,7 +100,7 @@ async function main(): Promise<void> {
 
 // ------------------------------------------------------------------ checks
 
-async function checkSite(base: string, dbUrl: string, isSample: boolean): Promise<void> {
+async function checkSite(base: string, dbUrl: string, isSample: boolean, withForm: boolean): Promise<void> {
   const prisma = createPrismaClient(dbUrl);
   try {
     const run = await prisma.importRun.findFirstOrThrow();
@@ -237,6 +243,7 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
     await checkSearch(base, projects);
     await checkMethodology(base);
     await checkCoverage(base, projects);
+    await checkGaps(base, projects, withForm);
     await checkKhorooMap(base, projects);
 
     if (isSample) await checkSampleExpectations(base);
@@ -262,6 +269,7 @@ type ProjectRow = {
     supplierRegister: string | null;
     amountMnt: bigint;
     signedAt: Date | null;
+    handedOverAt: Date | null;
     verificationStatus: string;
   }[];
   progressReports: { verificationStatus: string }[];
@@ -474,6 +482,61 @@ async function checkCoverage(base: string, projects: ProjectRow[]): Promise<void
   }
 }
 
+/**
+ * The gap queue at both scopes: its counts recounted from the rows, a link to
+ * every project it should list, and the submission links present exactly when
+ * the form is configured.
+ */
+async function checkGaps(base: string, projects: ProjectRow[], withForm: boolean): Promise<void> {
+  const tenders = projects.flatMap((p) => kept(p.tenders));
+  const contracts = projects.flatMap((p) => kept(p.contracts));
+  const noContract = projects.filter((p) => kept(p.contracts).length === 0);
+  const listed = projects.filter(
+    (p) =>
+      kept(p.tenders).length === 0 ||
+      kept(p.contracts).length === 0 ||
+      kept(p.progressReports).length === 0 ||
+      kept(p.tenders).some((t) => t.bidListStatus !== "COMPLETE") ||
+      kept(p.contracts).some((c) => c.handedOverAt === null) ||
+      [p.budgetLines, p.tenders, p.contracts, p.progressReports].some((rows) => rows.some((r) => r.verificationStatus === "UNVERIFIED")),
+  );
+  const tiles: [string, number, number][] = [
+    [GAPS.tiles.projects, listed.length, projects.length],
+    [GAPS.tiles.contract, noContract.length, projects.length],
+    [GAPS.tiles.bidList, tenders.filter((t) => t.bidListStatus !== "COMPLETE").length, tenders.length],
+    [GAPS.tiles.handover, contracts.filter((c) => c.handedOverAt === null).length, contracts.length],
+  ];
+  // Both datasets are all Баянзүрх, so the district's queue is the city's.
+  for (const where of ["/dutuu", districtPath(BZD, "/dutuu")]) {
+    const res = await page(`${base}${where}`);
+    check(res.status === 200, `${where} returns 200`);
+    for (const [label, have, of] of tiles) check(res.text.includes(`${label} ${have} / ${of}`), `${where}: "${label}" is ${have} / ${of}`);
+    for (const p of projects) {
+      check(hasLink(res.html, `/tusul/${p.slug}`) === listed.includes(p), `${where} lists /tusul/${p.slug} only if something is missing`);
+    }
+    check(res.html.includes(FORM_URL) === withForm, `${where} ${withForm ? "links" : "does not link"} to the submission form`);
+    check(res.text.includes(GAPS.submitIntro) === withForm, `${where} ${withForm ? "explains" : "does not mention"} sending a document`);
+    if (withForm) {
+      for (const p of noContract) {
+        const href = `${FORM_URL}?usp=pp_url&amp;entry.111=${encodeURIComponent(p.id)}&amp;entry.222=${encodeURIComponent(GAPS.items.contract)}`;
+        check(res.html.includes(href), `${where} prefills the form with ${p.id} and the contract`);
+      }
+    }
+  }
+  check(hasLink((await page(`${base}/burdel`)).html, "/dutuu"), "/burdel links to /dutuu");
+  check(hasLink((await page(`${base}/dutuu`)).html, "/burdel"), "/dutuu links to /burdel");
+  check(hasLink((await page(`${base}${districtPath(BZD, "/burdel")}`)).html, districtPath(BZD, "/dutuu")), "the district's /burdel links to its /dutuu");
+
+  // A project page offers the same link on a step without data, and only there.
+  const empty = noContract[0];
+  if (empty) {
+    const res = await page(`${base}/tusul/${empty.slug}`);
+    check(res.html.includes(FORM_URL) === withForm, `/tusul/${empty.slug} ${withForm ? "links" : "does not link"} to the submission form`);
+  }
+  const full = projects.find((p) => [p.tenders, p.contracts, p.progressReports].every((rows) => kept(rows).length > 0));
+  if (full) check(!(await page(`${base}/tusul/${full.slug}`)).html.includes(FORM_URL), `/tusul/${full.slug} has every step and no submission link`);
+}
+
 async function checkKhorooMap(base: string, projects: ProjectRow[]): Promise<void> {
   const city = await page(`${base}/gazriin-zurag`);
   check(city.status === 200, "/gazriin-zurag returns 200");
@@ -574,9 +637,9 @@ function run(cmd: string, args: string[], env: Record<string, string>): Promise<
   });
 }
 
-async function startServer(port: number, dbUrl: string): Promise<ChildProcess> {
+async function startServer(port: number, dbUrl: string, env: Record<string, string> = {}): Promise<ChildProcess> {
   const child = spawn(process.execPath, [NEXT_BIN, "start", "-p", String(port), "-H", "127.0.0.1"], {
-    env: { ...process.env, DATABASE_URL: dbUrl, NODE_ENV: "production" },
+    env: { ...process.env, ...env, DATABASE_URL: dbUrl, NODE_ENV: "production" },
     stdio: "ignore",
   });
   for (let i = 0; i < 120; i++) {

@@ -72,7 +72,7 @@ export function districtFromPath(pathname: string): District | undefined {
 }
 
 /** The list pages that exist at both scopes. */
-const SCOPED_PAGES: readonly string[] = ["/tusul", "/gazriin-zurag", "/niiluulegch", "/burdel"];
+const SCOPED_PAGES: readonly string[] = ["/tusul", "/gazriin-zurag", "/niiluulegch", "/burdel", "/dutuu"];
 
 /**
  * Where the scope switcher goes from `pathname`: the same list page at the

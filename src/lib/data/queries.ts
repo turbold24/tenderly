@@ -181,3 +181,38 @@ export const getCoverageRows = cache(async (districtCode?: string) => {
 });
 
 export type CoverageRows = Awaited<ReturnType<typeof getCoverageRows>>;
+
+/**
+ * Per project, what the gap queue reads (lib/data/gaps.ts): the search
+ * statuses, the budget lines its size is taken from, and the few fields of
+ * its tenders, contracts and reports that say what is still missing.
+ * REJECTED rows are left out, as everywhere.
+ */
+export const getGapRows = cache(async (districtCode?: string) =>
+  getPrisma().project.findMany({
+    where: inDistrict(districtCode),
+    orderBy: { id: "asc" },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      districtCode: true,
+      tenderSearchStatus: true,
+      contractSearchStatus: true,
+      progressSearchStatus: true,
+      budgetLines: {
+        where: notRejected,
+        select: { kind: true, amountScope: true, budgetLevel: true, amountMnt: true, decidedAt: true, verificationStatus: true },
+      },
+      tenders: {
+        where: notRejected,
+        orderBy: { id: "asc" },
+        select: { id: true, tenderCode: true, bidListStatus: true, verificationStatus: true },
+      },
+      contracts: { where: notRejected, select: { handedOverAt: true, verificationStatus: true } },
+      progressReports: { where: notRejected, select: { verificationStatus: true } },
+    },
+  }),
+);
+
+export type GapRows = Awaited<ReturnType<typeof getGapRows>>;

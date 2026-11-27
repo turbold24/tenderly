@@ -31,7 +31,7 @@ function isCurrent(pathname: string, item: NavItem) {
 
 /**
  * Only pages that exist. City-wide, "Өгөгдлийн тухай" opens the methodology and is current on the
- * coverage page too; inside a district it opens that district's coverage page.
+ * coverage and gap pages too; inside a district it opens that district's coverage page.
  */
 function navItems(district: District | undefined): { projects: NavItem; items: NavItem[] } {
   const to = (path: string) => scopePath(district, path);
@@ -42,8 +42,8 @@ function navItems(district: District | undefined): { projects: NavItem; items: N
       { href: to("/niiluulegch"), label: "Нийлүүлэгчид" },
       { href: district ? `/posts?${DISTRICT_PARAM}=${district.slug}` : "/posts", label: "Нийтлэл" },
       district
-        ? { href: to("/burdel"), label: "Өгөгдлийн тухай" }
-        : { href: "/argachlal", label: "Өгөгдлийн тухай", also: ["/burdel"] },
+        ? { href: to("/burdel"), label: "Өгөгдлийн тухай", also: [to("/dutuu")] }
+        : { href: "/argachlal", label: "Өгөгдлийн тухай", also: ["/burdel", "/dutuu"] },
     ],
   };
 }
