@@ -123,7 +123,7 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean): Promis
     }
 
     // The national home shows the 21 aimags and the capital; only the capital has data and a page.
-    check(home.text.includes(`Өгөгдөлтэй орон нутаг 1 / ${PROVINCES.length}`), `home counts 1 of ${PROVINCES.length} provinces with data`);
+    check(home.text.includes(`1 / ${PROVINCES.length} орон нутаг өгөгдөлтэй`), `home counts 1 of ${PROVINCES.length} provinces with data`);
     check(hasLink(home.html, CITY_PATH), `home links to ${CITY_PATH}`);
     check(PROVINCES.every((p) => home.html.includes(`${provinceLabel(p)}: `)), "home's map names every province");
     check((await page(`${base}/aimag/dornod`)).status === 404, "an aimag without data returns 404");
