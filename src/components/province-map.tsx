@@ -17,6 +17,7 @@ import { cx } from "@/lib/cx";
 import type { ProvinceMap as ProvinceMapData } from "@/lib/province-map";
 import { Amount } from "./amount";
 import { buttonLinkClass } from "./button";
+import { SelectControl } from "./field";
 
 export type MapProvince = {
   slug: string;
@@ -78,18 +79,14 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
           </span>
           <label htmlFor={selectId} className="flex items-center gap-2 text-small text-fg-muted">
             Аймаг, хот
-            <select
-              id={selectId}
-              value={selectedSlug}
-              onChange={(e) => setSelectedSlug(e.target.value)}
-              className="min-h-11 max-w-48 cursor-pointer rounded-md border border-line-strong bg-surface px-3 font-[inherit] text-small font-semibold text-fg"
-            >
-              {provinces.map((p) => (
-                <option key={p.slug} value={p.slug}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <span className="block w-48">
+              <SelectControl
+                id={selectId}
+                value={selectedSlug ?? ""}
+                onChange={setSelectedSlug}
+                options={provinces.map((p) => ({ value: p.slug, label: p.name }))}
+              />
+            </span>
           </label>
         </div>
         {/* Below 640px the callouts sit in the space kept above the map, each joined to its shape by a line. */}

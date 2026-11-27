@@ -47,54 +47,68 @@ export function SearchField({ id, label, placeholder, value, onChange }: {
   );
 }
 
+type SelectOption = { value: string; label: string; disabled?: boolean };
+
+/** The select on its own, for a label the caller lays out (`htmlFor` the same id). */
+export function SelectControl({ id, value, options, onChange }: {
+  id: string;
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select.Root value={value} onValueChange={onChange}>
+      <Select.Trigger
+        id={id}
+        className={cx(
+          CONTROL,
+          "group flex cursor-pointer items-center justify-between gap-2 text-left transition-colors hover:border-fg-muted data-[state=open]:border-brand",
+        )}
+      >
+        <span className="min-w-0 truncate">
+          <Select.Value />
+        </span>
+        <Select.Icon asChild>
+          <ChevronDown aria-hidden="true" size={18} className="flex-none text-fg-muted transition-transform duration-200 group-data-[state=open]:rotate-180" />
+        </Select.Icon>
+      </Select.Trigger>
+      <Select.Portal>
+        <Select.Content
+          position="popper"
+          sideOffset={4}
+          className="td-select-pop z-30 max-h-[min(22rem,var(--radix-select-content-available-height))] w-max max-w-[calc(100vw-2rem)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-line bg-surface shadow-md"
+        >
+          <Select.Viewport className="p-1">
+            {options.map((o) => (
+              <Select.Item
+                key={o.value}
+                value={o.value}
+                disabled={o.disabled}
+                className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-3 text-small font-medium text-fg outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-fg-muted data-[highlighted]:bg-surface-muted data-[state=checked]:bg-brand-soft data-[state=checked]:font-semibold data-[state=checked]:text-link"
+              >
+                <Select.ItemText>{o.label}</Select.ItemText>
+                <Select.ItemIndicator>
+                  <Check aria-hidden="true" size={16} className="flex-none" />
+                </Select.ItemIndicator>
+              </Select.Item>
+            ))}
+          </Select.Viewport>
+        </Select.Content>
+      </Select.Portal>
+    </Select.Root>
+  );
+}
+
 export function SelectField({ id, label, value, options, onChange }: {
   id: string;
   label: string;
   value: string;
-  options: { value: string; label: string; disabled?: boolean }[];
+  options: SelectOption[];
   onChange: (value: string) => void;
 }) {
   return (
     <Field id={id} label={label}>
-      <Select.Root value={value} onValueChange={onChange}>
-        <Select.Trigger
-          id={id}
-          className={cx(
-            CONTROL,
-            "group flex cursor-pointer items-center justify-between gap-2 text-left transition-colors hover:border-fg-muted data-[state=open]:border-brand",
-          )}
-        >
-          <span className="min-w-0 truncate">
-            <Select.Value />
-          </span>
-          <Select.Icon asChild>
-            <ChevronDown aria-hidden="true" size={18} className="flex-none text-fg-muted transition-transform duration-200 group-data-[state=open]:rotate-180" />
-          </Select.Icon>
-        </Select.Trigger>
-        <Select.Portal>
-          <Select.Content
-            position="popper"
-            sideOffset={4}
-            className="td-select-pop z-30 max-h-[min(22rem,var(--radix-select-content-available-height))] w-max max-w-[calc(100vw-2rem)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-line bg-surface shadow-md"
-          >
-            <Select.Viewport className="p-1">
-              {options.map((o) => (
-                <Select.Item
-                  key={o.value}
-                  value={o.value}
-                  disabled={o.disabled}
-                  className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-3 text-small font-medium text-fg outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-fg-muted data-[highlighted]:bg-surface-muted data-[state=checked]:bg-brand-soft data-[state=checked]:font-semibold data-[state=checked]:text-link"
-                >
-                  <Select.ItemText>{o.label}</Select.ItemText>
-                  <Select.ItemIndicator>
-                    <Check aria-hidden="true" size={16} className="flex-none" />
-                  </Select.ItemIndicator>
-                </Select.Item>
-              ))}
-            </Select.Viewport>
-          </Select.Content>
-        </Select.Portal>
-      </Select.Root>
+      <SelectControl id={id} value={value} options={options} onChange={onChange} />
     </Field>
   );
 }
