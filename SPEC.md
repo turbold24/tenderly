@@ -112,6 +112,11 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   status (FIRED | NOT_FIRED | NOT_COMPUTABLE), inputs (Json: the values used,
   the NOT_COMPUTABLE reason, and the evidence rows with their source
   documents), basedOnUnverified, unverifiedSourceIds, computedAt
+- **ProjectRiskIndex**: projectId, value, level, coverage, coveredCount,
+  liveCount, liftedByCritical, fingerprint, computedAt. The risk index as
+  the import computed it, replaced with every import. Kept only so the next
+  import can tell whether a level moved; pages recompute the index from the
+  signals they show and never read this table.
 - **ImportRun**: id, ranAt, asOfDate, sourceDir. Keep only the latest
   successful run.
 - **ImportChange**: importedAt, asOfDate, kind, projectId, projectName,
@@ -183,8 +188,12 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
 - Then compares the public data (REJECTED rows left out) and the signals with
   what the previous import left, and appends the differences to ImportChange
   in the same transaction. Rows are matched by what they say, since generated
-  IDs change with every import; only additions, a new handover date and a
-  signal's FIRED status changing under the same rule version are entries.
+  IDs change with every import; only additions, a new handover date, a
+  signal's FIRED status changing under the same rule version and a risk
+  level changing under the same index fingerprint are entries. The
+  fingerprint covers the scoring rules and their versions, the weights, the
+  bands and the coverage floor, so adding an indicator never fills the list
+  with levels that moved while the data stood still.
 - Safety: when NODE_ENV=production, refuse to run without
   `--allow-production`, and always refuse a directory named `sample`.
   Refuse an import with no projects (it would empty the site) unless

@@ -251,7 +251,7 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean, withFor
     await checkDownloads(base, projects, formatIsoDate(run.asOfDate));
     await checkSearch(base, projects);
     await checkMethodology(base);
-    await checkRiskIndex(base, projects);
+    await checkRiskIndex(base, prisma, projects);
     await checkCoverage(base, projects);
     await checkGaps(base, projects, withForm);
     await checkChanges(base, prisma, projects);
@@ -499,7 +499,7 @@ async function checkMethodology(base: string): Promise<void> {
  * /ersdel lists every indicator of the workbook, and a project page shows
  * the index recomputed from that project's own stored signals.
  */
-async function checkRiskIndex(base: string, projects: ProjectRow[]): Promise<void> {
+async function checkRiskIndex(base: string, prisma: ReturnType<typeof createPrismaClient>, projects: ProjectRow[]): Promise<void> {
   const res = await page(`${base}/ersdel`);
   check(res.status === 200, "/ersdel returns 200");
   check(hasLink(res.html, "/argachlal"), "/ersdel links to /argachlal");
@@ -522,8 +522,15 @@ async function checkRiskIndex(base: string, projects: ProjectRow[]): Promise<voi
 
   // Every project: the page shows the number this project's signals give, or
   // says the coverage is too thin for one.
+  const stored = new Map((await prisma.projectRiskIndex.findMany()).map((i) => [i.projectId, i]));
+  check(stored.size === projects.length, "the import stored one index per project");
   for (const p of projects) {
     const index = scoreProject(p.signals);
+    const kept = stored.get(p.id);
+    check(
+      kept !== undefined && kept.value === index.value && kept.level === (index.level?.key ?? null) && kept.coveredCount === index.coveredCount,
+      `${p.id}: the stored index is the one its signals give`,
+    );
     const { text } = await page(`${base}/tusul/${p.slug}`);
     check(text.includes(norm(`${index.coveredCount} / ${index.liveCount} индикатор`)), `${p.id} shows its coverage`);
     if (index.value === null) {

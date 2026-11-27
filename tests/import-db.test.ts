@@ -2,6 +2,8 @@
  * Database integration tests. They run only when TEST_DATABASE_URL is set
  * (see .env.example); global-setup.ts migrates that database first.
  */
+import { scoreProject } from "@/lib/signals/score";
+import { indexFingerprint } from "@/lib/signals/store";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -263,6 +265,42 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
           { table: "contracts", ref: "SAMPLE-T001", sourceDocumentId: "SAMPLE-SRC-006", verificationStatus: "VERIFIED" },
         ],
       });
+    });
+
+    it("stores each project's index beside its signals, equal to the one a page recomputes", async () => {
+      await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), silent);
+      const run = await prisma.importRun.findFirstOrThrow();
+      const stored = await prisma.projectRiskIndex.findMany({ orderBy: { projectId: "asc" } });
+      expect(stored.map((i) => i.projectId)).toEqual(["SAMPLE-P001", "SAMPLE-P002", "SAMPLE-P003"]);
+      const fingerprint = indexFingerprint();
+      for (const row of stored) {
+        const signals = await prisma.signal.findMany({ where: { projectId: row.projectId } });
+        const index = scoreProject(signals);
+        expect(row).toMatchObject({
+          value: index.value,
+          level: index.level?.key ?? null,
+          coveredCount: index.coveredCount,
+          liveCount: index.liveCount,
+          liftedByCritical: index.liftedByCritical,
+          fingerprint,
+        });
+        expect(row.computedAt.getTime()).toBe(run.ranAt.getTime());
+      }
+      // P003's level comes from its two critical indicators, not from its 20.1.
+      expect(stored[2]).toMatchObject({ value: 20.1, level: "HIGH", liftedByCritical: true });
+      // P002 has one rejected tender and nothing else: no number, no level.
+      expect(stored[1]).toMatchObject({ value: null, level: null });
+    });
+
+    it("records a level that moved between two imports of the same rules", async () => {
+      await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), silent);
+      await prisma.importChange.deleteMany();
+      // As if the previous import had left P001 one band lower and P003 scored by older rules.
+      await prisma.projectRiskIndex.update({ where: { projectId: "SAMPLE-P001" }, data: { level: "LOW" } });
+      await prisma.projectRiskIndex.update({ where: { projectId: "SAMPLE-P003" }, data: { level: "LOW", fingerprint: "older-rules" } });
+      await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), silent);
+      const moved = await prisma.importChange.findMany({ where: { kind: "RISK_LEVEL_CHANGED" } });
+      expect(moved.map((c) => [c.projectId, c.ref])).toEqual([["SAMPLE-P001", "LOW>MEDIUM"]]);
     });
 
     it("records a signal that fires only because the date moved on", async () => {

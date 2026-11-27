@@ -48,6 +48,7 @@ export async function loadDataset(
 
       // Children before parents.
       await tx.signal.deleteMany();
+      await tx.projectRiskIndex.deleteMany();
       await tx.blacklistEntry.deleteMany();
       await tx.complaint.deleteMany();
       await tx.progressReport.deleteMany();

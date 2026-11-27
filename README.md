@@ -357,12 +357,16 @@ top (`src/components/data-tabs.tsx`).
   first, grouped by project. The date in the notice bar links to it. An
   entry is a new project, a removed project, a new budget line, tender,
   contract or financing report on a project that was already there, a
-  handover date recorded on an existing contract, or a signal that started
-  or stopped firing (`src/lib/import/changes.ts`). A new project is one
+  handover date recorded on an existing contract, a signal that started
+  or stopped firing, or a risk level that moved
+  (`src/lib/import/changes.ts`). A new project is one
   entry; its rows are not listed again. Corrections to an existing row (an
   amount, a supplier name's case or spacing) are not entries, `REJECTED`
   rows never appear, and a signal is compared only with the same version of
-  its rule, so adding or rewriting a rule does not fill the list. A signal
+  its rule, so adding or rewriting a rule does not fill the list. A risk
+  level is compared the same way: only with a level the same rules, weights
+  and bands produced, and an import from before the index was stored has
+  nothing to compare with. A signal
   can fire with no change in the sheet, because a date passed. The page
   shows the last 20 imports that changed something.
 
@@ -525,6 +529,8 @@ What the import does (`scripts/import.ts`, code in `src/lib/import/`):
 5. Computes the signals (`src/lib/signals/`) for every project with the same
    `asOfDate` and writes them in the same transaction, then prints how many
    fired, did not fire, could not be computed, and rest on UNVERIFIED rows.
+   Each project's risk index is stored beside them (`ProjectRiskIndex`) with
+   a fingerprint of the rules, weights and bands that produced it.
 6. Compares the data and signals with what was there before and adds the
    differences to `ImportChange` in the same transaction (the `/shinechlel`
    page). This is the one table an import never clears. The first import

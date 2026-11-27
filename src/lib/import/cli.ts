@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { createPrismaClient } from "@/lib/db";
 import { formatIsoDate, parseIsoDate, todayInUlaanbaatar } from "@/lib/dates";
 import { computeSignals } from "@/lib/signals/engine";
-import { summarizeSignals, writeSignals } from "@/lib/signals/store";
+import { summarizeSignals, writeRiskIndexes, writeSignals } from "@/lib/signals/store";
 import { formatIssue, sortIssues } from "./errors";
 import { loadDataset } from "./load";
 import { validateDatasetDir } from "./read";
@@ -101,7 +101,10 @@ export async function runImportCli(
     const summary = await loadDataset(prisma, result.dataset, {
       asOfDate,
       sourceDir,
-      afterLoad: (tx, run) => writeSignals(tx, signals, run.ranAt),
+      afterLoad: async (tx, run) => {
+        await writeSignals(tx, signals, run.ranAt);
+        await writeRiskIndexes(tx, signals, run.ranAt);
+      },
     });
     io.out(`Imported ${sourceDir} (as of ${formatIsoDate(asOfDate)}):`);
     for (const [table, count] of Object.entries(summary.counts)) {

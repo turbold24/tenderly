@@ -132,6 +132,7 @@ enum ChangeKind {
   PROGRESS_REPORT_ADDED
   SIGNAL_FIRED
   SIGNAL_CLEARED
+  RISK_LEVEL_CHANGED
 }
 
 /// Official territorial units. The code list's source is documented in README.md.
@@ -204,6 +205,7 @@ model Project {
   contracts       Contract[]
   progressReports ProgressReport[]
   signals         Signal[]
+  riskIndex       ProjectRiskIndex?
 
   @@index([adminUnitCode])
   @@index([districtCode])
@@ -465,6 +467,29 @@ model Signal {
 }
 
 /// Only the latest successful import is kept.
+/// A project's risk index as the import computed it (src/lib/signals/score.ts),
+/// kept so the next import can tell whether the level changed. Pages do not
+/// read it: they recompute the index from the signals they show, so the
+/// number on a page can always be checked by hand.
+model ProjectRiskIndex {
+  projectId        String   @id
+  /// 0-100; null when coverage is below the floor and the number is withheld.
+  value            Float?
+  /// LOW, MEDIUM, HIGH or VERY_HIGH (config.ts, RISK_LEVELS); null when there is none.
+  level            String?
+  coverage         Float
+  coveredCount     Int
+  liveCount        Int
+  /// True when the level came from a critical indicator, not from the value.
+  liftedByCritical Boolean
+  /// Identifies the rules, weights and bands that produced it. Two imports'
+  /// levels are only compared when this is the same.
+  fingerprint      String
+  computedAt       DateTime
+
+  project Project @relation(fields: [projectId], references: [id])
+}
+
 model ImportRun {
   id        Int      @id @default(autoincrement())
   ranAt     DateTime @default(now())
@@ -489,7 +514,8 @@ model ImportChange {
   projectName  String
   districtCode String
   /// What the entry points at: a tender code, a supplier name, a resolution
-  /// number, a report date (YYYY-MM-DD) or a signal's ruleId. Null for projects.
+  /// number, a report date (YYYY-MM-DD), a signal's ruleId, or the two risk
+  /// levels of a change as "MEDIUM>HIGH" (NONE where there was none). Null for projects.
   ref          String?
   /// The budget line's or contract's amount, where the entry has one.
   amountMnt    BigInt?
