@@ -13,12 +13,22 @@ import { getLatestImportRun, getProjectPage } from "@/lib/data/queries";
 import { districtPath, getDistrict } from "@/lib/districts";
 import { formatDate } from "@/lib/format";
 import { UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
+import { shareFacts } from "@/lib/share";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await getProjectPage((await params).slug);
-  return { title: data ? data.project.name : "Төсөл олдсонгүй" };
+  if (!data) return { title: "Төсөл олдсонгүй" };
+  const { project } = data;
+  // What a shared link shows beside the picture (opengraph-image.tsx in this folder).
+  const { description } = shareFacts(project.budgetLines, projectTrailSteps(project).map((s) => s.state));
+  return {
+    title: project.name,
+    description,
+    openGraph: { type: "article", title: project.name, description, siteName: "Tenderly", locale: "mn_MN" },
+    twitter: { card: "summary_large_image", title: project.name, description },
+  };
 }
 
 export default async function ProjectPage({ params }: Props) {

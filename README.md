@@ -482,6 +482,26 @@ import shows up on the next page load.
   `ANTHROPIC_API_KEY` is set to decide if its button is rendered. Switching means replacing the
   `dynamic` line and adding `generateStaticParams` for `/tusul/[slug]`.
 
+## Shared links
+
+A project link pasted into Facebook, Messenger or X shows a picture with the
+project's name, its total cost and how many of the four money-trail steps
+have a document, plus the same facts as one line of text.
+
+- The picture is `/tusul/<slug>/opengraph-image` (1200 × 630 PNG), drawn per
+  request by `src/app/tusul/[slug]/opengraph-image.tsx` with `next/og`. It is
+  served with `max-age=0`, so a new import changes it on the next fetch.
+- The facts come from `src/lib/share.ts` (tests in `tests/share.test.ts`),
+  which the page's description reads too. The total cost is shown only when
+  the data has exactly one; otherwise the picture says so in words.
+- `next/og` cannot read WOFF2, so `src/assets/fonts/` holds Manrope Medium
+  and Bold as TTF (converted from `design/tenderly/reference/fonts/`).
+- The picture's address must be absolute. Set `SITE_URL` to the public
+  address; see "Deployment".
+- Facebook keeps its own copy of a link's preview. After a change, the
+  [Sharing Debugger](https://developers.facebook.com/tools/debug/) shows what
+  it has and "Scrape Again" refreshes it.
+
 ## Budget selection algorithm
 
 Implemented in `src/lib/budget/effective.ts` (tests in
@@ -514,7 +534,9 @@ platform with managed PostgreSQL). On serverless hosts every instance opens
 its own `pg` pool; use the provider's pooled connection string there.
 
 Environment: `DATABASE_URL` (read at run time and by the import), optionally
-`PORT` (default 3000). Never set `TEST_DATABASE_URL` on a production
+`PORT` (default 3000) and `SITE_URL`, the public address
+(`https://example.mn`, no trailing slash), which shared links need for their
+preview picture; on Vercel without a custom domain it can stay unset. Never set `TEST_DATABASE_URL` on a production
 machine: `pnpm test` and `pnpm e2e` wipe it.
 
 ### First deploy

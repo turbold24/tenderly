@@ -24,7 +24,13 @@ const manrope = Manrope({
 // generation later only means changing this line (not before approval).
 export const dynamic = "force-dynamic";
 
+// A shared link's picture needs a full address. SITE_URL is the public one
+// ("https://example.mn"); without it Next.js uses the deployment's own address
+// on Vercel and localhost elsewhere, and a preview shows no picture.
+const siteUrl = process.env.SITE_URL;
+
 export const metadata: Metadata = {
+  ...(siteUrl && URL.canParse(siteUrl) ? { metadataBase: new URL(siteUrl) } : {}),
   title: { default: "Tenderly", template: "%s · Tenderly" },
   description: "Улаанбаатарын дүүргүүдийн төсвийн хөрөнгө оруулалт: төсөв, тендер, гэрээ, санхүүжилт, эх сурвалжтай нь.",
 };
