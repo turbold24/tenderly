@@ -2,8 +2,7 @@
  * An article in a list: its cover image if it has one, flush with the card's
  * top; the scope it is about and its place in the list; the title (the whole
  * card is its link) and the excerpt; the reading time and date. FixtureTag
- * marks a sample written by AI. ArticleMeta is the line above an article's
- * own title.
+ * marks a sample written by AI.
  */
 import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
 import NextLink from "next/link";
@@ -26,26 +25,6 @@ export function FixtureTag() {
       <Sparkles aria-hidden="true" size={14} className="flex-none" />
       {FIXTURE_LABEL}
     </span>
-  );
-}
-
-export function ArticleMeta({ article }: { article: ArticleSummary }) {
-  return (
-    <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-fg-muted">
-      <time dateTime={article.publishedAt} className="tabular-nums">
-        {articleDate(article.publishedAt)}
-      </time>
-      <span aria-hidden="true">·</span>
-      <span>{scopeLabel(article.districtCode ? getDistrict(article.districtCode) : undefined)}</span>
-      {article.author ? (
-        <>
-          <span aria-hidden="true">·</span>
-          <span>{article.author.name}</span>
-        </>
-      ) : null}
-      <span aria-hidden="true">·</span>
-      <span>{readingMinutes(article.words)} минут уншина</span>
-    </p>
   );
 }
 
