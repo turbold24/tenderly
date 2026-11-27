@@ -30,7 +30,13 @@ const districtCode = z
   .optional()
   .describe("District code to narrow to. Leave out for the whole city.");
 
-const limit = z.number().int().min(1).max(MAX_ROWS).optional().describe(`Rows to return, at most ${MAX_ROWS}. Default 10.`);
+const limit = z
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_ROWS)
+  .optional()
+  .describe(`Rows to return, at most ${MAX_ROWS}. Default 10. Use 0 when the question only needs the count or the totals, which are always returned.`);
 
 const NOT_FOUND = { found: false, note: "No such record. Use the search tool to find the right slug." };
 

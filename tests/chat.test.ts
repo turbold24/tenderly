@@ -109,6 +109,14 @@ describe("list_projects", () => {
     expect(listed(ascending.data).at(-1)!.id).toBe("BZD-2026-004");
   });
 
+  it("returns the count and totals without rows or project links when asked for none", () => {
+    const { data, sources } = projectsAnswer(rows, { limit: 0 }, BZD);
+    expect(data.matching).toBe(4);
+    expect(listed(data)).toEqual([]);
+    expect(data.totalCostOfMatching).toHaveLength(1);
+    expect(sources).toEqual([{ kind: "page", label: "Төслийн жагсаалт · Баянзүрх дүүрэг", href: "/duureg/bzd/tusul" }]);
+  });
+
   it("never hands over more than a page of rows", () => {
     const many = Array.from({ length: MAX_ROWS + 15 }, (_, i) => project(i + 1, 1_000n));
     const { data } = projectsAnswer(many, { limit: 500 });
@@ -295,6 +303,7 @@ describe("prompt", () => {
     for (const rule of RULES) expect(SYSTEM_PROMPT).toContain(rule.id);
     expect(SYSTEM_PROMPT).toContain(DISCLAIMER);
     expect(SYSTEM_PROMPT).not.toMatch(/\b20\d\d-\d\d-\d\d\b/);
+    expect(SYSTEM_PROMPT).toContain("never write them");
   });
 
   it("puts the data date and the page in the per-request context", () => {

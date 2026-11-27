@@ -39,7 +39,8 @@ const LINKED_DOCUMENTS = 4;
 const date = (d: Date | null | undefined) => (d ? formatIsoDate(d) : null);
 const mnt = (amount: bigint | null | undefined) => (amount === null || amount === undefined ? null : formatMnt(amount));
 const mntText = (amount: string | null) => (amount === null ? null : formatMntText(amount));
-const clamp = (limit: number | undefined) => Math.min(Math.max(limit ?? DEFAULT_ROWS, 1), MAX_ROWS);
+/** 0 is a real choice: a count or a total needs no rows, and then no row is linked under the answer. */
+const clamp = (limit: number | undefined) => Math.min(Math.max(limit ?? DEFAULT_ROWS, 0), MAX_ROWS);
 const fold = (text: string) => text.toLocaleLowerCase("mn").replace(/\s+/g, " ").trim();
 
 // ------------------------------------------------------------------ search
