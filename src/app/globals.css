@@ -336,6 +336,25 @@
     .td-nav[data-phase="done"] .td-nav__bar { transform: translateX(-15%); transition: opacity 200ms ease-in; }
   }
 
+  /* ---------- Notice bar: newest article's title ---------- */
+  /* Two copies of the title, each at least as wide as the window, slide left by one copy and start again, so the
+     loop has no seam. Both edges fade out. It stops under the pointer and on keyboard focus. */
+  .td-ticker { display: block; overflow: hidden; -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); }
+  .td-ticker__track { display: flex; width: max-content; min-width: 200%; }
+  .td-ticker__item { flex: none; min-width: 50%; padding-inline: var(--space-6); white-space: nowrap; text-align: center; }
+  @media (prefers-reduced-motion: no-preference) {
+    .td-ticker__track { animation: td-ticker 28s linear infinite; }
+    .td-ticker:hover .td-ticker__track, .td-ticker:focus-visible .td-ticker__track { animation-play-state: paused; }
+  }
+  /* Less motion: one copy, standing still, cut with an ellipsis and no fade. */
+  @media (prefers-reduced-motion: reduce) {
+    .td-ticker { -webkit-mask-image: none; mask-image: none; }
+    .td-ticker__track { display: block; width: auto; min-width: 0; }
+    .td-ticker__item { display: block; min-width: 0; padding-inline: 0; overflow: hidden; text-overflow: ellipsis; }
+    .td-ticker__item + .td-ticker__item { display: none; }
+  }
+  @keyframes td-ticker { to { transform: translateX(-50%); } }
+
   /* ---------- Home page: entrance motion ---------- */
   /* Blocks rise once on load, staggered by --i; chart bars grow from the left. Off when the reader asks for less motion. */
   @media (prefers-reduced-motion: no-preference) {

@@ -70,7 +70,7 @@ export const DISCLAIMER = "Энэ нь зөрчлийн нотолгоо биш,
 export const UNVERIFIED_BASIS = "Баталгаажаагүй өгөгдөл дээр суурилсан";
 
 export const TAGLINE = "Төсвөөс санхүүжилт хүртэлх мөнгөний мөр";
-/** NoticeBar and footer: the first sentence is bold in the NoticeBar. */
+/** The footer's notice line. */
 export const NOTICE = ["Туршилтын хувилбар.", "Өгөгдөл баталгаажаагүй."] as const;
 /** Shown for a fact the data does not have; never zero, never "none". */
 export const MISSING = "Мэдээлэл алга";
