@@ -76,6 +76,7 @@ function contract(over: Partial<ContractFact> = {}): ContractFact {
   return {
     tenderId: "T-1",
     supplierName: "Company VALID",
+    supplierKey: "n:company valid",
     amountMnt: 298_000_000n,
     signedAt: d("2026-06-01"),
     startDate: d("2026-07-01"),
@@ -101,7 +102,15 @@ function report(date: string, over: Partial<ProgressFact> = {}): ProgressFact {
 }
 
 function project(over: Partial<ProjectFacts> = {}): ProjectFacts {
-  return { projectId: "P-1", budgetLines: [], tenders: [], contracts: [], progressReports: [], ...over };
+  return {
+    projectId: "P-1",
+    budgetLines: [],
+    tenders: [],
+    contracts: [],
+    progressReports: [],
+    search: { tender: "SEARCHED_NOT_FOUND", contract: "SEARCHED_NOT_FOUND", progress: "SEARCHED_NOT_FOUND" },
+    ...over,
+  };
 }
 
 /** Runs one rule through the engine (REJECTED filtering and the UNVERIFIED flag included). */
@@ -431,15 +440,16 @@ describe("short-bidding-window", () => {
   it("FIRED: fewer working days than the method's minimum", () => {
     const r = run(shortBiddingWindow, window("2026-04-01", "2026-04-20"));
     expect(r).toMatchObject({ status: "FIRED", category: "ATTENTION", basedOnUnverified: false });
-    expect(r.inputs).toMatchObject({ tenders: [{ days: 19, workingDays: 13, minWorkingDays: 14 }] });
+    expect(r.inputs).toMatchObject({ tenders: [{ days: 19, workingDays: 13, minWorkingDays: 15 }] });
     expect(describeSignal(r).lines).toEqual([
-      "2026-04-01 → 2026-04-20: ажлын 13 өдөр < ажлын 14 өдөр (Нээлттэй тендер шалгаруулалтын арга)",
+      "2026-04-01 → 2026-04-20: ажлын 13 өдөр < ажлын 15 өдөр (Нээлттэй тендер шалгаруулалтын арга)",
     ]);
   });
 
   it("NOT_FIRED: exactly the minimum, or more", () => {
-    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-21")).status).toBe("NOT_FIRED"); // 14 working days
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-22")).status).toBe("NOT_FIRED"); // 15 working days
     expect(run(shortBiddingWindow, window("2026-04-01", "2026-05-04")).status).toBe("NOT_FIRED");
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-21")).status).toBe("FIRED"); // 14 < 15
   });
 
   it("each method has its own minimum, matched without regard to case and spacing", () => {
@@ -447,7 +457,7 @@ describe("short-bidding-window", () => {
     expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-08", comparison)).status).toBe("NOT_FIRED"); // 5 working days
     expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-07", comparison)).status).toBe("FIRED"); // 4
     const earlierLaw = { method: "Нээлттэй тендер шалгаруулалтын журам" };
-    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-22", earlierLaw)).status).toBe("FIRED"); // 15 < 20
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-22", earlierLaw)).status).toBe("FIRED"); // 15 < 21
     expect(run(shortBiddingWindow, window("2026-04-01", "2026-05-01", earlierLaw)).status).toBe("NOT_FIRED"); // 22
   });
 
@@ -485,13 +495,23 @@ describe("signal engine", () => {
       progressStaleDays: 90,
       nearBudgetPercent: 98,
       minBiddingWorkingDays: {
-        "Нээлттэй тендер шалгаруулалтын арга": 14,
-        "Нээлттэй тендер шалгаруулалтын журам": 20,
+        "Нээлттэй тендер шалгаруулалтын арга": 15,
+        "Нээлттэй тендер шалгаруулалтын журам": 21,
         "Харьцуулалтын арга": 5,
       },
       repeatWinnerMinProjects: 2,
       repeatWinnerSharePercent: 10,
       repeatWinnerMinContracts: 10,
+      longBiddingWindow: { high: 2, medium: 1.5, minSameMethod: 5 },
+      yearEndMonths: { high: [12], medium: [11] },
+      closedMethods: { high: ["шууд гэрээ", "хязгаарлагдмал"], medium: ["харьцуулалт"] },
+      bidderCount: { high: 1, medium: 2 },
+      winnerPremiumPercent: { high: 5 },
+      eliminatedSharePercent: { high: 75, medium: 50, minBidders: 3 },
+      bidSpreadPercent: { high: 2, medium: 5, minBids: 3 },
+      contractJump: { high: 5, medium: 3 },
+      contractToBudgetPercent: { high: 98, medium: 95 },
+      tenderDelayMonths: 6,
     });
   });
 
@@ -533,6 +553,20 @@ describe("signal engine", () => {
       "SAMPLE-P001 contract-above-tender-budget NOT_FIRED",
       "SAMPLE-P001 contract-before-tender-opening NOT_FIRED",
       "SAMPLE-P001 winner-not-lowest-bid NOT_FIRED",
+      "SAMPLE-P001 long-bidding-window NOT_COMPUTABLE (too_few_same_method)",
+      "SAMPLE-P001 funding-before-contract NOT_FIRED",
+      "SAMPLE-P001 year-end-tender NOT_FIRED",
+      "SAMPLE-P001 non-open-method NOT_FIRED",
+      "SAMPLE-P001 single-bidder NOT_FIRED",
+      "SAMPLE-P001 most-bidders-eliminated FIRED",
+      "SAMPLE-P001 bid-prices-clustered FIRED",
+      "SAMPLE-P001 contract-near-tender-budget FIRED",
+      "SAMPLE-P001 contract-far-above-supplier-history NOT_COMPUTABLE (no_earlier_contract)",
+      "SAMPLE-P001 supplier-earlier-contract-unfinished NOT_COMPUTABLE (no_earlier_contract)",
+      "SAMPLE-P001 contract-without-tender NOT_FIRED",
+      "SAMPLE-P001 tender-opening-not-published NOT_FIRED",
+      "SAMPLE-P001 funding-without-contract NOT_FIRED",
+      "SAMPLE-P001 budget-without-tender NOT_FIRED",
       "SAMPLE-P002 tender-unverified FIRED",
       "SAMPLE-P002 progress-stale NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 weak-competition-near-budget NOT_COMPUTABLE (no_tender)",
@@ -541,18 +575,42 @@ describe("signal engine", () => {
       "SAMPLE-P002 contract-above-tender-budget NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 contract-before-tender-opening NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 winner-not-lowest-bid NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 long-bidding-window NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 funding-before-contract NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 year-end-tender NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 non-open-method NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 single-bidder NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 most-bidders-eliminated NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 bid-prices-clustered NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 contract-near-tender-budget NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 contract-far-above-supplier-history NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 supplier-earlier-contract-unfinished NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 contract-without-tender NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 tender-opening-not-published NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 funding-without-contract NOT_COMPUTABLE (no_progress_report)",
+      "SAMPLE-P002 budget-without-tender FIRED",
       "SAMPLE-P003 tender-unverified FIRED",
-      // The latest report (2026-10-31, UNVERIFIED) is recent; without it the
-      // latest would be 2026-07-12 and the rule would fire. The REJECTED
-      // report of the same date is ignored.
       "SAMPLE-P003 progress-stale NOT_FIRED unverified:SAMPLE-SRC-015",
       "SAMPLE-P003 weak-competition-near-budget NOT_COMPUTABLE (bid_list_not_complete)",
       "SAMPLE-P003 possibly-overdue FIRED",
-      // The only tender is UNVERIFIED: without it these three could not be computed.
       "SAMPLE-P003 short-bidding-window NOT_FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 contract-above-tender-budget NOT_FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 contract-before-tender-opening NOT_FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 winner-not-lowest-bid NOT_COMPUTABLE (bid_list_not_complete)",
+      "SAMPLE-P003 long-bidding-window NOT_COMPUTABLE (too_few_same_method)",
+      "SAMPLE-P003 funding-before-contract NOT_FIRED",
+      "SAMPLE-P003 year-end-tender NOT_FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 non-open-method NOT_FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 single-bidder NOT_FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 most-bidders-eliminated NOT_COMPUTABLE (bid_list_not_complete)",
+      "SAMPLE-P003 bid-prices-clustered NOT_COMPUTABLE (too_few_bids)",
+      "SAMPLE-P003 contract-near-tender-budget FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 contract-far-above-supplier-history NOT_COMPUTABLE (no_earlier_contract)",
+      "SAMPLE-P003 supplier-earlier-contract-unfinished NOT_COMPUTABLE (no_earlier_contract)",
+      "SAMPLE-P003 contract-without-tender NOT_FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 tender-opening-not-published NOT_FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 funding-without-contract NOT_FIRED",
+      "SAMPLE-P003 budget-without-tender NOT_FIRED unverified:SAMPLE-SRC-010",
     ]);
   });
 });

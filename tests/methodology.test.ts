@@ -34,6 +34,11 @@ describe("methodology", () => {
         expect(m.noIndicator, m.ruleId).toBeTruthy();
       }
     }
-    expect(METHODOLOGY.filter((m) => m.indicator).map((m) => m.indicator!.code)).toEqual(["R018", "R003", "R036"]);
+    expect(METHODOLOGY.filter((m) => m.indicator).map((m) => `${m.ruleId}:${m.indicator!.code}`)).toEqual([
+      "weak-competition-near-budget:R018",
+      "short-bidding-window:R003",
+      "winner-not-lowest-bid:R036",
+      "single-bidder:R018",
+    ]);
   });
 });

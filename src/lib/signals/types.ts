@@ -13,10 +13,12 @@ import type {
   BudgetLevel,
   BudgetLineKind,
   EvaluationStatus,
+  SearchStatus,
   SignalCategory,
   SignalStatus,
   VerificationStatus,
 } from "@/generated/prisma/enums";
+import type { IndicatorFamily } from "./config";
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
@@ -56,6 +58,8 @@ export type TenderFact = {
 export type ContractFact = {
   tenderId: string | null;
   supplierName: string;
+  /** Supplier identity key (lib/suppliers.ts): the register, or the folded name. */
+  supplierKey: string;
   amountMnt: bigint;
   signedAt: Date | null;
   startDate: Date | null;
@@ -82,7 +86,40 @@ export type ProjectFacts = {
   tenders: TenderFact[];
   contracts: ContractFact[];
   progressReports: ProgressFact[];
+  /**
+   * Whether the team looked for each kind of record. "Looked, not found" is
+   * what separates a missing document from one nobody has searched for; the
+   * G-family rules may only fire on the first.
+   */
+  search: { tender: SearchStatus; contract: SearchStatus; progress: SearchStatus };
 };
+
+/**
+ * What the whole dataset says, for the rules that cannot decide from one
+ * project alone (a median across tenders, a supplier's earlier contracts).
+ * Built once per import, from the same rows the per-project facts come from,
+ * so a corpus rule never sees a row a project rule would have filtered out.
+ */
+export type Corpus = {
+  /** Working days from publication to opening, per procurement method. */
+  biddingWindow: Map<string, { median: number; count: number }>;
+  /** Every contract in the dataset by supplier key, in the order they were signed. */
+  contractsBySupplier: Map<string, CorpusContract[]>;
+};
+
+export type CorpusContract = {
+  projectId: string;
+  amountMnt: bigint;
+  signedAt: Date | null;
+  endDate: Date | null;
+  extendedEndDate: Date | null;
+  handedOverAt: Date | null;
+  sourceDocumentId: string;
+  sourcePage: string | null;
+  verificationStatus: VerificationStatus;
+};
+
+export const EMPTY_CORPUS: Corpus = { biddingWindow: new Map(), contractsBySupplier: new Map() };
 
 /** A row a rule's result rests on, so the UI can link its source. */
 export type Evidence = {
@@ -101,13 +138,44 @@ export type RuleOutcome = {
   /** The actual values the rule used, for the formula shown on the page. */
   inputs: { [key: string]: Json };
   evidence: Evidence[];
+  /**
+   * How strongly a FIRED result scores in the index: 1 for the workbook's
+   * "өндөр эрсдэл" condition, 0.5 for its "дунд" one. Omitted means 1, and
+   * it is ignored unless the status is FIRED. A legal-violation indicator
+   * only ever scores 0 or 1 (workbook, sheet `methodology`, row 1).
+   */
+  score?: 0.5 | 1;
+};
+
+/**
+ * What an indicator of the team's workbook says about a rule: its code, the
+ * category it scores in, its weight and whether it is one of the six
+ * "Чухал дохио" that lift a project to at least "Өндөр" on their own.
+ *
+ * Several rules may carry the same code where one indicator describes two
+ * conditions we test apart (A4.3). score.ts scores such a code once, on the
+ * worst of them.
+ */
+export type IndicatorMeta = {
+  /** The workbook's code, e.g. "A1.1". */
+  code: string;
+  family: IndicatorFamily;
+  /** 1 weak, 2 medium, 3 strong (workbook, sheet `methodology`, row 3). */
+  weight: 1 | 2 | 3;
+  critical: boolean;
+  /** LEGAL scores 0 or 1 only; RISK may score 0.5. */
+  kind: "LEGAL" | "RISK";
+  /** The law article or study the indicator rests on, as the workbook writes it. */
+  legalBasis: string;
 };
 
 export type Rule = {
   id: string;
   version: number;
   category: SignalCategory;
-  evaluate: (facts: ProjectFacts, asOfDate: Date) => RuleOutcome;
+  /** The workbook indicator this rule scores, or null for a rule outside the index. */
+  indicator: IndicatorMeta | null;
+  evaluate: (facts: ProjectFacts, asOfDate: Date, corpus: Corpus) => RuleOutcome;
 };
 
 export type SignalResult = RuleOutcome & {
@@ -115,6 +183,9 @@ export type SignalResult = RuleOutcome & {
   ruleId: string;
   ruleVersion: number;
   category: SignalCategory;
+  indicator: IndicatorMeta | null;
+  /** 1 or 0.5 when FIRED, 0 when NOT_FIRED, null when NOT_COMPUTABLE. */
+  indicatorScore: number | null;
   /**
    * True when a FIRED or NOT_FIRED result relies on UNVERIFIED rows: leaving
    * those rows out would change the status. Always false for NOT_COMPUTABLE.

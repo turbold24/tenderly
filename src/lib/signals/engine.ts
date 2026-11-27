@@ -10,15 +10,19 @@
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { Dataset } from "@/lib/import/validate";
-import { RULES } from "./rules";
-import type {
-  BudgetLineFact,
-  ContractFact,
-  ProgressFact,
-  ProjectFacts,
-  Rule,
-  SignalResult,
-  TenderFact,
+import { supplierIdentity } from "@/lib/suppliers";
+import { RULES, workingDaysBetween } from "./rules";
+import {
+  type BudgetLineFact,
+  type ContractFact,
+  type Corpus,
+  type CorpusContract,
+  EMPTY_CORPUS,
+  type ProgressFact,
+  type ProjectFacts,
+  type Rule,
+  type SignalResult,
+  type TenderFact,
 } from "./types";
 
 type Verifiable = { verificationStatus: string };
@@ -36,16 +40,34 @@ function filterFacts(facts: ProjectFacts, statuses: readonly string[]): ProjectF
     tenders: only(facts.tenders),
     contracts: only(facts.contracts),
     progressReports: only(facts.progressReports),
+    search: facts.search,
   };
 }
 
-export function evaluateProject(facts: ProjectFacts, asOfDate: Date, rules: readonly Rule[] = RULES): SignalResult[] {
+/** 1 or 0.5 when FIRED, 0 when NOT_FIRED, null when the rule could not be computed. */
+function indicatorScore(outcome: { status: string; score?: 0.5 | 1 }, rule: Rule): number | null {
+  if (rule.indicator === null) return null;
+  if (outcome.status === "NOT_COMPUTABLE") return null;
+  if (outcome.status !== "FIRED") return 0;
+  // A rule sets 0.5 only where the workbook gives that indicator a middle
+  // condition (column I). Most legal-violation indicators have none and so
+  // score 1, but G1.9 does have one, so the kind is not used to clamp here.
+  return outcome.score ?? 1;
+}
+
+export function evaluateProject(
+  facts: ProjectFacts,
+  asOfDate: Date,
+  rules: readonly Rule[] = RULES,
+  corpora: { all: Corpus; verified: Corpus } = { all: EMPTY_CORPUS, verified: EMPTY_CORPUS },
+): SignalResult[] {
   const usable = filterFacts(facts, ["VERIFIED", "UNVERIFIED"]);
   const verifiedOnly = filterFacts(facts, ["VERIFIED"]);
   return rules.map((rule) => {
-    const outcome = rule.evaluate(usable, asOfDate);
+    const outcome = rule.evaluate(usable, asOfDate, corpora.all);
     const decided = outcome.status !== "NOT_COMPUTABLE";
-    const basedOnUnverified = decided && rule.evaluate(verifiedOnly, asOfDate).status !== outcome.status;
+    const basedOnUnverified =
+      decided && rule.evaluate(verifiedOnly, asOfDate, corpora.verified).status !== outcome.status;
     const unverifiedSourceIds = basedOnUnverified
       ? [
           ...new Set(
@@ -61,6 +83,8 @@ export function evaluateProject(facts: ProjectFacts, asOfDate: Date, rules: read
       ruleId: rule.id,
       ruleVersion: rule.version,
       category: rule.category,
+      indicator: rule.indicator,
+      indicatorScore: indicatorScore(outcome, rule),
       basedOnUnverified,
       unverifiedSourceIds,
     };
@@ -69,7 +93,72 @@ export function evaluateProject(facts: ProjectFacts, asOfDate: Date, rules: read
 
 /** Signals for every project in an imported dataset. */
 export function computeSignals(dataset: Dataset, asOfDate: Date): SignalResult[] {
-  return factsFromDataset(dataset).flatMap((facts) => evaluateProject(facts, asOfDate));
+  const all = factsFromDataset(dataset);
+  const corpora = {
+    all: buildCorpus(all, ["VERIFIED", "UNVERIFIED"]),
+    verified: buildCorpus(all, ["VERIFIED"]),
+  };
+  return all.flatMap((facts) => evaluateProject(facts, asOfDate, RULES, corpora));
+}
+
+// ------------------------------------------------------------- the corpus
+
+/**
+ * What the rules that compare a project with the rest of the dataset need.
+ * Built from the same facts the project rules see, filtered to the same
+ * verification statuses, so a corpus never carries a row the rule itself
+ * would have dropped.
+ */
+export function buildCorpus(projects: ProjectFacts[], statuses: readonly string[]): Corpus {
+  const windows = new Map<string, number[]>();
+  const contractsBySupplier = new Map<string, CorpusContract[]>();
+
+  for (const project of projects) {
+    for (const tender of project.tenders) {
+      if (!statuses.includes(tender.verificationStatus)) continue;
+      const { method, publishedAt, openedAt } = tender;
+      if (method === null || publishedAt === null || openedAt === null) continue;
+      if (openedAt.getTime() < publishedAt.getTime()) continue;
+      const list = windows.get(method);
+      const days = workingDaysBetween(publishedAt, openedAt);
+      if (list) list.push(days);
+      else windows.set(method, [days]);
+    }
+    for (const contract of project.contracts) {
+      if (!statuses.includes(contract.verificationStatus)) continue;
+      const list = contractsBySupplier.get(contract.supplierKey) ?? [];
+      list.push({
+        projectId: project.projectId,
+        amountMnt: contract.amountMnt,
+        signedAt: contract.signedAt,
+        endDate: contract.endDate,
+        extendedEndDate: contract.extendedEndDate,
+        handedOverAt: contract.handedOverAt,
+        sourceDocumentId: contract.sourceDocumentId,
+        sourcePage: contract.sourcePage,
+        verificationStatus: contract.verificationStatus,
+      });
+      contractsBySupplier.set(contract.supplierKey, list);
+    }
+  }
+
+  const biddingWindow = new Map<string, { median: number; count: number }>();
+  for (const [method, days] of windows) {
+    biddingWindow.set(method, { median: median(days), count: days.length });
+  }
+  for (const list of contractsBySupplier.values()) {
+    // Oldest first, so "the supplier's earlier contracts" is a prefix of the list.
+    list.sort((a, b) => (a.signedAt?.getTime() ?? 0) - (b.signedAt?.getTime() ?? 0));
+  }
+  return { biddingWindow, contractsBySupplier };
+}
+
+/** The usual median: the middle value, or the mean of the two middle ones. */
+export function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const value = sorted.length % 2 === 1 ? sorted[middle] : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
+  return value ?? 0;
 }
 
 // ------------------------------------------------------- dataset → facts
@@ -106,6 +195,11 @@ export function factsFromDataset(dataset: Dataset): ProjectFacts[] {
     tenders: (tendersByProject.get(p.id) ?? []).map(({ projectId: _, ...t }) => t),
     contracts: (contracts.get(p.id) ?? []).map(toContractFact),
     progressReports: (reports.get(p.id) ?? []).map(toProgressFact),
+    search: {
+      tender: p.tenderSearchStatus,
+      contract: p.contractSearchStatus,
+      progress: p.progressSearchStatus,
+    },
   }));
 }
 
@@ -126,6 +220,10 @@ function toContractFact(c: Prisma.ContractCreateManyInput): ContractFact {
   return {
     tenderId: c.tenderId ?? null,
     supplierName: c.supplierName,
+    supplierKey: supplierIdentity({
+      supplierRegister: c.supplierRegister ?? null,
+      supplierName: c.supplierName,
+    }).key,
     amountMnt: BigInt(c.amountMnt),
     signedAt: optionalDate(c.signedAt),
     startDate: optionalDate(c.startDate),

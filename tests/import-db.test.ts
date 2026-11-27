@@ -237,11 +237,11 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
       const code = await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), { out: (l) => out.push(l), err: () => {} });
       expect(code).toBe(EXIT.ok);
       expect(out.at(-1)).toBe("  what's new       3 change(s) since the previous import");
-      expect(out.at(-2)).toMatch(/signals +24 \(FIRED 4, NOT_FIRED 11, NOT_COMPUTABLE 9; based on UNVERIFIED rows 4\)/);
+      expect(out.at(-2)).toMatch(/signals +66 \(FIRED 9, NOT_FIRED 27, NOT_COMPUTABLE 30; based on UNVERIFIED rows 11\)/);
 
       const run = await prisma.importRun.findFirstOrThrow();
       const signals = await prisma.signal.findMany({ orderBy: [{ projectId: "asc" }, { ruleId: "asc" }] });
-      expect(signals).toHaveLength(24);
+      expect(signals).toHaveLength(66);
       expect(signals.every((s) => s.computedAt.getTime() === run.ranAt.getTime())).toBe(true);
 
       const stale = signals.find((s) => s.projectId === "SAMPLE-P003" && s.ruleId === "progress-stale")!;
