@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArticleBody } from "@/components/article-body";
 import { ArticleImage } from "@/components/article-image";
-import { ArticleMeta, FIXTURE_LABEL } from "@/components/article-card";
+import { ArticleCard, ArticleMeta, FIXTURE_LABEL } from "@/components/article-card";
 import { Link } from "@/components/link";
-import { articleImageUrl, getArticle } from "@/lib/articles";
+import { relatedArticles } from "@/lib/article-list";
+import { articleImageUrl, getArticle, getLatestArticles } from "@/lib/articles";
 import { DISCLAIMER } from "@/lib/labels";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -25,6 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ArticlePage({ params }: Props) {
   const article = await getArticle((await params).slug);
   if (!article) notFound();
+  // Left out, like the home page's section, when the list cannot be read.
+  const related = relatedArticles(await getLatestArticles(100), article);
 
   return (
     <article className="grid gap-6">
@@ -84,6 +87,19 @@ export default async function ArticlePage({ params }: Props) {
         ) : null}
         <p className="m-0">Дохионы тухай: {DISCLAIMER}</p>
       </footer>
+
+      {related.length > 0 ? (
+        <section aria-labelledby="related" className="grid gap-4 border-t border-line pt-6">
+          <h2 id="related" className="m-0 text-h2">
+            Мөн унших
+          </h2>
+          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {related.map((other) => (
+              <ArticleCard key={other.slug} article={other} headingLevel="h3" />
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </article>
   );
 }
