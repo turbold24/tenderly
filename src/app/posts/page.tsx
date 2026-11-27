@@ -4,7 +4,8 @@ import { ArticleCard } from "@/components/article-card";
 import { CARD } from "@/components/card";
 import { Link } from "@/components/link";
 import { PageHead } from "@/components/page-head";
-import { DISTRICT_PARAM, articlesOfDistrict, districtsWithArticles } from "@/lib/article-list";
+import { Pagination } from "@/components/pagination";
+import { DISTRICT_PARAM, PAGE_PARAM, articlesOfDistrict, districtsWithArticles, pageOf } from "@/lib/article-list";
 import { getArticles } from "@/lib/articles";
 import { cx } from "@/lib/cx";
 import { DISTRICTS, getDistrict, scopeLabel } from "@/lib/districts";
@@ -21,14 +22,23 @@ const CHIP =
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * Every published article, newest first. `?duureg=<slug>` keeps the articles
- * about one district; the filter lists only the districts that have one.
+ * Every published article, newest first, nine to a page (`?khuudas=<n>`).
+ * `?duureg=<slug>` keeps the articles about one district; the filter lists
+ * only the districts that have one, and its links go back to the first page.
  */
 export default async function ArticlesPage({ searchParams }: Props) {
-  const wanted = (await searchParams)[DISTRICT_PARAM];
+  const params = await searchParams;
+  const wanted = params[DISTRICT_PARAM];
   const district = typeof wanted === "string" ? getDistrict(wanted) : undefined;
   const articles = await getArticles();
   const shown = district ? articlesOfDistrict(articles, district.code) : articles;
+  const { items, page, pageCount, offset } = pageOf(shown, params[PAGE_PARAM]);
+  const pageHref = (n: number) => {
+    const query = new URLSearchParams();
+    if (district) query.set(DISTRICT_PARAM, district.slug);
+    if (n > 1) query.set(PAGE_PARAM, String(n));
+    return query.size > 0 ? `/posts?${query}` : "/posts";
+  };
   const filters = districtsWithArticles(articles, DISTRICTS.map((d) => d.code)).flatMap((code) => getDistrict(code) ?? []);
   // A district with no article is still named while it is the one asked for.
   if (district && !filters.includes(district)) filters.push(district);
@@ -75,11 +85,14 @@ export default async function ArticlesPage({ searchParams }: Props) {
           ) : null}
         </div>
       ) : (
-        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map((article, index) => (
-            <ArticleCard key={article.slug} article={article} index={index} />
-          ))}
-        </ul>
+        <>
+          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((article, index) => (
+              <ArticleCard key={article.slug} article={article} index={offset + index} />
+            ))}
+          </ul>
+          <Pagination page={page} pageCount={pageCount} href={pageHref} label="Нийтлэлийн хуудаслалт" />
+        </>
       )}
     </div>
   );

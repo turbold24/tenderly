@@ -39,3 +39,49 @@ export function relatedArticles<T extends Tagged>(articles: readonly T[], curren
   const rest = others.filter((a) => a.districtCode !== current.districtCode);
   return [...same, ...rest].slice(0, limit);
 }
+
+/** The query parameter of /posts that picks a page of the list: `?khuudas=2`. The first page has none. */
+export const PAGE_PARAM = "khuudas";
+
+/** Articles on one page of /posts: three rows of the three-column grid. */
+export const ARTICLES_PER_PAGE = 9;
+
+export type Page<T> = {
+  items: T[];
+  /** From 1. */
+  page: number;
+  pageCount: number;
+  /** The place of the page's first item in the whole list, from 0. */
+  offset: number;
+};
+
+/**
+ * One page of `items`. `wanted` is the query parameter as it came: anything
+ * that is not a whole number from 1 gives the first page, and a number past
+ * the end gives the last one. An empty list is one empty page.
+ */
+export function pageOf<T>(items: readonly T[], wanted: unknown, size = ARTICLES_PER_PAGE): Page<T> {
+  const pageCount = Math.max(1, Math.ceil(items.length / size));
+  const asked = typeof wanted === "string" && /^[1-9]\d{0,8}$/.test(wanted) ? Number(wanted) : 1;
+  const page = Math.min(asked, pageCount);
+  const offset = (page - 1) * size;
+  return { items: items.slice(offset, offset + size), page, pageCount, offset };
+}
+
+/**
+ * The page numbers to link to around `page`: the first, the last, and the
+ * current one with a neighbour on each side. `null` stands for a gap; a gap
+ * of a single page is filled in instead.
+ */
+export function pageNumbers(page: number, pageCount: number): (number | null)[] {
+  const out: (number | null)[] = [];
+  let last = 0;
+  for (let n = 1; n <= pageCount; n++) {
+    if (n !== 1 && n !== pageCount && Math.abs(n - page) > 1) continue;
+    if (n - last === 2) out.push(n - 1);
+    else if (n - last > 2) out.push(null);
+    out.push(n);
+    last = n;
+  }
+  return out;
+}
