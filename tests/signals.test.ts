@@ -19,6 +19,8 @@ import {
   supplierRepeatInCategory,
   tenderComplaint,
   awardNoticeNotFound,
+  cancellationReasonNotFound,
+  lateOpening,
   contractExtendedRepeatedly,
   contractSupplierChanged,
   deadlineExtendedRepeatedly,
@@ -106,6 +108,9 @@ function tender(over: Partial<TenderFact> = {}): TenderFact {
     evaluationExtended: null,
     awardNoticeSearchStatus: "NOT_SEARCHED",
     retenderOfId: null,
+    bidDeadlineAt: null,
+    openedMinutes: null,
+    cancellationReasonSearchStatus: "NOT_SEARCHED",
     sourceDocumentId: "SRC-TENDER",
     verificationStatus: "VERIFIED",
     bids: [bid("VALID", true), bid("ELIMINATED"), bid("ELIMINATED")],
@@ -574,6 +579,7 @@ describe("signal engine", () => {
       maxEvaluationWorkingDaysUnextended: 15,
       youngSupplierYears: { high: 1, medium: 3 },
       contractExtensions: { high: 3, medium: 2 },
+      maxMinutesDeadlineToOpening: 60,
     });
   });
 
@@ -647,6 +653,8 @@ describe("signal engine", () => {
       "SAMPLE-P001 young-supplier FIRED",
       "SAMPLE-P001 contract-supplier-changed NOT_FIRED",
       "SAMPLE-P001 contract-extended-repeatedly NOT_FIRED",
+      "SAMPLE-P001 late-opening NOT_FIRED",
+      "SAMPLE-P001 cancellation-reason-not-found NOT_FIRED",
       "SAMPLE-P002 tender-unverified FIRED",
       "SAMPLE-P002 progress-stale NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 weak-competition-near-budget NOT_COMPUTABLE (no_tender)",
@@ -687,6 +695,8 @@ describe("signal engine", () => {
       "SAMPLE-P002 young-supplier NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 contract-supplier-changed NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 contract-extended-repeatedly NOT_COMPUTABLE (no_contract)",
+      "SAMPLE-P002 late-opening NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 cancellation-reason-not-found NOT_COMPUTABLE (no_tender)",
       "SAMPLE-P003 tender-unverified FIRED",
       "SAMPLE-P003 progress-stale NOT_FIRED unverified:SAMPLE-SRC-015",
       "SAMPLE-P003 weak-competition-near-budget NOT_COMPUTABLE (bid_list_not_complete)",
@@ -727,6 +737,8 @@ describe("signal engine", () => {
       "SAMPLE-P003 young-supplier NOT_FIRED",
       "SAMPLE-P003 contract-supplier-changed NOT_FIRED",
       "SAMPLE-P003 contract-extended-repeatedly FIRED",
+      "SAMPLE-P003 late-opening FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 cancellation-reason-not-found NOT_FIRED unverified:SAMPLE-SRC-010",
     ]);
   });
 });
@@ -1394,5 +1406,67 @@ describe("contract-extended-repeatedly (F1.2)", () => {
     const r = run(contractExtendedRepeatedly, project({ contracts: [contract({ extendedEndDate: d("2027-03-31") })] }));
     expect(r).toMatchObject({ status: "NOT_COMPUTABLE", reason: "no_contract_extension_count" });
     expect(run(contractExtendedRepeatedly, project()).reason).toBe("no_contract");
+  });
+});
+
+describe("late-opening (A3.1)", () => {
+  // Deadline at 10:00 on the opening date, 2026-05-04.
+  const opened = (openedMinutes: number | null, over: Partial<TenderFact> = {}) =>
+    project({
+      tenders: [tender({ openedAt: d("2026-05-04"), bidDeadlineAt: new Date("2026-05-04T10:00:00Z"), openedMinutes, ...over })],
+    });
+
+  it("FIRED: opened more than an hour after the deadline", () => {
+    const r = run(lateOpening, opened(11 * 60 + 1));
+    expect(r).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(describeSignal(r).lines).toEqual([
+      "эцсийн хугацаа 2026-05-04 10:00 → нээсэн 2026-05-04 11:01: 61 минутын дараа (хязгаар 60 минут)",
+    ]);
+  });
+
+  it("FIRED without a time of day when the opening is on a later date", () => {
+    const r = run(lateOpening, opened(null, { openedAt: d("2026-05-05") }));
+    expect(r.status).toBe("FIRED");
+    expect(describeSignal(r).lines).toEqual([
+      "эцсийн хугацаа 2026-05-04 10:00 → нээсэн 2026-05-05: өөр өдөр нээсэн (хязгаар 60 минут)",
+    ]);
+  });
+
+  it("NOT_FIRED: opened within the hour, the hour itself included", () => {
+    expect(run(lateOpening, opened(10 * 60 + 30))).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+    expect(run(lateOpening, opened(11 * 60)).status).toBe("NOT_FIRED");
+  });
+
+  it("NOT_COMPUTABLE: no deadline, no time on the same date, or an opening before the deadline", () => {
+    expect(run(lateOpening, opened(11 * 60 + 1, { bidDeadlineAt: null })).reason).toBe("no_bid_deadline");
+    expect(run(lateOpening, opened(null)).reason).toBe("no_opening_time");
+    expect(run(lateOpening, opened(9 * 60)).reason).toBe("opening_before_deadline");
+    expect(run(lateOpening, opened(null, { openedAt: null })).reason).toBe("no_opening_date");
+    expect(run(lateOpening, project()).reason).toBe("no_tender");
+  });
+});
+
+describe("cancellation-reason-not-found (C1.2)", () => {
+  const ended = (over: Partial<TenderFact>) => project({ tenders: [tender({ status: "CANCELLED", ...over })] });
+
+  it("FIRED: cancelled, the reason looked for and not found", () => {
+    const r = run(cancellationReasonNotFound, ended({ cancellationReasonSearchStatus: "SEARCHED_NOT_FOUND" }));
+    expect(r).toMatchObject({ status: "FIRED", category: "DATA_GAP", indicatorScore: 1 });
+    expect(describeSignal(r).lines).toEqual(["шалгаруулалгүй дууссан, шалтгааныг нийтэлсэн баримтыг хайсан, олдоогүй"]);
+  });
+
+  it("NOT_FIRED: the reason was found, or the tender did not end without an award", () => {
+    expect(run(cancellationReasonNotFound, ended({ cancellationReasonSearchStatus: "FOUND" })).status).toBe("NOT_FIRED");
+    expect(run(cancellationReasonNotFound, ended({ status: "AWARDED" }))).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+    expect(run(cancellationReasonNotFound, ended({ status: "OPEN" })).status).toBe("NOT_FIRED");
+  });
+
+  it("NOT_COMPUTABLE: a cancelled tender nobody searched for, or an unknown status", () => {
+    expect(run(cancellationReasonNotFound, ended({}))).toMatchObject({
+      status: "NOT_COMPUTABLE",
+      reason: "cancellation_reason_not_searched",
+    });
+    expect(run(cancellationReasonNotFound, ended({ status: "UNKNOWN" })).reason).toBe("tender_status_unknown");
+    expect(run(cancellationReasonNotFound, project()).reason).toBe("no_tender");
   });
 });

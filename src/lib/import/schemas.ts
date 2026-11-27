@@ -39,12 +39,15 @@ import {
   companyRegisterField,
   optionalCompanyRegisterField,
   optionalDateField,
+  optionalDateTimeField,
   optionalDecimalField,
   optionalEnumField,
   optionalIdField,
   optionalIntField,
   optionalText,
+  optionalTimeField,
   optionalUrlField,
+  parseClock,
   percentField,
   requiredText,
   urlField,
@@ -295,7 +298,9 @@ export const tenderColumns = z.object({
   budget_amount: optionalAmountField(),
   budget_amount_unit: optionalEnumField(AmountUnit),
   published_at: optionalDateField(),
+  bid_deadline_at: optionalDateTimeField(),
   opened_at: optionalDateField(),
+  opened_time: optionalTimeField(),
   awarded_at: optionalDateField(),
   award_notice_published_at: optionalDateField(),
   category: optionalText(),
@@ -310,6 +315,7 @@ export const tenderColumns = z.object({
   evaluation_extended: optionalBooleanField(),
   award_notice_search_status: enumFieldOr(SearchStatus, "NOT_SEARCHED"),
   retender_of: optionalIdField(),
+  cancellation_reason_search_status: enumFieldOr(SearchStatus, "NOT_SEARCHED"),
   bid_list_status: enumFieldOr(BidListStatus, "UNKNOWN"),
   reported_bidder_count: optionalIntField(0, MAX_BIDDERS),
   source_document_id: idField(),
@@ -360,6 +366,26 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
   if (isBefore(r.opened_at, r.documents_amended_at)) {
     issue(ctx, "documents_amended_at", "is later than opened_at: the documents cannot change after the opening");
   }
+  // A time of day is a time on the opening date, and bids close before
+  // they are opened: a deadline after the opening is a typing error.
+  if (r.opened_time !== null && r.opened_at === null) {
+    issue(ctx, "opened_time", "is filled in but opened_at is blank: it is the time of day on that date");
+  }
+  if (isBefore(r.bid_deadline_at, r.published_at)) {
+    issue(ctx, "bid_deadline_at", "is earlier than published_at");
+  }
+  if (r.bid_deadline_at !== null && r.opened_at !== null) {
+    const openedMinutes = r.opened_time === null ? null : parseClock(r.opened_time);
+    // With no time of day, the opening may be at any minute of its date.
+    const latestOpening = r.opened_at.getTime() + (openedMinutes ?? 24 * 60 - 1) * 60_000;
+    if (r.bid_deadline_at.getTime() > latestOpening) {
+      issue(ctx, "bid_deadline_at", "is later than the opening (opened_at, opened_time)");
+    }
+  }
+  // The reason for a cancellation can only be looked for on a cancelled tender.
+  if (r.cancellation_reason_search_status !== "NOT_SEARCHED" && r.status !== "CANCELLED") {
+    issue(ctx, "cancellation_reason_search_status", `is ${r.cancellation_reason_search_status} but status is ${r.status}; it applies to a CANCELLED tender only`);
+  }
   if (r.retender_of === r.tender_id) {
     issue(ctx, "retender_of", "must not be the tender's own ID");
   }
@@ -389,6 +415,9 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
     evaluationExtended: r.evaluation_extended,
     awardNoticeSearchStatus: r.award_notice_search_status,
     retenderOfId: r.retender_of,
+    bidDeadlineAt: r.bid_deadline_at,
+    openedTime: r.opened_time,
+    cancellationReasonSearchStatus: r.cancellation_reason_search_status,
     bidListStatus: r.bid_list_status,
     reportedBidderCount: r.reported_bidder_count,
     sourceDocumentId: r.source_document_id,
@@ -706,6 +735,9 @@ export const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
     "evaluation_extended",
     "award_notice_search_status",
     "retender_of",
+    "bid_deadline_at",
+    "opened_time",
+    "cancellation_reason_search_status",
   ],
   progress_reports: ["paid_amount", "paid_amount_unit", "year_budget_amount", "year_budget_amount_unit"],
 };

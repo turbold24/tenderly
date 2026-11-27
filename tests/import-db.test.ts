@@ -239,11 +239,11 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
       const code = await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), { out: (l) => out.push(l), err: () => {} });
       expect(code).toBe(EXIT.ok);
       expect(out.at(-1)).toBe("  what's new       3 change(s) since the previous import");
-      expect(out.at(-2)).toMatch(/signals +120 \(FIRED 20, NOT_FIRED 46, NOT_COMPUTABLE 54; based on UNVERIFIED rows 21\)/);
+      expect(out.at(-2)).toMatch(/signals +126 \(FIRED 21, NOT_FIRED 49, NOT_COMPUTABLE 56; based on UNVERIFIED rows 23\)/);
 
       const run = await prisma.importRun.findFirstOrThrow();
       const signals = await prisma.signal.findMany({ orderBy: [{ projectId: "asc" }, { ruleId: "asc" }] });
-      expect(signals).toHaveLength(120);
+      expect(signals).toHaveLength(126);
       expect(signals.every((s) => s.computedAt.getTime() === run.ranAt.getTime())).toBe(true);
 
       const stale = signals.find((s) => s.projectId === "SAMPLE-P003" && s.ruleId === "progress-stale")!;
@@ -286,8 +286,8 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
         });
         expect(row.computedAt.getTime()).toBe(run.ranAt.getTime());
       }
-      // P003's level comes from its two critical indicators, not from its 20.1.
-      expect(stored[2]).toMatchObject({ value: 20.1, level: "HIGH", liftedByCritical: true });
+      // P003's level comes from its two critical indicators, not from its 20.6.
+      expect(stored[2]).toMatchObject({ value: 20.6, level: "HIGH", liftedByCritical: true });
       // P002 has one rejected tender and nothing else: no number, no level.
       expect(stored[1]).toMatchObject({ value: null, level: null });
     });

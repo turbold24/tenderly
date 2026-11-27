@@ -9,6 +9,7 @@
  *   UNVERIFIED rows in its evidence so the page can link them.
  */
 import type { Prisma } from "@/generated/prisma/client";
+import { parseClock } from "@/lib/import/fields";
 import type { Dataset } from "@/lib/import/validate";
 import { supplierIdentity } from "@/lib/suppliers";
 import { RULES, workingDaysBetween } from "./rules";
@@ -228,6 +229,9 @@ export function factsFromDataset(dataset: Dataset): ProjectFacts[] {
     evaluationExtended: t.evaluationExtended ?? null,
     awardNoticeSearchStatus: t.awardNoticeSearchStatus ?? "NOT_SEARCHED",
     retenderOfId: t.retenderOfId ?? null,
+    bidDeadlineAt: optionalDate(t.bidDeadlineAt),
+    openedMinutes: t.openedTime ? parseClock(t.openedTime) : null,
+    cancellationReasonSearchStatus: t.cancellationReasonSearchStatus ?? "NOT_SEARCHED",
     sourceDocumentId: t.sourceDocumentId,
     verificationStatus: t.verificationStatus,
     bids: (bidsByTender.get(t.id) ?? []).map((b) => ({

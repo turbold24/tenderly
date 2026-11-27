@@ -173,12 +173,12 @@ them; `src/lib/signals/score.ts` is the formula.
 | Critical override | one of the six "Чухал дохио" indicators scoring 1 lifts the level to at least "Өндөр" |
 | Levels | 0-19.9 Бага · 20-39.9 Дунд · 40-59.9 Өндөр · 60-100 Маш өндөр |
 
-**35 of the 55 are computed today**; the rest say on `/ersdel` what they
-would need. Thirty-two rules were added for them (`rules.ts`, "Workbook
+**37 of the 55 are computed today**; the rest say on `/ersdel` what they
+would need. Thirty-four rules were added for them (`rules.ts`, "Workbook
 indicators", "Indicators the new sheet columns unlock", "Indicators the
 Complaints and Blacklist tabs unlock" and "Indicators the amendment and
-registry columns unlock"): A1.3, A2.2, A2.4, A3.2, A3.3, A3.4, A4.1, A4.2,
-A4.3, A5.1, B1.3, C1.1, C1.4, C1.5, D1.1, D2.2, D3.1, D3.2, D3.3, D3.4,
+registry columns unlock"): A1.3, A2.2, A2.4, A3.1, A3.2, A3.3, A3.4, A4.1,
+A4.2, A4.3, A5.1, B1.3, C1.1, C1.2, C1.4, C1.5, D1.1, D2.2, D3.1, D3.2, D3.3, D3.4,
 D3.6, E1.1, E1.3, F1.1, F1.2, G1.2, G1.3, G1.4, G1.5, G1.6, G1.8 and G1.9.
 Four rules that existed
 already score A1.1, A4.3, C1.3 and E1.2. The four data-gap rules of the spec
@@ -186,16 +186,16 @@ and `weak-competition-near-budget` score nothing: the last is C1.1 and E1.1
 together, which the workbook scores apart, and counting it too would weigh
 the same facts twice.
 
-Fifteen of those indicators rest on columns added to the sheet on
-2026-11-27 (see "Sheet columns for the index" below). Until the Google Sheet
-has them every cell reads as blank and those fifteen return "Тооцох
+Seventeen of those indicators rest on columns added to the sheet on
+2026-11-27 and 2026-11-28 (see "Sheet columns for the index" below). Until
+the Google Sheet has them every cell reads as blank and those seventeen return "Тооцох
 боломжгүй"; the sample data exercises them. Category F (contract changes)
 had no computable indicator before the second batch of columns; it now has
 both of its two.
 
 Two things to know before reading an index:
 
-- **Coverage** is the covered indicators over the 35 a rule can score, and it
+- **Coverage** is the covered indicators over the 37 a rule can score, and it
   is always shown beside the number. Below `MIN_INDEX_COVERAGE` (40%) the
   number is not shown at all: resting on two or three indicators it would
   read as a finding rather than a measurement. The categories and the
@@ -306,6 +306,22 @@ scores 0 on that indicator. And D3.1 is about the company's age only — a
 founding date is recorded for a supplier identified by its register number,
 and nothing about its founders or directors is stored (see "Category D and
 personal data").
+
+Three more on `Tenders` (2026-11-28):
+
+| Column | Unlocks |
+| ------ | ------- |
+| `bid_deadline_at` (`YYYY-MM-DD HH:MM`), `opened_time` (`HH:MM`) | A3.1 bids opened more than an hour after the deadline |
+| `cancellation_reason_search_status` | C1.2 tender ended with no award and the published reason was looked for and not found |
+
+Both times are the wall clock in Ulaanbaatar and are stored without a time
+zone, the way the date-only columns are: they are only ever set against each
+other. A3.1 needs the minute on both sides; with a deadline but no opening
+time it fires only when the opening is on a later date. C1.2 follows the
+same rule as G1.4 — the tender's `CANCELLED` status alone never fires it,
+only `SEARCHED_NOT_FOUND` does. The sheet has one status for a tender that
+ended without an award, so "all bids rejected" and "cancelled" are not told
+apart; the law asks for a published reason in both cases.
 
 `src/lib/funding.ts` now prefers the two Progress amount columns and falls
 back to reading the Shilen Dans sentence out of `note` only while they are

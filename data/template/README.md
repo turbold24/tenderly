@@ -78,4 +78,10 @@ changes on 2026-11-14 (its row-5 headers were checked against these files):
    *dropdowns*, not checkboxes: an unticked checkbox downloads as FALSE and
    cannot say "not known".
 
+8. Three more optional columns on `Tenders` (2026-11-28): `bid_deadline_at`
+   after `published_at`, `opened_time` after `opened_at`, and
+   `cancellation_reason_search_status` after `retender_of`. **The live
+   Google Sheet has none of them yet.** The two time columns need the *Plain
+   text* format from row 7 down, or Sheets rewrites the time on download.
+
 Column order does not matter to the importer, only the names on row 5.
