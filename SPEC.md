@@ -114,6 +114,10 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   documents), basedOnUnverified, unverifiedSourceIds, computedAt
 - **ImportRun**: id, ranAt, asOfDate, sourceDir. Keep only the latest
   successful run.
+- **ImportChange**: importedAt, asOfDate, kind, projectId, projectName,
+  districtCode, ref, amountMnt. One entry of the "what's new" list. The only
+  table an import adds to instead of replacing; projectId is not a foreign
+  key, because the project may be gone after a later import.
 
 ## Source provenance
 
@@ -176,6 +180,11 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
 - Records the ImportRun; asOfDate defaults to today, overridable with
   `--as-of=YYYY-MM-DD`. Import and signal generation use the same asOfDate.
 - After loading, runs the signal rules and writes Signal rows (Step 2).
+- Then compares the public data (REJECTED rows left out) and the signals with
+  what the previous import left, and appends the differences to ImportChange
+  in the same transaction. Rows are matched by what they say, since generated
+  IDs change with every import; only additions, a new handover date and a
+  signal's FIRED status changing under the same rule version are entries.
 - Safety: when NODE_ENV=production, refuse to run without
   `--allow-production`, and always refuse a directory named `sample`.
   Refuse an import with no projects (it would empty the site) unless
@@ -389,6 +398,11 @@ nine district codes the import accepts.
   closest indicator in Cardinal (the Open Contracting Partnership's red-flag
   library), or a plain statement that there is none. A rule is mapped only to
   an indicator that measures the same or a clearly stated nearby thing.
+- `/shinechlel`, `/duureg/[slug]/shinechlel` : what's new. The ImportChange
+  entries of the last 20 imports that changed something, newest first,
+  grouped by project; a project is linked only while it still has a page.
+  The notice bar's data date links here. "Recorded" means the day the row
+  reached the site, not the day the document was issued, and the page says so.
 - `/dutuu`, `/duureg/[slug]/dutuu` : the gap queue. One row per project with
   something missing, largest effective TOTAL_COST first, unresolved or
   missing budgets last: the steps with no rows (tender, contract, financing)

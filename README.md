@@ -171,7 +171,7 @@ the reader fills in the addressee and their own name and sends it themselves.
   indicator (R003, R018, R036); the rest have none and say why.
 
 The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachlal`,
-`/burdel` and `/dutuu` share a row of tabs at the top
+`/burdel`, `/dutuu` and `/shinechlel` share a row of tabs at the top
 (`src/components/data-tabs.tsx`).
 
 - `/burdel` — data coverage: how many projects have each step of the money
@@ -187,6 +187,19 @@ The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachla
   gap. A gap is data the site does not have, never a finding, and the page
   says so. With the form configured (see "Submissions") every gap carries a
   "Баримт илгээх" link, and so does a step without data on a project page.
+- `/shinechlel`, `/duureg/<slug>/shinechlel` — what's new ("Шинэчлэл"): what
+  each import changed compared with the data it replaced, newest import
+  first, grouped by project. The date in the notice bar links to it. An
+  entry is a new project, a removed project, a new budget line, tender,
+  contract or financing report on a project that was already there, a
+  handover date recorded on an existing contract, or a signal that started
+  or stopped firing (`src/lib/import/changes.ts`). A new project is one
+  entry; its rows are not listed again. Corrections to an existing row (an
+  amount, a supplier name's case or spacing) are not entries, `REJECTED`
+  rows never appear, and a signal is compared only with the same version of
+  its rule, so adding or rewriting a rule does not fill the list. A signal
+  can fire with no change in the sheet, because a date passed. The page
+  shows the last 20 imports that changed something.
 
 - `/khailt.json` — the index behind the header search (`src/lib/search.ts`):
   every project (name, number), supplier (every spelling, register number)
@@ -347,6 +360,12 @@ What the import does (`scripts/import.ts`, code in `src/lib/import/`):
 5. Computes the signals (`src/lib/signals/`) for every project with the same
    `asOfDate` and writes them in the same transaction, then prints how many
    fired, did not fire, could not be computed, and rest on UNVERIFIED rows.
+6. Compares the data and signals with what was there before and adds the
+   differences to `ImportChange` in the same transaction (the `/shinechlel`
+   page). This is the one table an import never clears. The first import
+   into an empty database records nothing, and an import that changes
+   nothing adds nothing. The last line of the output says how many entries
+   were added.
 
 Exit codes: `0` imported, `1` invalid data or database error (nothing
 changed), `2` bad command line, `3` refused for safety.

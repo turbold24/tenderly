@@ -216,3 +216,32 @@ export const getGapRows = cache(async (districtCode?: string) =>
 );
 
 export type GapRows = Awaited<ReturnType<typeof getGapRows>>;
+
+/** How many imports the "what's new" page goes back. */
+const CHANGE_IMPORTS = 20;
+
+/**
+ * The "what's new" entries of the latest imports that changed something
+ * (lib/data/changes.ts groups them), and the projects that still have a page.
+ */
+export const getImportChanges = cache(async (districtCode?: string) => {
+  const prisma = getPrisma();
+  const scope = inDistrict(districtCode);
+  const imports = await prisma.importChange.findMany({
+    where: scope,
+    distinct: ["importedAt"],
+    orderBy: { importedAt: "desc" },
+    take: CHANGE_IMPORTS,
+    select: { importedAt: true },
+  });
+  const [changes, projects] = await Promise.all([
+    prisma.importChange.findMany({
+      where: { ...scope, importedAt: { in: imports.map((i) => i.importedAt) } },
+      orderBy: [{ importedAt: "desc" }, { id: "asc" }],
+    }),
+    prisma.project.findMany({ where: scope, select: { id: true, slug: true } }),
+  ]);
+  return { changes, projects };
+});
+
+export type ImportChangeRows = Awaited<ReturnType<typeof getImportChanges>>;

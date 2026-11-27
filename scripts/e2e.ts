@@ -28,7 +28,7 @@ import { CITY_PATH, PROVINCES, provinceLabel } from "@/lib/provinces";
 import { formatMnt } from "@/lib/format";
 import { EXIT, runImportCli } from "@/lib/import/cli";
 import { KHOROO_COUNT, khoroosFromName } from "@/lib/khoroo";
-import { GAPS, REGISTER_BY_NAME, UNKNOWN_AMOUNT, UNVERIFIED_BASIS } from "@/lib/labels";
+import { GAPS, REGISTER_BY_NAME, UNKNOWN_AMOUNT, UNVERIFIED_BASIS, WHATS_NEW } from "@/lib/labels";
 import { RULE_TITLES, describeSignal } from "@/lib/signals/messages";
 import { METHODOLOGY } from "@/lib/signals/methodology";
 import { RULES } from "@/lib/signals/rules";
@@ -69,6 +69,10 @@ async function main(): Promise<void> {
     await run(process.execPath, [NEXT_BIN, "build"], { DATABASE_URL: UNREACHABLE_DB });
     check(true, "build without a database");
   }
+
+  // The one table an import never clears: start the "what's new" list afresh.
+  const prisma = createPrismaClient(testUrl);
+  await prisma.importChange.deleteMany().finally(() => prisma.$disconnect());
 
   for (const dir of ["data/sample", "data/sheets"]) {
     console.log(`\n${dir}`);
@@ -246,6 +250,7 @@ async function checkSite(base: string, dbUrl: string, isSample: boolean, withFor
     await checkMethodology(base);
     await checkCoverage(base, projects);
     await checkGaps(base, projects, withForm);
+    await checkChanges(base, prisma, projects);
     await checkKhorooMap(base, projects);
 
     if (isSample) await checkSampleExpectations(base);
@@ -567,6 +572,31 @@ async function checkGaps(base: string, projects: ProjectRow[], withForm: boolean
   }
   const full = projects.find((p) => [p.tenders, p.contracts, p.progressReports].every((rows) => kept(rows).length > 0));
   if (full) check(!(await page(`${base}/tusul/${full.slug}`)).html.includes(FORM_URL), `/tusul/${full.slug} has every step and no submission link`);
+}
+
+/**
+ * The "what's new" page: every entry the imports recorded is on it under its
+ * kind's wording, a project is linked only while it has a page, and the data
+ * date in the notice bar leads there.
+ */
+async function checkChanges(base: string, prisma: ReturnType<typeof createPrismaClient>, projects: ProjectRow[]): Promise<void> {
+  const changes = await prisma.importChange.findMany({ orderBy: { id: "asc" } });
+  const res = await page(`${base}/shinechlel`);
+  check(res.status === 200, "/shinechlel returns 200");
+  check(changes.length > 0 ? !res.text.includes(WHATS_NEW.empty) : res.text.includes(WHATS_NEW.empty), "/shinechlel says it is empty only when it is");
+  const current = new Set(projects.map((p) => p.id));
+  for (const kind of new Set(changes.map((c) => c.kind))) {
+    check(res.text.includes(WHATS_NEW.kinds[kind]), `/shinechlel words ${kind} as "${WHATS_NEW.kinds[kind]}"`);
+  }
+  for (const id of new Set(changes.map((c) => c.projectId))) {
+    check(res.text.includes(id), `/shinechlel lists ${id}`);
+    check(hasLink(res.html, `/tusul/${id.toLowerCase()}`) === current.has(id), `/shinechlel links ${id} only while it has a page`);
+  }
+  const latest = changes.at(-1)?.importedAt.getTime();
+  const count = changes.filter((c) => c.importedAt.getTime() === latest).length;
+  if (count > 0) check(res.text.includes(WHATS_NEW.count(count)), `/shinechlel: the latest import has ${count} entries`);
+  check(hasLink((await page(`${base}/dutuu`)).html, "/shinechlel"), "/dutuu links to /shinechlel");
+  check((await page(`${base}${districtPath(BZD, "/shinechlel")}`)).status === 200, "the district's /shinechlel returns 200");
 }
 
 async function checkKhorooMap(base: string, projects: ProjectRow[]): Promise<void> {

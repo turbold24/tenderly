@@ -8,6 +8,7 @@ import type {
   BidListStatus,
   BudgetLevel,
   BudgetLineKind,
+  ChangeKind,
   EvaluationStatus,
   MatchMethod,
   TenderStatus,
@@ -188,3 +189,27 @@ export const GAPS = {
   none: "Энэ шүүлтэд тохирох төсөл алга.",
   empty: "Дутуу мэдээлэлтэй төсөл алга.",
 } as const;
+
+/** The "what's new" page: what each import changed (lib/import/changes.ts). */
+export const WHATS_NEW = {
+  title: "Шинэчлэл",
+  intro: "Өгөгдлийг шинэчлэх бүрд өмнөх хувилбартай харьцуулахад юу нэмэгдэж, өөрчлөгдсөнийг шинээс нь эхлэн жагсаав.",
+  caution:
+    "Энд шинээр бүртгэгдсэн мөр, дохионы өөрчлөлт л гарна. Байсан мөрийн засвар болон «Татгалзсан» мөр орохгүй. «Бүртгэгдсэн» гэдэг нь энэ сайтад орсон өдрийг хэлнэ, баримт гарсан өдрийг биш.",
+  kinds: {
+    PROJECT_ADDED: "Шинэ төсөл нэмэгдсэн",
+    PROJECT_REMOVED: "Төсөл жагсаалтаас хасагдсан",
+    BUDGET_LINE_ADDED: "Төсвийн мөр нэмэгдсэн",
+    TENDER_ADDED: "Тендер бүртгэгдсэн",
+    CONTRACT_ADDED: "Гэрээ бүртгэгдсэн",
+    CONTRACT_HANDED_OVER: "Хүлээлцсэн огноо бүртгэгдсэн",
+    PROGRESS_REPORT_ADDED: "Санхүүжилтийн гүйцэтгэлийн тайлан нэмэгдсэн",
+    SIGNAL_FIRED: "Дохио гарсан",
+    SIGNAL_CLEARED: "Дохио гарахаа больсон",
+  },
+  count: (n: number) => `${n} өөрчлөлт`,
+  /** The newest import, when it changed nothing. */
+  unchanged: (date: string) => `Сүүлийн шинэчлэл (${date}): өмнөхөөс өөрчлөгдсөн зүйл алга.`,
+  empty: "Одоогоор бүртгэгдсэн өөрчлөлт алга. Өгөгдлийг дараагийн удаа шинэчлэхээс эхлэн энд гарна.",
+  dateLink: "Юу шинэчлэгдсэнийг үзэх",
+} as const satisfies { kinds: Record<ChangeKind, string>; [key: string]: unknown };
