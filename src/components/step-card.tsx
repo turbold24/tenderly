@@ -2,7 +2,7 @@
  * What is known about one step: its facts with verification and source, or
  * the reason there is nothing to show. The three empty states are never
  * merged: "Хайгаагүй" (dotted), "Хайсан, олдоогүй" (dashed), "Мэдээлэл алга"
- * (solid hairline).
+ * (solid hairline). Each has its own small drawing (empty-art.tsx).
  */
 import { CircleQuestionMark } from "lucide-react";
 import type { ReactNode } from "react";
@@ -12,6 +12,7 @@ import { STATES } from "@/lib/states";
 import { NO_INFO } from "@/lib/steps";
 import { Badge } from "./badge";
 import { CARD } from "./card";
+import { EmptyArt } from "./empty-art";
 
 export function StepCard({ number, title, anchor, state, children }: {
   number: number;
@@ -62,12 +63,14 @@ function EmptyState({ state }: { state: SearchStatus | null }) {
   const { Icon, label } = key === "none" ? { Icon: CircleQuestionMark, label: NO_INFO.label } : STATES[key];
   const { text, box, icon } = EMPTY[key];
   return (
-    <div className={cx("grid grid-cols-[20px_minmax(0,1fr)] gap-3 rounded-md border bg-surface-muted p-4", box)}>
-      <Icon aria-hidden="true" size={20} className={cx("mt-px", icon)} />
+    // The drawing sits under the text on phones and to its right from 640px.
+    <div className={cx("grid grid-cols-[20px_minmax(0,1fr)] gap-3 rounded-md border bg-surface-muted p-4 sm:grid-cols-[20px_minmax(0,1fr)_auto] sm:items-center sm:gap-x-4", box)}>
+      <Icon aria-hidden="true" size={20} className={cx("mt-px sm:self-start", icon)} />
       <div>
         <p className="m-0 text-[15px] leading-[22px] font-semibold">{label}</p>
         <p className="mt-0.5 mb-0 text-small text-fg-muted">{text}</p>
       </div>
+      <EmptyArt kind={key} className="col-start-2 sm:col-start-3" />
     </div>
   );
 }
