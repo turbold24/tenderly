@@ -77,6 +77,12 @@ export type TenderFact = {
   awardNoticeSearchStatus: SearchStatus;
   /** The cancelled tender this one re-announces, in the same project. */
   retenderOfId: string | null;
+  /** When bids closed, to the minute (Ulaanbaatar wall clock, kept as if UTC). Null = not known. */
+  bidDeadlineAt: Date | null;
+  /** Minutes after midnight the bids were opened on openedAt. Null = not known. */
+  openedMinutes: number | null;
+  /** For a cancelled tender: whether anyone looked for the published reason. */
+  cancellationReasonSearchStatus: SearchStatus;
   sourceDocumentId: string;
   verificationStatus: VerificationStatus;
   bids: BidFact[];

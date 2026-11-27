@@ -109,6 +109,42 @@ export const dateField = () =>
 export const optionalDateField = () =>
   z.string().transform((s, ctx) => (s === "" ? null : parseDateCell(s, ctx)));
 
+const CLOCK = /^(\d{1,2}):(\d{2})$/;
+
+/** "9:05" or "09:05" as minutes after midnight; null for anything that is not a time of day. */
+export function parseClock(text: string): number | null {
+  const m = CLOCK.exec(text);
+  if (!m) return null;
+  const [hours, minutes] = [Number(m[1]), Number(m[2])];
+  return hours > 23 || minutes > 59 ? null : hours * 60 + minutes;
+}
+
+/** A time of day, stored as "HH:MM". Blank means not known. */
+export const optionalTimeField = () =>
+  z.string().transform((s, ctx): string | null => {
+    if (s === "") return null;
+    const minutes = parseClock(s);
+    if (minutes === null) return fail(ctx, `must be a time written as HH:MM on a 24-hour clock, e.g. 10:30 (got "${s}")`);
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  });
+
+/**
+ * A date and a time of day, "YYYY-MM-DD HH:MM", as the wall clock in
+ * Ulaanbaatar read. Kept as if it were UTC, the way date-only cells are, so
+ * it can be set against another cell of the same sheet without a time zone.
+ */
+export const optionalDateTimeField = () =>
+  z.string().transform((s, ctx): Date | null => {
+    if (s === "") return null;
+    const [datePart, timePart, ...rest] = s.split(/[ T]+/);
+    const minutes = timePart === undefined || rest.length > 0 ? null : parseClock(timePart);
+    if (datePart === undefined || minutes === null) {
+      return fail(ctx, `must be a date and a time written as YYYY-MM-DD HH:MM, e.g. 2026-03-15 10:00 (got "${s}")`);
+    }
+    const date = parseDateCell(datePart, ctx);
+    return new Date(date.getTime() + minutes * 60_000);
+  });
+
 function parseIntCell(s: string, ctx: z.RefinementCtx, min: number, max: number): number {
   if (!/^\d+$/.test(s)) return fail(ctx, `must be a whole number (got "${s}")`);
   const n = Number(s);
