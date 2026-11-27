@@ -76,8 +76,8 @@ export default async function ArticlesPage({ searchParams }: Props) {
         </div>
       ) : (
         <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map((article) => (
-            <ArticleCard key={article.slug} article={article} />
+          {shown.map((article, index) => (
+            <ArticleCard key={article.slug} article={article} index={index} />
           ))}
         </ul>
       )}

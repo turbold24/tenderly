@@ -94,8 +94,8 @@ export default async function ArticlePage({ params }: Props) {
             Мөн унших
           </h2>
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {related.map((other) => (
-              <ArticleCard key={other.slug} article={other} headingLevel="h3" />
+            {related.map((other, index) => (
+              <ArticleCard key={other.slug} article={other} index={index} headingLevel="h3" />
             ))}
           </ul>
         </section>

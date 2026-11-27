@@ -128,8 +128,8 @@ export default async function HomePage() {
             <p className="m-0 max-w-[65ch] text-small text-fg-muted">Сайтын өгөгдлөөс гаргасан тойм, тайлбар.</p>
           </div>
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {articles.map((article) => (
-              <ArticleCard key={article.slug} article={article} headingLevel="h3" />
+            {articles.map((article, index) => (
+              <ArticleCard key={article.slug} article={article} index={index} headingLevel="h3" />
             ))}
           </ul>
           <p className="m-0">
