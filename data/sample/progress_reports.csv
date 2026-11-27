@@ -2,11 +2,11 @@
 Явцын тайлан,,,,,,,
 Нэг тайлан/явцын шинэчлэлт = нэг мөр. Хувь нь 0–100 тоо байна.,,,,,,,
 ,,,,,,,
-project_id,report_date,percent,note,source_document_id,source_page,verification_status,notes
-Projects дахь ID,"Шаардлагатай, тайлангийн огноо","Шаардлагатай, 0–100",Тайлангийн товч агуулга,"Шаардлагатай, Sources дахь ID",Хуудас/заалт байвал,PM-ийн шалгалтын төлөв,Тайлбар
-ЖИШЭЭ-P001,2026-05-30,80,ЖИШЭЭ: ажлын явц 80 хувь,ЖИШЭЭ-SRC-005,2,VERIFIED,Зохиомол жишээ
-SAMPLE-P001,2026-08-20,45,,SAMPLE-SRC-007,2,VERIFIED,
-SAMPLE-P001,2026-10-28,100,ЖИШЭЭ: комиссын актаар хүлээн авсан,SAMPLE-SRC-008,1,VERIFIED,
-SAMPLE-P003,2026-07-12,30,,SAMPLE-SRC-014,1,VERIFIED,
-SAMPLE-P003,2026-10-31,70%,ЖИШЭЭ: дотор заслын ажил үргэлжилж байна,SAMPLE-SRC-015,2,,
-SAMPLE-P003,2026-10-31,85,ЖИШЭЭ: өөр төслийн тайлан байсан,SAMPLE-SRC-016,1,REJECTED,ЖИШЭЭ: андуурч холбосон
+project_id,report_date,percent,paid_amount,paid_amount_unit,year_budget_amount,year_budget_amount_unit,note,source_document_id,source_page,verification_status,notes
+Projects дахь ID,"Шаардлагатай, тайлангийн огноо","Шаардлагатай, 0–100",ЖИШЭЭ: тухайн огноонд олгогдсон дүн,ЖИШЭЭ: MNT / THOUSAND_MNT / MILLION_MNT,ЖИШЭЭ: тухайн жилийн төсөв,ЖИШЭЭ: MNT / THOUSAND_MNT / MILLION_MNT,Тайлангийн товч агуулга,"Шаардлагатай, Sources дахь ID",Хуудас/заалт байвал,PM-ийн шалгалтын төлөв,Тайлбар
+ЖИШЭЭ-P001,2026-05-30,80,,,,,ЖИШЭЭ: ажлын явц 80 хувь,ЖИШЭЭ-SRC-005,2,VERIFIED,Зохиомол жишээ
+SAMPLE-P001,2026-08-20,45,"135,000,000",MNT,"300,000,000",MNT,,SAMPLE-SRC-007,2,VERIFIED,
+SAMPLE-P001,2026-10-28,100,"300,000,000",MNT,"300,000,000",MNT,ЖИШЭЭ: комиссын актаар хүлээн авсан,SAMPLE-SRC-008,1,VERIFIED,
+SAMPLE-P003,2026-07-12,30,"126,000,000",MNT,"420,000,000",MNT,,SAMPLE-SRC-014,1,VERIFIED,
+SAMPLE-P003,2026-10-31,70%,,,,,ЖИШЭЭ: дотор заслын ажил үргэлжилж байна,SAMPLE-SRC-015,2,,
+SAMPLE-P003,2026-10-31,85,,,,,ЖИШЭЭ: өөр төслийн тайлан байсан,SAMPLE-SRC-016,1,REJECTED,ЖИШЭЭ: андуурч холбосон

@@ -43,6 +43,10 @@ export type BidFact = {
 
 export type TenderFact = {
   id: string;
+  /** Who is buying; the grouping key of the indicators that compare one buyer's contracts. */
+  procuringEntity: string;
+  /** What is being bought, as the source words it. Null = not known. */
+  category: string | null;
   budgetAmountMnt: bigint | null;
   bidListStatus: BidListStatus;
   reportedBidderCount: number | null;
@@ -50,6 +54,10 @@ export type TenderFact = {
   method: string | null;
   publishedAt: Date | null;
   openedAt: Date | null;
+  /** When the evaluation ended and a winner was chosen. Null = not known. */
+  awardedAt: Date | null;
+  /** When the award notice was published. Null = not known, never "not published". */
+  awardNoticePublishedAt: Date | null;
   sourceDocumentId: string;
   verificationStatus: VerificationStatus;
   bids: BidFact[];
@@ -75,6 +83,15 @@ export type ProgressFact = {
   reportDate: Date;
   /** percent > 0: some of the year's budget had been paid by reportDate. */
   fundsPaid: boolean;
+  /**
+   * Money paid by reportDate, in whole MNT, cumulative within its calendar
+   * year. Null until the sheet has the column. Rules must never add two
+   * reports of the same year together: the later one already contains the
+   * earlier.
+   */
+  paidAmountMnt: bigint | null;
+  /** That year's budget, the denominator of the percent. Null = not known. */
+  yearBudgetAmountMnt: bigint | null;
   sourceDocumentId: string;
   sourcePage: string | null;
   verificationStatus: VerificationStatus;
@@ -82,6 +99,7 @@ export type ProgressFact = {
 
 export type ProjectFacts = {
   projectId: string;
+  fiscalYear: number;
   budgetLines: BudgetLineFact[];
   tenders: TenderFact[];
   contracts: ContractFact[];
@@ -105,10 +123,21 @@ export type Corpus = {
   biddingWindow: Map<string, { median: number; count: number }>;
   /** Every contract in the dataset by supplier key, in the order they were signed. */
   contractsBySupplier: Map<string, CorpusContract[]>;
+  /**
+   * Every contract by `categoryYearKey(category, fiscalYear)`. Contracts
+   * whose tender records no category are in no group: an unnamed category
+   * is not a category of its own.
+   */
+  contractsByCategoryYear: Map<string, CorpusContract[]>;
 };
 
 export type CorpusContract = {
   projectId: string;
+  supplierKey: string;
+  /** From the tender it names; null when unlinked or the tender has none. */
+  category: string | null;
+  procuringEntity: string | null;
+  fiscalYear: number;
   amountMnt: bigint;
   signedAt: Date | null;
   endDate: Date | null;
@@ -119,7 +148,16 @@ export type CorpusContract = {
   verificationStatus: VerificationStatus;
 };
 
-export const EMPTY_CORPUS: Corpus = { biddingWindow: new Map(), contractsBySupplier: new Map() };
+export const EMPTY_CORPUS: Corpus = {
+  biddingWindow: new Map(),
+  contractsBySupplier: new Map(),
+  contractsByCategoryYear: new Map(),
+};
+
+/** Case and spacing folded, so "Замын ажил" and "замын  ажил" are one category. */
+export function categoryYearKey(category: string, fiscalYear: number): string {
+  return `${category.toLowerCase().replace(/\s+/g, " ").trim()}|${fiscalYear}`;
+}
 
 /** A row a rule's result rests on, so the UI can link its source. */
 export type Evidence = {

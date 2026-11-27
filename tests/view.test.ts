@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseIsoDate } from "@/lib/dates";
 import { formatMnt, formatMntCompact, formatMntText, formatPercent } from "@/lib/format";
-import { parseFundingNote } from "@/lib/funding";
+import { fundingAmounts, parseFundingNote } from "@/lib/funding";
 import { STEP_LABELS } from "@/lib/labels";
 import { computeSignals } from "@/lib/signals/engine";
 import { describeSignal, signalSourceIds } from "@/lib/signals/messages";
@@ -66,6 +66,29 @@ describe("financing report amounts", () => {
     });
     expect(parseFundingNote(note("43,306,672", "43,306,672"), 100)?.paidMnt).toBe(43_306_672n);
     expect(parseFundingNote(note("1,000", "0"), 0)?.paidMnt).toBe(0n);
+  });
+
+  it("prefers the typed columns and falls back to the note", () => {
+    const row = {
+      reportDate: new Date("2026-10-31"),
+      percent: 93.8,
+      note: note("51,045,100", "47,860,521"),
+      paidAmountMnt: null as bigint | null,
+      yearBudgetAmountMnt: null as bigint | null,
+    };
+    // Blank columns: the note is still read, and says so.
+    expect(fundingAmounts(row)).toEqual({ year: 2026, yearBudgetMnt: 51_045_100n, paidMnt: 47_860_521n, source: "note" });
+    // Filled in: the columns win, and the note is not consulted at all.
+    expect(fundingAmounts({ ...row, paidAmountMnt: 10n, yearBudgetAmountMnt: 20n })).toEqual({
+      year: 2026,
+      yearBudgetMnt: 20n,
+      paidMnt: 10n,
+      source: "columns",
+    });
+    // Half-filled, or a zero denominator, is not enough to use them.
+    expect(fundingAmounts({ ...row, paidAmountMnt: 10n })?.source).toBe("note");
+    expect(fundingAmounts({ ...row, paidAmountMnt: 10n, yearBudgetAmountMnt: 0n })?.source).toBe("note");
+    expect(fundingAmounts({ ...row, note: null })).toBeNull();
   });
 
   it("reads nothing from any other wording, so the page shows the note as written", () => {

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { resolveBudgets } from "@/lib/budget/effective";
 import type { ProjectPageData, SourceDocumentData } from "@/lib/data/queries";
 import { formatDate } from "@/lib/format";
-import { parseFundingNote } from "@/lib/funding";
+import { fundingAmounts } from "@/lib/funding";
 import {
   AMOUNT_SCOPE,
   BID_LIST_STATUS,
@@ -76,7 +76,7 @@ function trailFact(project: ProjectPageData, key: StepKey): ReactNode {
       return project.contracts.length === 1 ? <Fact label="Гэрээний дүн" amount={project.contracts[0]!.amountMnt} /> : null;
     case "funding": {
       const latest = project.progressReports[0];
-      const amounts = latest ? parseFundingNote(latest.note, latest.percent) : null;
+      const amounts = latest ? fundingAmounts(latest) : null;
       return amounts ? <Fact label="Төлсөн" amount={amounts.paidMnt} /> : null;
     }
   }
@@ -305,7 +305,7 @@ function FundingStep({ project }: { project: ProjectPageData }) {
   return (
     <Blocks>
       {project.progressReports.map((r) => {
-        const amounts = parseFundingNote(r.note, r.percent);
+        const amounts = fundingAmounts(r);
         return (
           <Block key={r.id}>
             <FinancingBar

@@ -291,6 +291,9 @@ export const tenderColumns = z.object({
   budget_amount_unit: optionalEnumField(AmountUnit),
   published_at: optionalDateField(),
   opened_at: optionalDateField(),
+  awarded_at: optionalDateField(),
+  award_notice_published_at: optionalDateField(),
+  category: optionalText(),
   status: enumFieldOr(TenderStatus, "UNKNOWN"),
   match_method: enumField(MatchMethod),
   verification_status: enumField(VerificationStatus),
@@ -323,6 +326,14 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
   if (isBefore(r.opened_at, r.published_at)) {
     issue(ctx, "opened_at", "is earlier than published_at");
   }
+  // The evaluation cannot end before the opening, and a notice cannot be
+  // published before there is something to announce.
+  if (isBefore(r.awarded_at, r.opened_at)) {
+    issue(ctx, "awarded_at", "is earlier than opened_at");
+  }
+  if (isBefore(r.award_notice_published_at, r.awarded_at)) {
+    issue(ctx, "award_notice_published_at", "is earlier than awarded_at");
+  }
   return {
     id: r.tender_id,
     projectId: r.project_id,
@@ -335,6 +346,9 @@ export const tenderRow = tenderColumns.transform((r, ctx): Prisma.TenderCreateMa
     budgetAmountText: budget?.text ?? null,
     publishedAt: r.published_at,
     openedAt: r.opened_at,
+    awardedAt: r.awarded_at,
+    awardNoticePublishedAt: r.award_notice_published_at,
+    category: r.category,
     status: r.status,
     matchMethod: r.match_method,
     verificationStatus: r.verification_status,
@@ -484,6 +498,10 @@ export const progressReportColumns = z.object({
   project_id: idField(),
   report_date: dateField(),
   percent: percentField(),
+  paid_amount: optionalAmountField(),
+  paid_amount_unit: optionalEnumField(AmountUnit),
+  year_budget_amount: optionalAmountField(),
+  year_budget_amount_unit: optionalEnumField(AmountUnit),
   note: optionalText(),
   source_document_id: idField(),
   source_page: pageField(),
@@ -492,16 +510,37 @@ export const progressReportColumns = z.object({
 });
 
 export const progressReportRow = progressReportColumns.transform(
-  (r): Prisma.ProgressReportCreateManyInput => ({
-    projectId: r.project_id,
-    reportDate: r.report_date,
-    percent: r.percent,
-    note: r.note,
-    sourceDocumentId: r.source_document_id,
-    sourcePage: r.source_page,
-    verificationStatus: r.verification_status,
-    notes: r.notes,
-  }),
+  (r, ctx): Prisma.ProgressReportCreateManyInput => {
+    const paid = optionalAmountPair(ctx, "paid_amount", "paid_amount_unit", r.paid_amount, r.paid_amount_unit);
+    const yearBudget = optionalAmountPair(
+      ctx,
+      "year_budget_amount",
+      "year_budget_amount_unit",
+      r.year_budget_amount,
+      r.year_budget_amount_unit,
+    );
+    // Paying more than the year's budget is possible in the data we read, so
+    // it is not an import error; E1.3 reports it as a signal instead.
+    if (paid !== null && yearBudget === null) {
+      issue(ctx, "year_budget_amount", "is required when paid_amount is filled in: the percent needs its denominator");
+    }
+    return {
+      projectId: r.project_id,
+      reportDate: r.report_date,
+      percent: r.percent,
+      paidAmountMnt: paid?.mnt ?? null,
+      paidAmountUnit: paid?.unit ?? null,
+      paidAmountText: paid?.text ?? null,
+      yearBudgetAmountMnt: yearBudget?.mnt ?? null,
+      yearBudgetAmountUnit: yearBudget?.unit ?? null,
+      yearBudgetAmountText: yearBudget?.text ?? null,
+      note: r.note,
+      sourceDocumentId: r.source_document_id,
+      sourcePage: r.source_page,
+      verificationStatus: r.verification_status,
+      notes: r.notes,
+    };
+  },
 );
 
 // ------------------------------------------------------------------- registry
@@ -536,6 +575,8 @@ export const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   projects: ["district_code"],
   bids: ["register_source_document_id"],
   contracts: ["register_source_document_id"],
+  tenders: ["awarded_at", "award_notice_published_at", "category"],
+  progress_reports: ["paid_amount", "paid_amount_unit", "year_budget_amount", "year_budget_amount_unit"],
 };
 
 export type RowOutput<T extends TableName> = z.output<(typeof ROW_SCHEMAS)[T]>;
