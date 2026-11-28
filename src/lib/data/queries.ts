@@ -183,6 +183,48 @@ export const getNetworkRows = cache(async () => {
   return { tenders, blacklist };
 });
 
+/**
+ * The rows the evidence network is built from (lib/data/evidence-network.ts):
+ * every source document, the projects in scope, and one fact per row that
+ * cites a document. REJECTED rows are left out, as everywhere.
+ */
+export const getEvidenceRows = cache(async (districtCode?: string) => {
+  const prisma = getPrisma();
+  const scope = inDistrict(districtCode);
+  const live = { ...notRejected, project: scope };
+  const [documents, projects, budgetLines, tenders, bids, contracts, reports, complaints, blacklist] = await Promise.all([
+    prisma.sourceDocument.findMany({ select: { id: true, title: true, url: true, publisher: true, docType: true }, orderBy: { id: "asc" } }),
+    prisma.project.findMany({ where: scope, select: { id: true, slug: true, name: true, sourceDocumentId: true }, orderBy: { id: "asc" } }),
+    prisma.budgetLine.findMany({ where: live, select: { projectId: true, sourceDocumentId: true } }),
+    prisma.tender.findMany({ where: live, select: { projectId: true, sourceDocumentId: true } }),
+    prisma.bid.findMany({ where: { tender: live }, select: { sourceDocumentId: true, registerSourceDocumentId: true, tender: { select: { projectId: true } } } }),
+    prisma.contract.findMany({
+      where: live,
+      select: { projectId: true, sourceDocumentId: true, registerSourceDocumentId: true, amendmentSourceDocumentId: true, handoverSourceDocumentId: true },
+    }),
+    prisma.progressReport.findMany({ where: live, select: { projectId: true, sourceDocumentId: true } }),
+    prisma.complaint.findMany({ where: { tender: live }, select: { sourceDocumentId: true, tender: { select: { projectId: true } } } }),
+    prisma.blacklistEntry.findMany({ select: { sourceDocumentId: true } }),
+  ]);
+  const facts: { documentId: string; projectId: string }[] = [];
+  const cite = (projectId: string, ...documentIds: (string | null)[]) => {
+    for (const documentId of documentIds) if (documentId) facts.push({ documentId, projectId });
+  };
+  for (const p of projects) cite(p.id, p.sourceDocumentId);
+  for (const b of budgetLines) cite(b.projectId, b.sourceDocumentId);
+  for (const t of tenders) cite(t.projectId, t.sourceDocumentId);
+  for (const b of bids) cite(b.tender.projectId, b.sourceDocumentId, b.registerSourceDocumentId);
+  for (const c of contracts) cite(c.projectId, c.sourceDocumentId, c.registerSourceDocumentId, c.amendmentSourceDocumentId, c.handoverSourceDocumentId);
+  for (const r of reports) cite(r.projectId, r.sourceDocumentId);
+  for (const c of complaints) cite(c.tender.projectId, c.sourceDocumentId);
+  return {
+    documents,
+    projects: projects.map((p) => ({ id: p.id, slug: p.slug, name: p.name })),
+    facts,
+    otherUse: blacklist.map((b) => b.sourceDocumentId),
+  };
+});
+
 /** The rows the data-coverage page counts (lib/data/coverage.ts). REJECTED rows are left out, as everywhere. */
 export const getCoverageRows = cache(async (districtCode?: string) => {
   const prisma = getPrisma();
