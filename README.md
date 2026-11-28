@@ -488,8 +488,9 @@ over a billion ₮ have no contract recorded?". It is the site's one AI feature
 
 ## Submissions
 
-The gap queue can ask readers for the documents it is missing. The site
-itself stays read-only: a "Баримт илгээх" link opens the team's Google Form
+The gap queue can ask readers for the documents it is missing. For
+documents the site stores nothing (a reader's report about a project is
+separate; see "Citizen reports"): a "Баримт илгээх" link opens the team's Google Form
 in a new tab, already filled in with the project's ID and the missing item
 (`src/lib/submit.ts`). The reader pastes a link to the document and sends the
 form themselves.
@@ -514,6 +515,40 @@ form themselves.
   [docs/sheets.md](docs/sheets.md).
 - **What leaves the site.** Nothing. The link carries a public project ID
   and a label; what the reader types goes from their browser to Google.
+
+## Citizen reports
+
+A reader can report a problem with a project from the "Иргэний санал,
+гомдол" section of its page: they pick an issue, optionally add a few
+words, and send. No account, name or contact is asked for. The issues are
+offered in an order that fits the project (its stage and its fired
+signals), and picking one fills in a sentence the reader can change
+(`src/lib/reports/issues.ts`).
+
+- **What is stored.** The project, the issue, the reader's text if they
+  wrote any, and the time, in the `CitizenReport` table. Not the reader's
+  address: only a keyed hash of it with the date, to cap one sender at five
+  reports a day. Set `REPORT_HASH_KEY` to give that hash its own key;
+  unset, `DATABASE_URL` is the key.
+- **What is shown.** Nothing until the team has reviewed a report. Then the
+  project page shows, per issue, how many reviewed reports there are. A
+  report's text is never shown.
+- **Imports leave reports alone.** The table has no link to `Project`, so
+  `pnpm run import` and the sheet sync neither read nor clear it.
+- **Review.**
+
+  ```bash
+  pnpm run reports                # the reports waiting for review
+  pnpm run reports all            # every report, with its status
+  pnpm run reports accept 3 5 8   # count these on their project pages
+  pnpm run reports reject 4       # keep these off the pages
+  ```
+
+  It works on the database in `DATABASE_URL` and prints which one that is.
+  For production, run it with the production address:
+  `DATABASE_URL="…" pnpm run reports`. Accept a report when it is about
+  the project and is something a person could have seen; reject spam,
+  abuse, and anything that names a private individual.
 
 ## Importing data
 
@@ -690,7 +725,8 @@ See `prisma/schema.prisma`; the sheet side is [docs/sheets.md](docs/sheets.md).
 pnpm test
 ```
 
-Unit tests need no database. The database tests (load, reload, rollback)
+Unit tests need no database. The database tests (load, reload, rollback,
+citizen reports)
 run only when `TEST_DATABASE_URL` is set; they migrate and wipe that
 database, and refuse to run if it equals `DATABASE_URL`.
 

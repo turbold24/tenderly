@@ -14,9 +14,11 @@ import { physicalMilestones } from "@/lib/data/physical-milestones";
 import { getLatestImportRun, getProjectPage, getRiskIndexHistory } from "@/lib/data/queries";
 import { districtPath, getDistrict } from "@/lib/districts";
 import { formatDate } from "@/lib/format";
-import { COMPLAINTS, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
+import { UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
+import { getPrisma } from "@/lib/prisma";
+import { projectStage, suggestedIssues } from "@/lib/reports/issues";
+import { reviewedReportCounts } from "@/lib/reports/store";
 import { shareFacts } from "@/lib/share";
-import { submitFormHref } from "@/lib/submit";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -46,6 +48,14 @@ export default async function ProjectPage({ params }: Props) {
   if (milestone) documents.push(milestone.source);
 
   const steps = projectTrailSteps(project);
+
+  // What the report form offers first, from where the project stands.
+  const issues = suggestedIssues({
+    stage: projectStage(project),
+    firedRuleIds: project.signals.filter((s) => s.status === "FIRED").map((s) => s.ruleId),
+  }).map(({ key, label, starter, suggested }) => ({ key, label, starter, suggested }));
+  // A deploy can be live a moment before its migration: the page then shows no counts rather than failing.
+  const reportCounts = await reviewedReportCounts(getPrisma(), project.id).catch(() => []);
 
   // The name's source: the project's own document, else its first budget line.
   const nameSource = project.sourceDocument
@@ -123,7 +133,7 @@ export default async function ProjectPage({ params }: Props) {
         context={{ subject: { kind: "project", name: project.name, id: project.id }, asOf }}
       />
 
-      <ProjectComplaints project={project} submitHref={submitFormHref({ projectId: project.id, item: COMPLAINTS.formItem })} />
+      <ProjectComplaints project={project} issues={issues} reportCounts={reportCounts} />
 
       <SourceFold id="sources" title="Эх сурвалж" documents={documents} />
     </div>
