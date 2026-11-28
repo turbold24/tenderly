@@ -378,8 +378,12 @@ the reader fills in the addressee and their own name and sends it themselves.
   renders from the signals shown below it.
 
 The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachlal`,
-`/ersdel`, `/burdel`, `/dutuu` and `/shinechlel` share a row of tabs at the
-top (`src/components/data-tabs.tsx`).
+`/ersdel`, `/burdel`, `/dutuu`, `/shinechlel` and `/medeelel` share a row of
+tabs at the top (`src/components/data-tabs.tsx`).
+
+- `/medeelel` — citizen reports ("Иргэдийн мэдээлэл"): every project with
+  reviewed reports, the most reported first, with its count per issue (see
+  "Citizen reports"). One page for the whole site.
 
 - `/burdel` — data coverage: how many projects have each step of the money
   trail, how many tenders, contracts and bids have the fields the signals
