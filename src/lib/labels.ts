@@ -77,6 +77,13 @@ export const UNVERIFIED_BASIS = "Баталгаажаагүй өгөгдөл д�
 export const TAGLINE = "Төсвөөс санхүүжилт хүртэлх мөнгөний мөр";
 /** The footer's notice line. */
 export const NOTICE = ["Туршилтын хувилбар.", "Өгөгдөл баталгаажаагүй."] as const;
+
+/** The demo site's line above every page (components/demo-notice.tsx). */
+export const DEMO_NOTICE = {
+  title: "Үзүүлэнгийн сайт.",
+  partly: (districts: string) => `${districts} дүүргээс бусад дүүргийн өгөгдөл зохиомол бөгөөд бодит худалдан авалтын бүртгэл биш.`,
+  all: "Энд байгаа өгөгдөл зохиомол бөгөөд бодит худалдан авалтын бүртгэл биш.",
+} as const;
 /** Shown for a fact the data does not have; never zero, never "none". */
 export const MISSING = "Мэдээлэл алга";
 export const UNKNOWN_AMOUNT = "дүн тодорхойгүй";

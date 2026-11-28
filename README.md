@@ -908,7 +908,7 @@ Two environments, one Vercel project:
 | Vercel | the production deployment | the preview deployment of `develop` (a fixed address, `…-git-develop-….vercel.app`) |
 | Database | `DATABASE_URL` | `STAGING_DATABASE_URL`, a separate database (a Neon branch of production) |
 | Migrations | `.github/workflows/migrate.yml`, on every push to `main` | the same workflow, on every push to `develop` |
-| Data | sync workflow, target `production` | sync workflow, target `staging` |
+| Data | sync workflow, target `production`: the sheet | sync workflow, target `staging`: the sheet plus invented rows ("Demo data") |
 
 Work goes feature branch → pull request into `develop` → staging → pull
 request from `develop` into `main`. `develop` is the repository's default
@@ -944,6 +944,44 @@ Releasing: check the change on staging, merge `develop` into `main` (the
 migrate workflow then updates the production database; see "Updating the
 code" for the minute it takes), check that its run passed, then run the sync
 with target `production` so the signals are recomputed.
+
+### Demo data
+
+The staging site is the public demo (https://demo.tenderly.mn), so its
+database holds more than the sheet does: the sheet's rows, unchanged, plus
+**invented** rows for every district the sheet has no project in. Production
+never gets them.
+
+```bash
+pnpm run demo --base=data/sheets --out=/tmp/demo   # real rows + invented ones
+pnpm run import /tmp/demo                          # locally; never a production database
+```
+
+- `pnpm run demo` (`scripts/demo.ts`, code in `src/lib/demo/`) writes a
+  dataset directory in the sheet's layout and checks it with the importer's
+  own validation. The rows are the same on every run (a seeded generator,
+  fixed dates in fiscal year 2026), so a re-import adds nothing to the
+  "what's new" list. A district stops getting invented rows as soon as the
+  sheet has one real project in it.
+- Invented projects have IDs like `SBD-2026-D001`. Every invented company has
+  "Демо" in its name and a register number from 9000001 up, which the
+  organizer's real invitations do not use; every invented source document
+  says it is fictional and points at `demo.tenderly.invalid`, which opens
+  nothing. Coordinates are left blank.
+- The sync workflow does this for target `staging` only: it checks the sheet
+  (and rewrites its `Импортын алдаа` tab) as usual, runs `pnpm run demo` on
+  the downloaded tabs, and imports the result with `--allow-demo`.
+- Guard: with `NODE_ENV=production` the import refuses a directory named
+  `demo`, or one holding the generator's `.demo-dataset` file, unless
+  `--allow-demo` is given. Only the staging steps of the workflow pass it.
+  Do not pass it with the production `DATABASE_URL`.
+- The site shows a line above every page while the database holds a demo
+  dataset ("Үзүүлэнгийн сайт. … дүүргээс бусад дүүргийн өгөгдөл зохиомол…",
+  `src/components/demo-notice.tsx`). It follows the data: the latest import's
+  directory was named `demo`. Production, which never imports one, never
+  shows it.
+
+Provinces are not part of it yet: the data model has no place for an aimag.
 
 ### Backups and access
 

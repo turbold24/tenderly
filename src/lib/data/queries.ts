@@ -4,6 +4,7 @@
  */
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
+import { isDemoProjectId, isDemoSourceDir } from "@/lib/demo/source";
 import { getPrisma } from "@/lib/prisma";
 import { RULES } from "@/lib/signals/rules";
 
@@ -18,6 +19,18 @@ const inDistrict = (districtCode?: string) => (districtCode ? { districtCode } :
 export const getLatestImportRun = cache(async () =>
   getPrisma().importRun.findFirst({ orderBy: { ranAt: "desc" } }),
 );
+
+/**
+ * On the demo site only (the latest import read a demo dataset): the
+ * districts whose projects are real, by code. Null everywhere else, so
+ * production never runs the query or shows the demo notice.
+ */
+export const getDemoRealDistricts = cache(async (): Promise<string[] | null> => {
+  const run = await getLatestImportRun();
+  if (!run || !isDemoSourceDir(run.sourceDir)) return null;
+  const projects = await getPrisma().project.findMany({ select: { id: true, districtCode: true } });
+  return [...new Set(projects.filter((p) => !isDemoProjectId(p.id)).map((p) => p.districtCode))];
+});
 
 /** The footer's data-status line: how much is recorded, rejected rows left out. */
 export const getSiteCounts = cache(async () => {
