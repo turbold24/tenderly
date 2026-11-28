@@ -18,7 +18,8 @@ export const DATA_PAGES = [
 /** Inside a district the coverage, gap and what's-new tabs stay in it; the methodology and the index are the same for every district. */
 export function DataTabs({ current, district }: { current: (typeof DATA_PAGES)[number]["href"]; district?: District }) {
   return (
-    <nav aria-label="Өгөгдлийн тухай">
+    // min-w-0: as a grid item the nav would otherwise be as wide as its five tabs, and widen the page on a phone.
+    <nav aria-label="Өгөгдлийн тухай" className="min-w-0">
       {/* The row scrolls sideways on a narrow screen, hence a shadow for the rule rather than a border. */}
       <ul className="m-0 flex list-none gap-1 overflow-x-auto p-0 shadow-[inset_0_-1px_0_var(--color-line)]">
         {DATA_PAGES.map((page) => (
