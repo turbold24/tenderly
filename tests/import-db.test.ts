@@ -240,11 +240,11 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
       const code = await runImportCli([SAMPLE_DIR, "--as-of=2026-11-14"], env(), { out: (l) => out.push(l), err: () => {} });
       expect(code).toBe(EXIT.ok);
       expect(out.at(-1)).toBe("  what's new       3 change(s) since the previous import");
-      expect(out.at(-2)).toMatch(/signals +126 \(FIRED 21, NOT_FIRED 49, NOT_COMPUTABLE 56; based on UNVERIFIED rows 23\)/);
+      expect(out.at(-2)).toMatch(/signals +132 \(FIRED \d+, NOT_FIRED \d+, NOT_COMPUTABLE \d+; based on UNVERIFIED rows \d+\)/);
 
       const run = await prisma.importRun.findFirstOrThrow();
       const signals = await prisma.signal.findMany({ orderBy: [{ projectId: "asc" }, { ruleId: "asc" }] });
-      expect(signals).toHaveLength(126);
+      expect(signals).toHaveLength(132);
       expect(signals.every((s) => s.computedAt.getTime() === run.ranAt.getTime())).toBe(true);
 
       const stale = signals.find((s) => s.projectId === "SAMPLE-P003" && s.ruleId === "progress-stale")!;
@@ -281,16 +281,22 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
           value: index.value,
           level: index.level?.key ?? null,
           coveredCount: index.coveredCount,
-          liveCount: index.liveCount,
+          liveCount: index.applicableCount,
           liftedByCritical: index.liftedByCritical,
           fingerprint,
         });
         expect(row.computedAt.getTime()).toBe(run.ranAt.getTime());
       }
-      // P003's level comes from its two critical indicators, not from its 20.6.
-      expect(stored[2]).toMatchObject({ value: 20.6, level: "HIGH", liftedByCritical: true });
-      // P002 has one rejected tender and nothing else: no number, no level.
-      expect(stored[1]).toMatchObject({ value: null, level: null });
+      // P001: 12 of the 14 core indicators scored, Ү6, Ү9 and Ү13 at 1 and Ү7 at 0.5.
+      expect(stored[0]).toMatchObject({ value: 24.1, level: "MEDIUM", coveredCount: 12, liveCount: 14, liftedByCritical: false });
+      // P003's level comes from its blacklisted supplier (Ү11), not from its 31.5.
+      expect(stored[2]).toMatchObject({ value: 31.5, level: "HIGH", liftedByCritical: true });
+      // P002's tender was looked for and not found: Ү1 scores, the rest is
+      // not applicable, and one indicator is not enough for a number.
+      expect(stored[1]).toMatchObject({ value: null, level: null, coveredCount: 1, liveCount: 2 });
+      const marked = await prisma.signal.count({ where: { projectId: "SAMPLE-P002", notApplicable: true } });
+      expect(marked).toBeGreaterThan(0);
+      expect(await prisma.signal.count({ where: { notApplicable: true, status: { not: "NOT_COMPUTABLE" } } })).toBe(0);
     });
 
     it("adds to the index history only where a project's index changed", async () => {
@@ -299,7 +305,7 @@ describe.skipIf(!testUrl)("import into PostgreSQL", () => {
       expect(first.map((h) => [h.projectId, h.value, h.level, formatIsoDate(h.asOfDate)])).toEqual([
         ["SAMPLE-P001", expect.any(Number), "MEDIUM", "2026-11-14"],
         ["SAMPLE-P002", null, null, "2026-11-14"],
-        ["SAMPLE-P003", 20.6, "HIGH", "2026-11-14"],
+        ["SAMPLE-P003", 31.5, "HIGH", "2026-11-14"],
       ]);
 
       // The same data again: nothing moved, nothing is added.

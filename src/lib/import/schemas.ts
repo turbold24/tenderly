@@ -512,6 +512,7 @@ export const contractColumns = z.object({
   handed_over_at: optionalDateField(),
   handover_source_document_id: optionalIdField(),
   handover_source_page: pageField(),
+  handover_search_status: enumFieldOr(SearchStatus, "NOT_SEARCHED"),
   source_document_id: idField(),
   source_page: pageField(),
   verification_status: enumFieldOr(VerificationStatus, "UNVERIFIED"),
@@ -542,6 +543,13 @@ export const contractRow = contractColumns.transform((r, ctx): Prisma.ContractCr
     "handover",
   );
   registerSource(ctx, r.supplier_register, r.register_source_document_id, r.source_document_id);
+  // "Looked for, not found" and a handover date cannot both be true.
+  if (r.handover_search_status === "SEARCHED_NOT_FOUND" && r.handed_over_at !== null) {
+    issue(ctx, "handover_search_status", "is SEARCHED_NOT_FOUND but handed_over_at is filled in");
+  }
+  if (r.handover_search_status === "FOUND" && r.handed_over_at === null) {
+    issue(ctx, "handed_over_at", "is required when handover_search_status is FOUND: the date on the handover act");
+  }
   // The count and the extended end date are two halves of one fact.
   if (r.extension_count === 0 && r.extended_end_date !== null) {
     issue(ctx, "extension_count", "is 0 but extended_end_date is filled in");
@@ -579,6 +587,7 @@ export const contractRow = contractColumns.transform((r, ctx): Prisma.ContractCr
     amendmentSourceDocumentId: r.amendment_source_document_id,
     amendmentSourcePage: r.amendment_source_page,
     handedOverAt: r.handed_over_at,
+    handoverSearchStatus: r.handover_search_status,
     handoverSourceDocumentId: r.handover_source_document_id,
     handoverSourcePage: r.handover_source_page,
     sourceDocumentId: r.source_document_id,
@@ -732,7 +741,7 @@ export const COLUMNS: Record<TableName, readonly string[]> = {
 export const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   projects: ["district_code"],
   bids: ["register_source_document_id"],
-  contracts: ["register_source_document_id", "extension_count", "supplier_changed", "supplier_founded_at"],
+  contracts: ["register_source_document_id", "extension_count", "supplier_changed", "supplier_founded_at", "handover_search_status"],
   tenders: [
     "awarded_at",
     "award_notice_published_at",

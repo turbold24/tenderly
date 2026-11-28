@@ -405,6 +405,9 @@ model Contract {
   /// Act that records handedOverAt.
   handoverSourceDocumentId  String?
   handoverSourcePage        String?
+  /// Whether anyone looked for the handover act. Only SEARCHED_NOT_FOUND lets
+  /// the core index's Ү14 fire: an act nobody looked for is not a missing act.
+  handoverSearchStatus      SearchStatus       @default(NOT_SEARCHED)
   /// The contract itself.
   sourceDocumentId          String
   sourcePage                String?
@@ -468,6 +471,11 @@ model Signal {
   /// indicator of the workbook. The weights and the formula are in code
   /// (src/lib/signals/config.ts, score.ts).
   indicatorScore      Float?
+  /// True when the rule could not decide because its step of the trail does
+  /// not exist for the project (a single bid, a contract looked for and not
+  /// found): the workbook's "Х". Such an indicator leaves the coverage
+  /// denominator. Always false unless the status is NOT_COMPUTABLE.
+  notApplicable       Boolean        @default(false)
   basedOnUnverified   Boolean        @default(false)
   /// Source documents of the UNVERIFIED rows behind it, for that marker's link.
   unverifiedSourceIds String[]       @default([])
@@ -512,7 +520,9 @@ model ProjectRiskIndex {
   /// LOW, MEDIUM, HIGH or VERY_HIGH (config.ts, RISK_LEVELS); null when there is none.
   level            String?
   coverage         Float
+  /// Core indicators a rule scored.
   coveredCount     Int
+  /// Core indicators that apply to the project: all 14 less those marked Х.
   liveCount        Int
   /// True when the level came from a critical indicator, not from the value.
   liftedByCritical Boolean

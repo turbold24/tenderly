@@ -169,60 +169,72 @@ re-import to appear):
 
 ## The risk index
 
-The team's indicator workbook ("Tenderly risk indicators") lists **55
-indicators** in seven weighted categories and a formula that turns them into
-one number from 0 to 100. `src/lib/signals/catalogue.ts` holds all 55 with
-the conditions, weights, legal basis and critical flag the workbook gives
-them; `src/lib/signals/score.ts` is the formula.
+The team's workbook ("Tenderly – Авлигын эрсдэлийн индекс (CRI)", sheet
+`Үндсэн индекс (14)`) defines a **core index of 14 indicators**, Ү1 to Ү14,
+and a flat formula that turns them into one number from 0 to 100.
+`src/lib/signals/core.ts` holds the 14 with their weights, conditions and
+the rules that score each; `src/lib/signals/score.ts` is the formula.
 
 | | |
 | --- | --- |
 | Indicator score | 0, 0.5 or 1. Blank where no rule could decide it; a blank is left out of the maths, never counted as 0 |
-| Indicator weight | 1 weak, 2 medium, 3 strong |
-| Category score | `S = Σ(weight × score) ÷ Σ(weight)`, over the covered indicators only |
-| Index | `100 × Σ(category weight × S) ÷ Σ(covered category weights)` |
-| Critical override | one of the six "Чухал дохио" indicators scoring 1 lifts the level to at least "Өндөр" |
+| Not applicable (Х) | the indicator's step does not exist for the project: one bid leaves no prices to compare, a contract looked for and not found leaves nothing after it. Neither a score nor missing data |
+| Indicator weight | 2 medium, 3 strong; 34 in all |
+| Index | `100 × Σ(weight × score) ÷ Σ(weight of the scored indicators)` |
+| Coverage | `Σ(weight of the scored) ÷ Σ(weight of all that are not Х)` |
+| Critical override | Ү11 (blacklisted winner) or Ү12 (impossible date order) scoring 1 lifts the level to at least "Өндөр" |
 | Levels | 0-19.9 Бага · 20-39.9 Дунд · 40-59.9 Өндөр · 60-100 Маш өндөр |
 
-**37 of the 55 are computed today**; the rest say on `/ersdel` what they
-would need. Thirty-four rules were added for them (`rules.ts`, "Workbook
-indicators", "Indicators the new sheet columns unlock", "Indicators the
-Complaints and Blacklist tabs unlock" and "Indicators the amendment and
-registry columns unlock"): A1.3, A2.2, A2.4, A3.1, A3.2, A3.3, A3.4, A4.1,
-A4.2, A4.3, A5.1, B1.3, C1.1, C1.2, C1.4, C1.5, D1.1, D2.2, D3.1, D3.2, D3.3, D3.4,
-D3.6, E1.1, E1.3, F1.1, F1.2, G1.2, G1.3, G1.4, G1.5, G1.6, G1.8 and G1.9.
-Four rules that existed
-already score A1.1, A4.3, C1.3 and E1.2. The four data-gap rules of the spec
-and `weak-competition-near-budget` score nothing: the last is C1.1 and E1.1
-together, which the workbook scores apart, and counting it too would weigh
-the same facts twice.
+The workbook's earlier design, 55 indicators in seven weighted categories,
+is no longer what the number counts. All 55 are still in
+`src/lib/signals/catalogue.ts` and on `/ersdel` as the detailed catalogue,
+their rules still run, and their signals still show on a project's page.
+Each core indicator names the codes of that list it replaced.
 
-Seventeen of those indicators rest on columns added to the sheet on
-2026-11-27 and 2026-11-28 (see "Sheet columns for the index" below). Until
-the Google Sheet has them every cell reads as blank and those seventeen return "Тооцох
-боломжгүй"; the sample data exercises them. Category F (contract changes)
-had no computable indicator before the second batch of columns; it now has
-both of its two.
+**13 of the 14 have a rule.** Ү2 (tender splitting) needs the open-tender
+threshold amounts with their dates. Of the 13, four have no data in the live
+sheet yet and read as blank: Ү9 (founding date), Ү10 (tender category), Ү11
+(the `Blacklist` tab) and the handover half of Ү14 (`handover_search_status`).
+
+Where the site departs from the workbook, on purpose. Each of these came out
+of checking the workbook against the live sheet (122 tenders, 60 bids, 66
+contracts, 2026-11-28), and `/ersdel` states each beside its indicator:
+
+- **Ү5 counts the bids that arrived, not the valid ones.** Every recorded
+  tender has exactly one valid bid, because each losing bid is recorded as
+  eliminated; "one valid bid" would score 1 on all of them.
+- **Ү1 and Ү14 fire only on `SEARCHED_NOT_FOUND`.** A contract or a handover
+  act nobody looked for is not a broken trail. The workbook's own example
+  (BZD-2026-069) scored Ү1 on a contract search still `NOT_SEARCHED`.
+- **Ү6 stops at 100%.** Above it the contract exceeds the budget, which is
+  Ү13; one fact does not score twice.
+- **Ү4 has no 0.5 band.** The workbook's "minimum + 1 working day" is not
+  stated in days; read as 15 it would score 71 of 94 open tenders for using
+  the usual period. Its minimums are the workbook's 14 / 20 / 5 working
+  days, where the earlier workbook said 15: the question is with its author.
+- **Ү12 keeps the law's exception** (30.2) for a single bidder and a direct
+  contract on the six-working-day standstill.
+- **A critical indicator lifts the level below the coverage floor too.** The
+  workbook's sheet shows only "coverage too low" there.
+- **A number needs three scored indicators** (`MIN_INDEX_INDICATORS`), a
+  floor the workbook does not have. Х leaves the coverage denominator, so a
+  project whose tender was looked for and not found would otherwise show
+  "100, Маш өндөр" on Ү1 alone.
 
 Two things to know before reading an index:
 
-- **Coverage** is the covered indicators over the 37 a rule can score, and it
-  is always shown beside the number. Below `MIN_INDEX_COVERAGE` (40%) the
-  number is not shown at all: resting on two or three indicators it would
-  read as a finding rather than a measurement. The categories and the
-  signals are still listed.
-- **The critical override works, for two of the six.** D1.1 (the winner was
-  on the blacklist) and A4.2 (signed while a complaint was open) are
-  computed; either scoring 1 lifts a project to at least "Өндөр" whatever
-  the index says, and the card names the indicator that did it. The level
-  shows even where the coverage floor withholds the number, because a
-  blacklisted supplier does not depend on how much else we know. The other
-  four need court records or company ownership data — see "Category D and
-  personal data" below.
+- **Coverage** is by weight and is always shown beside the number. Below
+  `MIN_INDEX_COVERAGE` (50%) the number is not shown at all: resting on two
+  or three indicators it would read as a finding rather than a measurement.
+  The indicators and the signals are still listed. On today's data only a
+  project with a bid list reaches the floor, about 36 of 119.
+- **Changing the formula changed the fingerprint** of the stored index, so
+  the first import after this change records no "level changed" entries on
+  `/shinechlel`: levels from two formulas are never compared.
 
-`short-bidding-window` now uses the law's own minimums (15 / 21 / 5 working
-days) as the workbook writes them, instead of one working day less; its rule
-version went to 3, so a re-import is needed for it to take effect.
+Not built from the workbook yet: the separate transparency score of its
+sheets `G. Индикатор (9)` and `G. 119 төсөл`, and the budget implementation
+index of `Төсвийн хэрэгжилт (ТХИ)`.
 
 ### Sheet tabs for the index
 
@@ -299,6 +311,7 @@ tender or a contract and about the company's age:
 | `Contracts` | `extension_count` | F1.2 contract extended two or more times |
 | `Contracts` | `supplier_changed` | F1.1 contract passed to another company |
 | `Contracts` | `supplier_founded_at` | D3.1 supplier founded less than three years before signing |
+| `Contracts` | `handover_search_status` | Ү14 contract ended, handover act looked for and not found |
 
 Three things these rules will not do:
 
@@ -353,12 +366,13 @@ the reader fills in the addressee and their own name and sends it themselves.
   closest indicator in Cardinal, the Open Contracting Partnership's red-flag
   library (`src/lib/signals/methodology.ts`). Four rules map to a Cardinal
   indicator (R003, R018 twice, R036); the rest have none and say why.
-- `/ersdel` — the risk index: the two formulas, the three scores, the
-  category weights with the workbook's reasoning, the bands, the critical
-  override and the coverage floor, then all 55 indicators grouped by
-  category. Each row carries its conditions, weight, legal basis and either
-  the rules that score it or what it would take. Every number is read from
-  `config.ts` and `catalogue.ts`, so the page cannot drift from the rules
+- `/ersdel` — the risk index: the formula, the three scores and the "not
+  applicable" mark, the bands, the critical override and the two floors,
+  the 14 core indicators by stage with where each departs from the
+  workbook, then the workbook's full list of 55 grouped by category. Each
+  row carries its conditions and either the rules behind it or what it
+  would take. Every number is read from `config.ts`, `core.ts` and
+  `catalogue.ts`, so the page cannot drift from the rules
   the import runs. A project page carries the same index as a card above its
   signals (`src/components/risk-index-card.tsx`), computed when the page
   renders from the signals shown below it.
@@ -1086,10 +1100,11 @@ Open questions for the team, with the default currently implemented:
    real aimag data exists yet, so the codes, the soum-from-name rule and
    the `AIMAG`/`SOUM` budget levels have only met invented rows. The sheet's
    `budget_level` dropdown still needs the two new values (docs/sheets.md).
-10. **What the index is called.** The workbook's example sheet calls it
-    "Төсвийн хэрэгжилтийн индекс (ТХИ)", its methodology sheet refers to a
-    "CRI", and its levels are "Эрсдэлийн түвшин". The pages use "Эрсдэлийн
-    индекс" throughout; the team should settle on one name.
+10. **What the index is called.** The revised workbook calls the risk index
+    "CRI" and keeps "Төсвийн хэрэгжилтийн индекс (ТХИ)" for a separate,
+    higher-is-better index that is not built. The pages use "Эрсдэлийн
+    индекс". The workbook's `Аргачлал` sheet still describes the earlier
+    seven-category formula; the site follows `Үндсэн индекс (14)`.
 11. **Publishing a single number.** Every other page here insists a signal
     is a prompt to check. A 0-100 score with a band beside a named project
     is a stronger statement, even though it is rule-based and fully shown.

@@ -119,6 +119,8 @@ export type ContractFact = {
   /** When the supplier was founded, from the state registry. Null = not known. */
   supplierFoundedAt: Date | null;
   handedOverAt: Date | null;
+  /** Whether anyone looked for the handover act. */
+  handoverSearchStatus: SearchStatus;
   sourceDocumentId: string;
   sourcePage: string | null;
   verificationStatus: VerificationStatus;
@@ -287,6 +289,12 @@ export type SignalResult = RuleOutcome & {
   indicator: IndicatorMeta | null;
   /** 1 or 0.5 when FIRED, 0 when NOT_FIRED, null when NOT_COMPUTABLE. */
   indicatorScore: number | null;
+  /**
+   * True when the rule could not decide because its step of the trail does
+   * not exist for this project (core.ts, isNotApplicable): the workbook's Х.
+   * Always false unless the status is NOT_COMPUTABLE.
+   */
+  notApplicable: boolean;
   /**
    * True when a FIRED or NOT_FIRED result relies on UNVERIFIED rows: leaving
    * those rows out would change the status. Always false for NOT_COMPUTABLE.

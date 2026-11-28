@@ -12,6 +12,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { parseClock } from "@/lib/import/fields";
 import type { Dataset } from "@/lib/import/validate";
 import { supplierIdentity } from "@/lib/suppliers";
+import { CORE_RULE_IDS, isNotApplicable } from "./core";
 import { RULES, workingDaysBetween } from "./rules";
 import {
   type BlacklistFact,
@@ -50,7 +51,7 @@ function filterFacts(facts: ProjectFacts, statuses: readonly string[]): ProjectF
 
 /** 1 or 0.5 when FIRED, 0 when NOT_FIRED, null when the rule could not be computed. */
 function indicatorScore(outcome: { status: string; score?: 0.5 | 1 }, rule: Rule): number | null {
-  if (rule.indicator === null) return null;
+  if (rule.indicator === null && !CORE_RULE_IDS.has(rule.id)) return null;
   if (outcome.status === "NOT_COMPUTABLE") return null;
   if (outcome.status !== "FIRED") return 0;
   // A rule sets 0.5 only where the workbook gives that indicator a middle
@@ -89,6 +90,7 @@ export function evaluateProject(
       category: rule.category,
       indicator: rule.indicator,
       indicatorScore: indicatorScore(outcome, rule),
+      notApplicable: outcome.status === "NOT_COMPUTABLE" && isNotApplicable(outcome.reason, usable),
       basedOnUnverified,
       unverifiedSourceIds,
     };
@@ -307,6 +309,7 @@ function toContractFact(c: Prisma.ContractCreateManyInput): ContractFact {
     supplierChanged: c.supplierChanged ?? null,
     supplierFoundedAt: optionalDate(c.supplierFoundedAt),
     handedOverAt: optionalDate(c.handedOverAt),
+    handoverSearchStatus: c.handoverSearchStatus ?? "NOT_SEARCHED",
     sourceDocumentId: c.sourceDocumentId,
     sourcePage: c.sourcePage ?? null,
     verificationStatus: c.verificationStatus,
