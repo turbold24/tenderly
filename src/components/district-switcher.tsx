@@ -4,24 +4,25 @@
  * The scope the reader is in, at the end of the notice bar: the country (the
  * national home only), the whole city or one district, with a list to switch. Switching keeps the page (the supplier
  * list of one district → the supplier list of another) where that page
- * exists at both scopes. The districts with no projects yet have no pages,
- * so they are named in one line under the list, not as rows.
+ * exists at both scopes. Aimags with projects follow the districts. The
+ * districts with no projects yet have no pages, so they are named in one line
+ * under the list, not as rows; an aimag without data is on the home map only.
  */
 import { Check, ChevronDown, MapPin } from "lucide-react";
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/cx";
-import { DISTRICTS, districtFromPath, scopeLabel, switchScopePath } from "@/lib/districts";
+import { AIMAGS, DISTRICTS, type Unit, scopeLabel, switchScopePath, unitFromPath, unitLabel } from "@/lib/districts";
 import { useDismiss } from "@/lib/use-dismiss";
 
 const ROW_LINK = cx("flex min-h-11 items-center justify-between gap-3 rounded-md px-3 text-small font-medium text-fg no-underline hover:bg-surface-muted aria-[current]:bg-brand-soft aria-[current]:font-semibold aria-[current]:text-link");
 
 const NATION = "Монгол улс";
 
-export function DistrictSwitcher({ withData }: { /** Codes of the districts that have projects. */ withData: string[] }) {
+export function DistrictSwitcher({ withData }: { /** Codes of the districts and aimags that have projects. */ withData: string[] }) {
   const pathname = usePathname();
-  const current = districtFromPath(pathname);
+  const current = unitFromPath(pathname);
   const national = pathname === "/";
   const [open, setOpen] = useState(false);
   // The query string, read when the menu opens: the server-rendered links must not depend on it.
@@ -42,7 +43,9 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
 
   const noData = DISTRICTS.filter((d) => !withData.includes(d.code));
 
-  const row = (district: (typeof DISTRICTS)[number] | undefined, label: string) => {
+  const aimags = AIMAGS.filter((a) => withData.includes(a.code));
+
+  const row = (district: Unit | undefined, label: string) => {
     const isCurrent = !national && district?.code === current?.code;
     return (
       <NextLink href={switchScopePath(pathname, district, search)} className={ROW_LINK} aria-current={isCurrent ? "true" : undefined} onClick={() => setOpen(false)}>
@@ -76,7 +79,7 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
         id="scope-menu"
         hidden={!open}
         // Below 640px the panel spans the notice bar (the positioned ancestor); from 640px it hangs under the button.
-        className="absolute inset-x-4 top-full z-(--z-dropdown) mt-1 rounded-lg border border-line bg-surface p-1 shadow-md sm:inset-x-auto sm:right-0 sm:w-64"
+        className="absolute inset-x-4 top-full z-(--z-dropdown) mt-1 max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-md sm:inset-x-auto sm:right-0 sm:w-64"
       >
         <nav aria-label="Хамрах хүрээ">
           <ul className="m-0 grid list-none gap-0.5 p-0">
@@ -89,7 +92,11 @@ export function DistrictSwitcher({ withData }: { /** Codes of the districts that
             <li>{row(undefined, "Улаанбаатар хот")}</li>
             <li role="separator" className="my-1 border-t border-line" />
             {DISTRICTS.filter((d) => withData.includes(d.code)).map((d) => (
-              <li key={d.code}>{row(d, `${d.name} дүүрэг`)}</li>
+              <li key={d.code}>{row(d, unitLabel(d))}</li>
+            ))}
+            {aimags.length > 0 && <li role="separator" className="my-1 border-t border-line" />}
+            {aimags.map((a) => (
+              <li key={a.code}>{row(a, unitLabel(a))}</li>
             ))}
           </ul>
         </nav>

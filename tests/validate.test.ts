@@ -588,8 +588,37 @@ describe("district", () => {
 
   it("rejects a blank district_code when the ID names no district", async () => {
     expectOnlyIssue(setCell(await sampleRaw(), "projects", 8, "district_code", ""), {
-      file: "projects.csv", row: 8, field: "district_code", message: /does not start with a district code.*BZD, SBD/,
+      file: "projects.csv", row: 8, field: "district_code", message: /does not start with a district or aimag code.*BZD, SBD.*ARK/,
     });
+  });
+
+  it("takes an aimag the same two ways, and stores its code", async () => {
+    const byColumn = validateDataset(setCell(await sampleRaw(), "projects", 8, "district_code", "ark"));
+    expect(issuesOf(byColumn)).toEqual([]);
+    expect(byColumn.ok && byColumn.dataset.projects[0]!.districtCode).toBe("ARK");
+
+    const cells = { ...(await sampleRaw()).projects.rows[0]!.cells, project_id: "KHV-2026-001", district_code: "" };
+    const parsed = ROW_SCHEMAS.projects.safeParse(cells);
+    expect(parsed.success && parsed.data.districtCode).toBe("KHV");
+  });
+
+  it("checks an aimag project's coordinates against the country, a district's against the city", async () => {
+    // Tsetserleg, Arkhangai: far outside Ulaanbaatar's box.
+    const point = { latitude: "47.4753", longitude: "101.4544", location_note: "Цэцэрлэг сум" };
+    const base = (await sampleRaw()).projects.rows[0]!.cells;
+    expect(ROW_SCHEMAS.projects.safeParse({ ...base, ...point, district_code: "ARK" }).success).toBe(true);
+    const inDistrict = ROW_SCHEMAS.projects.safeParse({ ...base, ...point, district_code: "BZD" });
+    expect(inDistrict.success ? [] : inDistrict.error.issues.map((i) => i.message)).toEqual([expect.stringMatching(/outside Ulaanbaatar/)]);
+    const abroad = ROW_SCHEMAS.projects.safeParse({ ...base, ...point, latitude: "39.9", district_code: "ARK" });
+    expect(abroad.success ? [] : abroad.error.issues.map((i) => i.message)).toEqual([expect.stringMatching(/outside Mongolia/)]);
+  });
+
+  it("accepts an aimag's and a soum's budget", async () => {
+    const base = (await sampleRaw()).budget_lines.rows[0]!.cells;
+    for (const level of ["AIMAG", "SOUM"]) {
+      const parsed = ROW_SCHEMAS.budget_lines.safeParse({ ...base, budget_level: level });
+      expect(parsed.success && parsed.data.budgetLevel).toBe(level);
+    }
   });
 
   it("rejects a district_code that is not a district", async () => {

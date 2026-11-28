@@ -62,6 +62,10 @@ enum BudgetLevel {
   DISTRICT
   CAPITAL
   STATE
+  /// An aimag's own budget, and a soum's: the levels an aimag project has
+  /// where a capital project has CAPITAL and DISTRICT.
+  AIMAG
+  SOUM
 }
 
 enum TenderStatus {

@@ -1,5 +1,5 @@
 /**
- * Invented rows for one district, for the demo site only (README, "Demo
+ * Invented rows for one district or aimag, for the demo site only (README, "Demo
  * data"). Everything here is made up: the projects, the amounts, the
  * companies. Nothing is copied from a real record, company names carry the
  * word "Демо", and every source document says it is fictional.
@@ -11,7 +11,7 @@
  * Rows are cell text keyed by column name, exactly as the importer reads a
  * sheet tab, and must pass the same validation (src/lib/import/).
  */
-import type { District } from "@/lib/districts";
+import { type Unit, unitGenitive, unitLabel } from "@/lib/districts";
 import type { TableName } from "@/lib/import/tables";
 
 export type DemoRow = Record<string, string>;
@@ -136,13 +136,48 @@ const CITY_COMPANIES = companies(10, 0, rng("demo:city-companies")).map((c) => (
 
 const mnt = (millions: number) => String(Math.round(millions * 10) * 100_000);
 
-/** How many projects a district gets: about 2.5 per khoroo, never fewer than 8. */
-export function demoProjectCount(district: District): number {
-  return Math.max(8, Math.round(district.khorooCount * 2.5));
+/**
+ * A few soums of each aimag, the centre's first, for the place in a project's
+ * name ("Архангай аймаг, Тариат сум"). Real soum names; the projects set in
+ * them are invented like everything else here.
+ */
+export const DEMO_SOUMS: Record<string, readonly string[]> = {
+  BOL: ["Өлгий", "Алтай", "Баяннуур", "Дэлүүн", "Цэнгэл", "Улаанхус"],
+  UVS: ["Улаангом", "Тэс", "Наранбулаг", "Өмнөговь", "Зүүнговь", "Малчин"],
+  ZAV: ["Улиастай", "Тосонцэнгэл", "Тэлмэн", "Их-Уул", "Отгон", "Алдархаан"],
+  KHO: ["Жаргалант", "Булган", "Мянгад", "Манхан", "Зэрэг", "Дарви"],
+  GAL: ["Есөнбулаг", "Тайшир", "Бигэр", "Дэлгэр", "Халиун", "Цээл"],
+  BKH: ["Баянхонгор", "Баянлиг", "Жинст", "Галуут", "Бууцагаан", "Өлзийт"],
+  ARK: ["Эрдэнэбулган", "Тариат", "Өгийнуур", "Хашаат", "Цэнхэр", "Их-Тамир"],
+  KHV: ["Мөрөн", "Хатгал", "Тариалан", "Ханх", "Жаргалант", "Цагаан-Уул"],
+  BUL: ["Булган", "Хутаг-Өндөр", "Сэлэнгэ", "Орхон", "Дашинчилэн", "Бүрэгхангай"],
+  OVR: ["Арвайхээр", "Хархорин", "Хужирт", "Баян-Өндөр", "Уянга", "Бат-Өлзий"],
+  TOV: ["Зуунмод", "Батсүмбэр", "Борнуур", "Жаргалант", "Эрдэнэ", "Лүн"],
+  SEL: ["Сүхбаатар", "Мандал", "Шаамар", "Ерөө", "Сайхан", "Алтанбулаг"],
+  DAR: ["Дархан", "Орхон", "Хонгор"],
+  ORK: ["Баян-Өндөр", "Жаргалант"],
+  DUN: ["Сайнцагаан", "Эрдэнэдалай", "Дэлгэрцогт", "Гурвансайхан", "Луус", "Адаацаг"],
+  GSU: ["Сүмбэр", "Баянтал", "Шивээговь"],
+  DOG: ["Сайншанд", "Замын-Үүд", "Айраг", "Даланжаргалан", "Эрдэнэ", "Хатанбулаг"],
+  OMN: ["Даланзадгад", "Ханбогд", "Цогтцэций", "Гурвантэс", "Булган", "Номгон"],
+  KHE: ["Хэрлэн", "Бор-Өндөр", "Батноров", "Дадал", "Жаргалтхаан", "Биндэр"],
+  DOR: ["Хэрлэн", "Баянтүмэн", "Халхгол", "Дашбалбар", "Матад", "Чойбалсан"],
+  SUK: ["Баруун-Урт", "Эрдэнэцагаан", "Дарьганга", "Асгат", "Сүхбаатар", "Онгон"],
+};
+
+/**
+ * How many projects a unit gets. A district: about 2.5 per khoroo, never
+ * fewer than 8. An aimag: 12 to 20, fixed by its code.
+ */
+export function demoProjectCount(unit: Unit): number {
+  if (unit.kind === "aimag") return 12 + ([...unit.code].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 9);
+  return Math.max(8, Math.round(unit.khorooCount * 2.5));
 }
 
-/** All generated rows for one district. `index` only spaces out the fake register numbers. */
-export function generateDistrict(district: District, index: number): DemoRows {
+/** All generated rows for one district or aimag. `index` only spaces out the fake register numbers. */
+export function generateDistrict(district: Unit, index: number): DemoRows {
+  const aimag = district.kind === "aimag";
+  const soums = DEMO_SOUMS[district.code] ?? [];
   const r = rng(`demo:${district.code}`);
   const code = district.code;
   const rows: DemoRows = {
@@ -174,9 +209,15 @@ export function generateDistrict(district: District, index: number): DemoRows {
   const pool = [...local, ...CITY_COMPANIES];
   const winners = r.sample(local, local.length);
   let lastWinner: Company | null = null;
-  const entity = `${district.name} дүүргийн худалдан авах ажиллагааны алба`;
-  const budgetDoc = source(`${DEMO_ID_PREFIX}${code}-BUDGET`, "BUDGET_RESOLUTION", `${district.name} дүүргийн ${FISCAL_YEAR} оны төсөв`, "2025-12-19");
-  const reportDoc = source(`${DEMO_ID_PREFIX}${code}-REPORT`, "PROGRESS_REPORT", `${district.name} дүүргийн хөрөнгө оруулалтын гүйцэтгэлийн тайлан`, "2026-11-06");
+  const entity = aimag ? `${district.name} аймгийн Орон нутгийн өмчийн газар` : `${district.name} дүүргийн худалдан авах ажиллагааны алба`;
+  const tenderPrefix = aimag ? `${district.short}ОНӨГ` : `${district.short}ХААА`;
+  const budgetDoc = source(`${DEMO_ID_PREFIX}${code}-BUDGET`, "BUDGET_RESOLUTION", `${unitGenitive(district)} ${FISCAL_YEAR} оны төсөв`, "2025-12-19");
+  const reportDoc = source(`${DEMO_ID_PREFIX}${code}-REPORT`, "PROGRESS_REPORT", `${unitGenitive(district)} хөрөнгө оруулалтын гүйцэтгэлийн тайлан`, "2026-11-06");
+  // A work's name as it would be written here: no capital in an aimag's, and a soum's complex, not a khoroo's.
+  const nameOf = (work: Work, place: string, pid: string) => {
+    const name = work.name(place, rng(pid));
+    return aimag ? name.replace("Улаанбаатар хот, ", "").replace("Хорооны", "Сумын") : name;
+  };
 
   // One company per district sits on the blacklist, and still wins now and then.
   const barred = local[0]!;
@@ -194,9 +235,10 @@ export function generateDistrict(district: District, index: number): DemoRows {
   for (let n = 1; n <= count; n++) {
     const pid = `${code}-${FISCAL_YEAR}-${DEMO_PROJECT_MARK}${String(n).padStart(3, "0")}`;
     const src = (suffix: string) => `${DEMO_ID_PREFIX}${pid}-${suffix}`;
-    // Walk the khoroos in turn so every one of them has a project.
-    const khoroo = ((n - 1) % district.khorooCount) + 1;
-    const place = `${district.name} дүүрэг, ${khorooOrdinal(khoroo)} хороо`;
+    // Walk the khoroos (an aimag's listed soums) in turn so every one of them has a project.
+    const place = aimag
+      ? `${unitLabel(district)}, ${soums[(n - 1) % soums.length]} сум`
+      : `${unitLabel(district)}, ${khorooOrdinal(((n - 1) % district.khorooCount) + 1)} хороо`;
     const work = r.pick(WORKS);
     const cost = r.int(work.min, work.max);
     const yearShare = r.chance(0.6) ? cost : Math.round(cost * (r.int(35, 80) / 100));
@@ -213,7 +255,7 @@ export function generateDistrict(district: District, index: number): DemoRows {
         project_id: pid,
         kind: "APPROVED",
         amount_scope: scope,
-        budget_level: r.chance(0.8) ? "DISTRICT" : "CAPITAL",
+        budget_level: aimag ? r.pick(["AIMAG", "AIMAG", "AIMAG", "SOUM", "STATE"]) : r.chance(0.8) ? "DISTRICT" : "CAPITAL",
         amount: mnt(amount),
         amount_unit: "MNT",
         original_amount_text: `"${column}" багана`,
@@ -268,12 +310,12 @@ export function generateDistrict(district: District, index: number): DemoRows {
         }
         const complete = bidders.length > 0 && r.chance(0.7);
         const complained = status === "AWARDED" && r.chance(0.05);
-        const tenderDoc = source(src(`TN${round}`), "TENDER_NOTICE", `Тендерийн урилга: ${work.name(place, rng(pid))}`, published);
+        const tenderDoc = source(src(`TN${round}`), "TENDER_NOTICE", `Тендерийн урилга: ${nameOf(work, place, pid)}`, published);
 
         rows.tenders.push({
           project_id: pid,
           tender_id: tid,
-          tender_code: `${district.short}ХААА/${FISCAL_YEAR}0101${String(n).padStart(3, "0")}`,
+          tender_code: `${tenderPrefix}/${FISCAL_YEAR}0101${String(n).padStart(3, "0")}`,
           invitation_id: String(1_770_000_000_000 + index * 1_000_000 + n * 100 + round),
           procuring_entity: entity,
           method: open ? "Нээлттэй тендер шалгаруулалтын арга" : "Харьцуулалтын арга",
@@ -419,7 +461,7 @@ export function generateDistrict(district: District, index: number): DemoRows {
     const searched = (found: boolean) => (found ? "FOUND" : r.chance(0.6) ? "SEARCHED_NOT_FOUND" : "NOT_SEARCHED");
     rows.projects.push({
       project_id: pid,
-      project_name: work.name(place, rng(pid)),
+      project_name: nameOf(work, place, pid),
       admin_unit_code: "",
       district_code: code,
       fiscal_year: String(FISCAL_YEAR),

@@ -21,7 +21,7 @@ export type EvidenceRows = {
   projects: { id: string; slug: string; name: string }[];
   /** One per fact: the document it cites and the project it belongs to. */
   facts: { documentId: string; projectId: string }[];
-  /** Documents cited by a row that belongs to no project (a blacklist entry). */
+  /** Documents cited by a row that is not one of these projects': a blacklist entry, or a project outside the scope. */
   otherUse: string[];
 };
 

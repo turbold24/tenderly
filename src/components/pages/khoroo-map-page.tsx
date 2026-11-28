@@ -6,7 +6,7 @@ import { Link } from "@/components/link";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { khorooBuilders } from "@/lib/data/khoroo-builders";
 import { getBidNetwork } from "@/lib/data/network";
-import { getProjectList } from "@/lib/data/queries";
+import { getProjectList, scopeOf } from "@/lib/data/queries";
 import type { District } from "@/lib/districts";
 import { hasKhorooMap, khorooMap, khoroosFromName, outerKhoroos } from "@/lib/khoroo";
 import { NETWORK_ORGANIZER_NOTE } from "@/lib/labels";
@@ -20,8 +20,8 @@ export async function KhorooMapPage({ district }: { district: District }) {
   const OUTER = outerKhoroos(district.code);
   // Who builds where is drawn over the outlines, so only where the district has them.
   const [projects, builders] = await Promise.all([
-    getProjectList(district.code),
-    mapped ? getBidNetwork(district.code).then((network) => khorooBuilders(network, district.khorooCount)) : null,
+    getProjectList(scopeOf(district)),
+    mapped ? getBidNetwork(scopeOf(district)).then((network) => khorooBuilders(network, district.khorooCount)) : null,
   ]);
   const byKhoroo = new Map<number, Row[]>();
   const unplaced: Row[] = [];

@@ -5,14 +5,15 @@ import { Link } from "@/components/link";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { type CoverageItem, computeCoverage, coveragePercent } from "@/lib/data/coverage";
 import { buildEvidenceNetwork, thinlySourced } from "@/lib/data/evidence-network";
-import { getCoverageRows, getEvidenceRows } from "@/lib/data/queries";
+import { getCoverageRows, getEvidenceRows, scopeOf } from "@/lib/data/queries";
 import { type District, scopeLabel } from "@/lib/districts";
 import { RULE_TITLES } from "@/lib/signals/messages";
 import { STATES } from "@/lib/states";
 
 /** What is recorded and what is missing, for one district or the whole city. */
 export async function CoveragePage({ district }: { district?: District }) {
-  const [rows, evidenceRows] = await Promise.all([getCoverageRows(district?.code), getEvidenceRows(district?.code)]);
+  const scope = scopeOf(district);
+  const [rows, evidenceRows] = await Promise.all([getCoverageRows(scope), getEvidenceRows(scope)]);
   const { groups, signals } = computeCoverage(rows);
   const evidence = buildEvidenceNetwork(evidenceRows, { scoped: district !== undefined });
   const thin = thinlySourced(evidence);
