@@ -44,6 +44,9 @@ export function SignalCard({ signal, sources, context }: { signal: Signal; sourc
           asOf: context.asOf,
         })
       : null;
+  // A document already linked in the unverified note is not listed again.
+  const noted = new Set(signal.basedOnUnverified ? signal.unverifiedSourceIds : []);
+  const listedSourceIds = sourceIds.filter((id) => !noted.has(id));
   const badges = signal.status === "FIRED" ? [signal.category, signal.status] : [signal.status];
   return (
     <article
@@ -69,10 +72,10 @@ export function SignalCard({ signal, sources, context }: { signal: Signal; sourc
           </span>
         </p>
       ) : null}
-      {sourceIds.length > 0 ? (
+      {listedSourceIds.length > 0 ? (
         <ul className="m-0 flex list-none flex-wrap gap-x-4 p-0 text-small">
           <li>
-            Эх сурвалж: <DocumentLinks ids={sourceIds} sources={sources} />
+            Эх сурвалж: <DocumentLinks ids={listedSourceIds} sources={sources} />
           </li>
         </ul>
       ) : null}

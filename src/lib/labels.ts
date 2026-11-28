@@ -84,7 +84,7 @@ export const DOC_TYPE_LABELS = {
 } as const;
 
 export const DISCLAIMER = "Энэ нь зөрчлийн нотолгоо биш, шалгах шаардлагатай үзүүлэлт.";
-export const UNVERIFIED_BASIS = "Баталгаажаагүй өгөгдөл дээр суурилсан";
+export const UNVERIFIED_BASIS = "Эх баримттай тулгаж шалгаагүй өгөгдөлд тулгуурласан";
 
 export const TAGLINE = "Төсвөөс санхүүжилт хүртэлх мөнгөний мөр";
 /** The footer's notice line. */

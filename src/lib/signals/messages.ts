@@ -21,7 +21,7 @@ export const POSSIBLY_OVERDUE_TEXT = {
 } as const;
 
 export const RULE_TITLES: Record<string, string> = {
-  "tender-unverified": "Баталгаажсан тендер холбогдоогүй",
+  "tender-unverified": "Энэ төслийн тендер эх баримтаар нотлогдоогүй",
   "progress-stale": "Санхүүжилтийн гүйцэтгэлийн сүүлийн тайлан хуучирсан эсвэл байхгүй",
   "weak-competition-near-budget": "Ганц хүчинтэй санал, гэрээний дүн тендерийн төсөвт ойр",
   "possibly-overdue": POSSIBLY_OVERDUE_TEXT.fired,
@@ -163,12 +163,12 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
     const verified = tenders
       .filter((t) => stringField(t, "verificationStatus") === "VERIFIED")
       .map((t) => stringField(t, "tenderId"));
-    if (status === "NOT_FIRED") return [`Баталгаажсан тендер: ${verified.join(", ")}`];
+    if (status === "NOT_FIRED") return [`Эх баримтаар шалгасан тендер: ${verified.join(", ")}`];
     return [
-      `Төсвийн мөр: ${numberField(inputs, "budgetLineCount") ?? 0}`,
+      `Төсөвт тусгагдсан мөр: ${numberField(inputs, "budgetLineCount") ?? 0}`,
       tenders.length === 0
-        ? "Тендер холбогдоогүй"
-        : `Баталгаажсан тендер: 0 (баталгаажаагүй тендер: ${tenders.length})`,
+        ? "Энэ төсөлд хамаарах тендер олдоогүй"
+        : `Олдсон тендер: ${tenders.length}. Эх баримттай нь тулгаж шалгаагүй байна`,
     ];
   },
 
@@ -393,19 +393,24 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
     return [
       `Гэрээ: ${numberField(inputs, "contractCount")}`,
       `Тендер: ${numberField(inputs, "tenderCount")}`,
-      `Тендерийн хайлтын төлөв: ${stringField(inputs, "tenderSearchStatus")}`,
+      `Тендерийн хайлт: ${searchText(stringField(inputs, "tenderSearchStatus"))}`,
     ];
   },
 
   "tender-opening-not-published": perTender(
-    (t) => `саналын жагсаалт: ${stringField(t, "bidListStatus")}, бүртгэгдсэн санал: ${numberField(t, "bidCount")}`,
+    (t) => {
+      const bidCount = numberField(t, "bidCount") ?? 0;
+      const bidList = stringField(t, "bidListStatus") ?? "UNKNOWN";
+      if (bidList === "UNKNOWN" && bidCount === 0) return "нээлтийн бүртгэл олдоогүй, нэг ч санал бүртгэгдээгүй";
+      return `${BID_LIST_TEXT[bidList] ?? BID_LIST_TEXT.UNKNOWN}, бүртгэгдсэн санал: ${bidCount}`;
+    },
   ),
 
   "funding-without-contract"(inputs) {
     return [
       `Санхүүжилтийн тайлан: ${numberField(inputs, "reportCount")}`,
       `Гэрээ: ${numberField(inputs, "contractCount")}`,
-      `Гэрээний хайлтын төлөв: ${stringField(inputs, "contractSearchStatus")}`,
+      `Гэрээний хайлт: ${searchText(stringField(inputs, "contractSearchStatus"))}`,
     ];
   },
 
@@ -614,6 +619,23 @@ function perItem(key: "tenders" | "contracts", label: (item: Json) => string, de
       return prefix + describe(item);
     });
   };
+}
+
+/** A stored status code in words; a code is never shown on a page. */
+const BID_LIST_TEXT: Record<string, string> = {
+  COMPLETE: "саналын жагсаалт бүрэн",
+  PARTIAL: "саналын жагсаалт дутуу",
+  UNKNOWN: "саналын жагсаалт бүрэн эсэх тодорхойгүй",
+};
+
+const SEARCH_TEXT: Record<string, string> = {
+  FOUND: "олдсон",
+  SEARCHED_NOT_FOUND: "хайсан, олдоогүй",
+  NOT_SEARCHED: "хараахан хайгаагүй",
+};
+
+function searchText(status: string | null): string {
+  return (status && SEARCH_TEXT[status]) || "тодорхойгүй";
 }
 
 function perTender(describe: (item: Json) => string) {
