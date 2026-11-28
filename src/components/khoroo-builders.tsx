@@ -11,7 +11,8 @@
  * companies; the strip below says which. A click opens the company's page, or
  * the khoroo's project list further down this page.
  *
- * The map opens on the dense centre of the district. It is zoomed with the
+ * The map opens on the dense centre of the district (the whole of it, where
+ * no khoroo is left out). It is zoomed with the
  * buttons, two fingers, or the wheel while Ctrl or ⌘ is held, and moved by
  * dragging; zooming out shows the whole district. Circles and names keep
  * their size, so zooming in spreads them apart.
@@ -548,7 +549,7 @@ export function KhorooBuilders({ map, outer, data, heading, children }: {
           </>
         ) : (
           <span className="text-fg-muted">
-            Компани эсвэл хороон дээр заахад холбоо нь тодорно. Захын {outer.length} том хороог харахын тулд жижигрүүлнэ. Товчоор, хоёр хуруугаар эсвэл Ctrl дараад гүйлгэж
+            Компани эсвэл хороон дээр заахад холбоо нь тодорно. {outer.length > 0 ? `Захын ${outer.length} том хороог харахын тулд жижигрүүлнэ. ` : ""}Товчоор, хоёр хуруугаар эсвэл Ctrl дараад гүйлгэж
             томруулна, чирж зөөнө.
           </span>
         )}

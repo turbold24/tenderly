@@ -9,20 +9,34 @@
  * display aid for the map and the project list's khoroo filter only; no
  * signal or total uses it.
  */
+import bagakhangai from "./geo/bagakhangai-khoroos.json";
+import baganuur from "./geo/baganuur-khoroos.json";
+import bayangol from "./geo/bayangol-khoroos.json";
 import bayanzurkh from "./geo/bayanzurkh-khoroos.json";
+import chingeltei from "./geo/chingeltei-khoroos.json";
+import khanUul from "./geo/khan-uul-khoroos.json";
+import nalaikh from "./geo/nalaikh-khoroos.json";
+import songinokhairkhan from "./geo/songinokhairkhan-khoroos.json";
 import sukhbaatar from "./geo/sukhbaatar-khoroos.json";
 
 type Boundaries = { khoroos: { number: number; polygons: number[][][][] }[] };
 
 /**
- * The districts whose khoroo outlines are in lib/geo, by district code. `outer`
- * are the khoroos far larger than the rest: leaving them out lets the dense
- * centre be drawn large. To add a district: its file (lib/geo/README.md says
- * how it is made) and a line here.
+ * The khoroo outlines in lib/geo, by district code: all nine districts.
+ * `outer` are the khoroos far larger than the rest: leaving them out lets the
+ * dense centre be drawn large. Chosen by eye from a drawing of each district;
+ * Baganuur and Bagakhangai have few khoroos of like size, and none is left out.
  */
 const OUTLINES: Record<string, { boundaries: Boundaries; outer: ReadonlySet<number> }> = {
   BZD: { boundaries: bayanzurkh, outer: new Set([11, 20, 33, 35]) },
   SBD: { boundaries: sukhbaatar, outer: new Set([15, 16, 17, 18, 19, 20]) },
+  CHD: { boundaries: chingeltei, outer: new Set([16, 17, 18, 19, 20, 21, 22, 23, 24]) },
+  BGD: { boundaries: bayangol, outer: new Set([20, 29]) },
+  HUD: { boundaries: khanUul, outer: new Set([8, 10, 11, 12, 13, 14, 21, 22, 23, 24]) },
+  SHD: { boundaries: songinokhairkhan, outer: new Set([1, 20, 21, 22, 24, 25, 32, 33, 34, 42]) },
+  ND: { boundaries: nalaikh, outer: new Set([1, 3, 4, 5, 6]) },
+  BND: { boundaries: baganuur, outer: new Set() },
+  BHD: { boundaries: bagakhangai, outer: new Set() },
 };
 
 /** Bayanzurkh's: what khoroosFromName assumes when it is not told the district's own count. */

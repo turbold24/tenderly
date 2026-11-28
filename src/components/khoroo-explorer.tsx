@@ -4,7 +4,8 @@
  * The khoroo page's picker: the same khoroos as a map of outlines or as a
  * grid of numbered tiles, shaded alike, with a switch between the two. A
  * click selects a khoroo and lists its projects beside the picker. A
- * district without outlines has the grid only. Every khoroo's projects are
+ * district without outlines has the grid only; one with no khoroo far larger
+ * than the rest has a single map. Every khoroo's projects are
  * also listed further down the page, so nothing depends on this component.
  */
 import { Grid3x3, Map as MapIcon, MapPin, X } from "lucide-react";
@@ -55,7 +56,17 @@ export function KhorooExplorer({ districtName, numbers, projects, maps }: {
         </div>
         <KhorooMapLegend />
 
-        {view === "map" && maps ? (
+        {view === "map" && maps && maps.outer.length === 0 ? (
+          // No khoroo is left out of the centre: the one map is the whole district.
+          <KhorooMapSvg
+            map={maps.all}
+            counts={counts}
+            label={`${districtName} дүүргийн бүх хороо, төслийн тоогоор будсан`}
+            fontSize={28}
+            selected={selected}
+            onSelect={select}
+          />
+        ) : view === "map" && maps ? (
           <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:items-start">
             <figure className="m-0 grid gap-2">
               <figcaption className="text-small text-fg-muted">
