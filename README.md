@@ -929,8 +929,12 @@ Setup, once:
 
 Every preview deployment, pull requests included, reads the staging
 database; none reads production. They show a "STAGING" mark in the corner
-(`VERCEL_ENV=preview`, `src/app/layout.tsx`), and Vercel keeps them out of
-search engines. Articles come from the same Sanity dataset on both.
+(`VERCEL_ENV=preview`, `src/app/layout.tsx`) and send
+`X-Robots-Tag: noindex, nofollow` on every response (`next.config.ts`), which
+keeps them out of search engines; Vercel only does that for its own
+`*.vercel.app` addresses, not for a domain assigned to a branch. Staging is
+also at https://demo.tenderly.mn (a CNAME in Cloudflare, DNS only, assigned
+to `develop` in Vercel → Domains). Articles come from the same Sanity dataset on both.
 
 The sync workflow never falls back from one database to the other: a
 staging run without `STAGING_DATABASE_URL` fails. A staging run still
