@@ -204,6 +204,24 @@ export const getNetworkRows = cache(async () => {
 });
 
 /**
+ * Every project with its fired signals: the rows the signal clusters graph is
+ * built from (lib/data/signal-clusters.ts). A project with none still comes
+ * back, so the graph can say how many it leaves out.
+ */
+export const getSignalClusterRows = cache(async (scope: Scope) =>
+  getPrisma().project.findMany({
+    where: inScope(scope),
+    orderBy: { id: "asc" },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      signals: { where: { status: "FIRED" }, orderBy: { ruleId: "asc" }, select: { ruleId: true, category: true, status: true } },
+    },
+  }),
+);
+
+/**
  * The rows the evidence network is built from (lib/data/evidence-network.ts):
  * every source document, the projects in scope, and one fact per row of theirs
  * that cites a document. REJECTED rows are left out, as everywhere.
