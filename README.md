@@ -29,25 +29,33 @@ Three levels, from the country down:
 | Level | Address | Today |
 | ----- | ------- | ----- |
 | Country | `/` | The national map: 21 aimags and the capital (`src/lib/provinces.ts`) |
-| Aimag or capital | `/aimag/<slug>` | Only `/aimag/ulaanbaatar` exists; every other aimag's address is a 404 |
-| District | `/duureg/<slug>` | Ulaanbaatar's nine districts (`src/lib/districts.ts`); a district has pages once it has projects, so far Bayanzurkh (`bzd`) |
+| Capital | `/aimag/ulaanbaatar` | The city's own overview; `/tusul`, `/niiluulegch`, `/burdel`, `/dutuu`, `/shinechlel` and `/gazriin-zurag` are its lists, the nine districts together |
+| Aimag | `/aimag/<slug>/…` | The 21 aimags; an aimag has pages once it has projects, so far none in the real data |
+| District | `/duureg/<slug>/…` | Ulaanbaatar's nine districts; a district has pages once it has projects, so far Bayanzurkh (`bzd`) |
+
+A project belongs to a district or to an aimag: both are "units"
+(`src/lib/districts.ts`), each with a code its project IDs start with
+(`BZD-2026-001`, `ARK-2026-001`). An aimag's pages are the district pages'
+components given an aimag; its projects are grouped by soum, read from the
+project name (`src/lib/soum.ts`), where a district's are drawn on its khoroo
+map. Every database read names its scope (`src/lib/data/queries.ts`): one
+unit, `"capital"` (the nine district codes) or `"all"`. The capital's pages
+ask for `"capital"`, never "no filter", so an aimag's rows cannot reach them;
+the footer's counts, search, a supplier's own page and the supplier signal are
+country-wide.
 
 On the map an aimag without data is named, says "Өгөгдөл ороогүй" and links
 nowhere. Nothing about an aimag is invented to fill the map: its project
 count is 0 until projects are imported for it.
 
-What is still capital-only, and so what adding an aimag takes:
+What an aimag does not have yet:
 
-- **Pages.** `/aimag/ulaanbaatar` is its own page
-  (`src/app/aimag/ulaanbaatar/page.tsx`), not a `[slug]` route, and there is
-  no page for a soum.
-- **Data.** The importer accepts only the nine district codes
-  (`district_code`, or the prefix of `project_id`; `src/lib/import/schemas.ts`),
-  and `AdminUnit` has two levels, `DISTRICT` and `KHOROO`. Projects carry no
-  province: the home page counts every project as the capital's.
-- **City-wide pages.** `/tusul`, `/niiluulegch`, `/gazriin-zurag`, `/burdel`
-  and `/argachlal` are the capital's pages and hold everything on the site;
-  there is no separate national list yet.
+- **A soum level.** `AdminUnit` has two levels, `DISTRICT` and `KHOROO`, and
+  there are no soum outlines, so an aimag has no map page and a soum has no
+  page of its own.
+- **Organizer invitations.** `data/organizer/` holds the capital's district
+  offices only, so an aimag's bidding network has no organizer layer.
+- **Articles** are tagged by district only.
 
 ## Requirements
 
@@ -988,8 +996,8 @@ with target `production` so the signals are recomputed.
 
 The staging site is the public demo (https://demo.tenderly.mn), so its
 database holds more than the sheet does: the sheet's rows, unchanged, plus
-**invented** rows for every district the sheet has no project in. Production
-never gets them.
+**invented** rows for every district and aimag the sheet has no project in.
+Production never gets them.
 
 ```bash
 pnpm run demo --base=data/sheets --out=/tmp/demo   # real rows + invented ones
@@ -1020,7 +1028,9 @@ pnpm run import /tmp/demo                          # locally; never a production
   directory was named `demo`. Production, which never imports one, never
   shows it.
 
-Provinces are not part of it yet: the data model has no place for an aimag.
+Aimags get invented rows the same way: 12 to 20 projects each, set in a few
+of the aimag's real soums (`DEMO_SOUMS`), with aimag, soum and state budget
+levels.
 
 ### Backups and access
 
@@ -1072,10 +1082,10 @@ Open questions for the team, with the default currently implemented:
    sentence ("…тухайн жилийн төсөв X₮-өөс Y₮ олгогдсон.") and only when
    Y / X matches the stored percent (`src/lib/funding.ts`). Any other
    wording shows "мэдээлэл алга" for both and the note as written.
-9. The national map promises every aimag, but nothing below the map is
-   built for one: no aimag page, no soum level, and the importer knows only
-   the nine district codes (see "Scope"). How aimag and soum projects are
-   identified in the sheet is not designed yet.
+9. An aimag's projects can be imported and browsed (see "Scope"), but no
+   real aimag data exists yet, so the codes, the soum-from-name rule and
+   the `AIMAG`/`SOUM` budget levels have only met invented rows. The sheet's
+   `budget_level` dropdown still needs the two new values (docs/sheets.md).
 10. **What the index is called.** The workbook's example sheet calls it
     "Төсвийн хэрэгжилтийн индекс (ТХИ)", its methodology sheet refers to a
     "CRI", and its levels are "Эрсдэлийн түвшин". The pages use "Эрсдэлийн

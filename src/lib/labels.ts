@@ -83,7 +83,8 @@ export const NOTICE = ["Туршилтын хувилбар.", "Өгөгдөл �
 /** The demo site's line above every page (components/demo-notice.tsx). */
 export const DEMO_NOTICE = {
   title: "Үзүүлэнгийн сайт.",
-  partly: (districts: string) => `${districts} дүүргээс бусад дүүргийн өгөгдөл зохиомол бөгөөд бодит худалдан авалтын бүртгэл биш.`,
+  /** `real`: the units whose data is real, each with its kind ("Баянзүрх дүүрэг"). */
+  partly: (real: string) => `Бодит өгөгдөл: ${real}. Бусад дүүрэг, аймгийн өгөгдөл зохиомол бөгөөд бодит худалдан авалтын бүртгэл биш.`,
   all: "Энд байгаа өгөгдөл зохиомол бөгөөд бодит худалдан авалтын бүртгэл биш.",
 } as const;
 /** Shown for a fact the data does not have; never zero, never "none". */

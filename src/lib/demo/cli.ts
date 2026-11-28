@@ -3,13 +3,13 @@
  *
  * Writes a dataset directory for the demo site: every row of the real
  * dataset in --base, unchanged, plus invented rows (generate.ts) for each
- * district the real data has no project in. The result is validated with the
+ * district and aimag the real data has no project in. The result is validated with the
  * importer's own rules before the command reports success.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { DISTRICTS, districtFromProjectId, getDistrict } from "@/lib/districts";
+import { UNITS, getUnit, unitFromProjectId } from "@/lib/districts";
 import { SHEET_LAYOUT } from "@/lib/import/csv";
 import { formatIssue, sortIssues } from "@/lib/import/errors";
 import { readDatasetDir, validateDatasetDir } from "@/lib/import/read";
@@ -25,7 +25,7 @@ export const DEMO_EXIT = { ok: 0, invalidData: 1, usage: 2 } as const;
 export const DEMO_USAGE = `Usage: pnpm run demo --base=<dir> --out=<dir>
 
 Builds the demo site's dataset: the real rows in --base plus invented rows for
-every district without a real project. Import the result with
+every district and aimag without a real project. Import the result with
 "pnpm run import <out>" (in production: --allow-production --allow-demo).
 
   --base=<dir>   the real dataset (a sheet download, e.g. data/sheets)
@@ -40,10 +40,10 @@ const ID_COLUMNS: Partial<Record<TableName, string>> = {
   tenders: "tender_id",
 };
 
-/** The invented rows for every district that is not in `withData`. */
+/** The invented rows for every district and aimag that is not in `withData`. */
 export function generateDemoRows(withData: ReadonlySet<string>): DemoRows {
   const all = Object.fromEntries(TABLE_NAMES.map((t) => [t, [] as DemoRow[]])) as DemoRows;
-  DISTRICTS.forEach((district, index) => {
+  UNITS.forEach((district, index) => {
     if (withData.has(district.code)) return;
     const rows = generateDistrict(district, index);
     for (const table of TABLE_NAMES) all[table].push(...rows[table]);
@@ -92,7 +92,7 @@ export async function runDemoCli(argv: string[], io: Io): Promise<number> {
 
   const withData = new Set<string>();
   for (const row of base.raw.projects.rows) {
-    const named = row.cells.district_code ? getDistrict(row.cells.district_code) : districtFromProjectId(row.cells.project_id ?? "");
+    const named = row.cells.district_code ? getUnit(row.cells.district_code) : unitFromProjectId(row.cells.project_id ?? "");
     if (named) withData.add(named.code);
   }
   const generated = generateDemoRows(withData);
@@ -125,8 +125,8 @@ export async function runDemoCli(argv: string[], io: Io): Promise<number> {
     return DEMO_EXIT.invalidData;
   }
 
-  const made = DISTRICTS.filter((d) => !withData.has(d.code)).map((d) => d.code);
-  io.out(`Wrote ${values.out}: real data for ${[...withData].join(", ") || "no district"}; invented data for ${made.join(", ") || "no district"}.`);
+  const made = UNITS.filter((d) => !withData.has(d.code)).map((d) => d.code);
+  io.out(`Wrote ${values.out}: real data for ${[...withData].join(", ") || "no unit"}; invented data for ${made.join(", ") || "no unit"}.`);
   for (const table of TABLE_NAMES) {
     io.out(`  ${table.padEnd(16)} ${base.raw[table].rows.length} real + ${generated[table].length} invented`);
   }

@@ -5,13 +5,13 @@
  * sync ever imports. Server component.
  */
 import { getDemoRealDistricts } from "@/lib/data/queries";
-import { getDistrict } from "@/lib/districts";
+import { getUnit, unitLabel } from "@/lib/districts";
 import { DEMO_NOTICE } from "@/lib/labels";
 
 export async function DemoNotice() {
   const real = await getDemoRealDistricts();
   if (real === null) return null;
-  const names = real.map((code) => getDistrict(code)?.name).filter((name) => name !== undefined);
+  const names = real.flatMap((code) => getUnit(code) ?? []).map(unitLabel);
   return (
     <p role="note" className="m-0 border-b border-attention-border bg-attention-bg px-4 py-1.5 text-center text-meta text-attention-text">
       <strong className="font-semibold">{DEMO_NOTICE.title}</strong> {names.length > 0 ? DEMO_NOTICE.partly(names.join(", ")) : DEMO_NOTICE.all}
