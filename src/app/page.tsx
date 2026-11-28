@@ -5,6 +5,7 @@ import { FeaturedProjects } from "@/components/featured-projects";
 import type { HomeHeroProps } from "@/components/home-hero";
 import { HomeHeroPhoto } from "@/components/home-hero-photo";
 import { Link } from "@/components/link";
+import { NearMe } from "@/components/near-me";
 import { type MapProvince, ProvinceMap } from "@/components/province-map";
 import { getLatestArticles } from "@/lib/articles";
 import { budgetTotals } from "@/lib/budget/effective";
@@ -23,7 +24,7 @@ const HOW = [
   { title: "Мөнгөний мөрийг шалгах", text: "Төсвөөс санхүүжилт хүртэлх алхам бүрийг эх баримттай нь харьцуулна." },
 ];
 
-/** The national home: what the site is, the map of the 21 aimags and the capital, the largest projects and the latest articles. */
+/** The national home: what the site is, the way to the reader's own khoroo, the map of the 21 aimags and the capital, the largest projects and the latest articles. */
 export default async function HomePage() {
   const [projects, supplierRows, articles] = await Promise.all([getProjectList("all"), getSupplierRows("all"), getLatestArticles(3)]);
   const { resolved, items } = projectListItems(projects);
@@ -75,6 +76,16 @@ export default async function HomePage() {
       <div className="td-rise grid">
         <HomeHeroPhoto {...hero} />
       </div>
+
+      <NearMe
+        districts={DISTRICTS.map((d) => ({
+          code: d.code,
+          slug: d.slug,
+          name: d.name,
+          khorooCount: d.khorooCount,
+          hasData: activeDistricts.some((s) => s.district.code === d.code),
+        }))}
+      />
 
       <section id="map" aria-labelledby="map-title" className="td-rise grid scroll-mt-20 gap-4" style={{ "--i": 1 } as CSSProperties}>
         <div className="grid gap-1">

@@ -93,3 +93,22 @@ describe("khoroo outlines by district", () => {
     }
   });
 });
+
+describe("the link to one khoroo", () => {
+  it("opens the district's khoroo map on that khoroo, and says when it came from a location", async () => {
+    const { khorooPath } = await import("@/lib/khoroo");
+    expect(khorooPath("bzd", 12)).toBe("/duureg/bzd/gazriin-zurag?khoroo=12#picker");
+    expect(khorooPath("sbd", 6, true)).toBe("/duureg/sbd/gazriin-zurag?khoroo=6&bairshil=1#picker");
+  });
+
+  it("reads a khoroo the district has from the query, and nothing else", async () => {
+    const { khorooFromParam } = await import("@/lib/khoroo");
+    expect(khorooFromParam("12", 43)).toBe(12);
+    expect(khorooFromParam("43", 43)).toBe(43);
+    expect(khorooFromParam("44", 43)).toBeNull();
+    expect(khorooFromParam("0", 43)).toBeNull();
+    expect(khorooFromParam("1e1", 43)).toBeNull();
+    expect(khorooFromParam(["3", "4"], 43)).toBeNull();
+    expect(khorooFromParam(undefined, 43)).toBeNull();
+  });
+});
