@@ -3,7 +3,9 @@
 /**
  * The khoroo page's picker: the same khoroos as a map of outlines or as a
  * grid of numbered tiles, shaded alike, with a switch between the two. A
- * click selects a khoroo and lists its projects beside the picker. A
+ * click selects a khoroo and lists its money and projects beside the picker.
+ * The page can open on a khoroo (`initial`, from `?khoroo=`); when that khoroo
+ * came from the reader's location, the panel says it is approximate. A
  * district without outlines has the grid only; one with no khoroo far larger
  * than the rest has a single map. Every khoroo's projects are
  * also listed further down the page, so nothing depends on this component.
@@ -15,22 +17,29 @@ import { cx } from "@/lib/cx";
 import type { KhorooMap } from "@/lib/khoroo";
 import { KhorooMapLegend, KhorooMapSvg, mapStep } from "./khoroo-map";
 import { card } from "./card";
+import { type KhorooMoney, KhorooMoneyList } from "./khoroo-money";
 import { SegmentedControl } from "./segmented-control";
 
 export type KhorooProject = { slug: string; id: string; name: string };
 
 type View = "map" | "grid";
 
-export function KhorooExplorer({ districtName, numbers, projects, maps }: {
+export function KhorooExplorer({ districtName, numbers, initial = null, located = false, money, projects, maps }: {
   districtName: string;
   numbers: number[];
+  /** The khoroo the page opens on, if any. */
+  initial?: number | null;
+  /** True when `initial` was found from the reader's location. */
+  located?: boolean;
+  /** Each khoroo's total cost per budget level, by khoroo number. */
+  money: Record<number, KhorooMoney[]>;
   /** Each khoroo's projects, by khoroo number. */
   projects: Record<number, KhorooProject[]>;
   /** The outlines, where the district has them: the enlarged centre and the whole district. */
   maps: { centre: KhorooMap; all: KhorooMap; outer: number[] } | null;
 }) {
   const [view, setView] = useState<View>(maps ? "map" : "grid");
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(initial);
   const counts = new Map(numbers.map((n) => [n, projects[n]?.length ?? 0]));
   const select = (n: number) => setSelected((current) => (current === n ? null : n));
   const rows = selected === null ? [] : (projects[selected] ?? []);
@@ -39,7 +48,7 @@ export function KhorooExplorer({ districtName, numbers, projects, maps }: {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <section aria-labelledby="picker" className={card("grid gap-4", { pad: "md" })}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="picker" className="m-0 text-h4">
+          <h2 id="picker" className="m-0 scroll-mt-24 text-h4">
             Хороод
           </h2>
           {maps ? (
@@ -148,7 +157,13 @@ export function KhorooExplorer({ districtName, numbers, projects, maps }: {
                 <X aria-hidden="true" size={18} />
               </button>
             </div>
+            {located && selected === initial ? (
+              <p className="m-0 rounded-lg bg-brand-soft px-3 py-2 text-small text-fg">
+                Таны байршлаар тодорхойлсон. Хилийн зураг албан ёсных биш тул ойролцоо: буруу бол зураг дээрээс хороогоо сонгоно уу.
+              </p>
+            ) : null}
             <p className="m-0 text-small text-fg-muted tabular-nums">Нэрэндээ энэ хороог бичсэн төсөл: {rows.length}</p>
+            {rows.length > 0 ? <KhorooMoneyList money={money[selected] ?? []} /> : null}
             {rows.length > 0 ? (
               <ul className="m-0 grid max-h-[60vh] list-none gap-0 overflow-y-auto p-0">
                 {rows.map((p) => (

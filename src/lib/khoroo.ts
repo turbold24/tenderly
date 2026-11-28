@@ -39,6 +39,26 @@ const OUTLINES: Record<string, { boundaries: Boundaries; outer: ReadonlySet<numb
   BHD: { boundaries: bagakhangai, outer: new Set() },
 };
 
+/** Every district's khoroo outlines as [longitude, latitude] rings, for lib/khoroo-locate.ts. */
+export const khorooOutlines = (): { districtCode: string; khoroos: Boundaries["khoroos"] }[] =>
+  Object.entries(OUTLINES).map(([districtCode, o]) => ({ districtCode, khoroos: o.boundaries.khoroos }));
+
+/** The khoroo map page's query parameters: the khoroo to open with, and that it came from the reader's location. */
+export const KHOROO_PARAM = "khoroo";
+export const LOCATED_PARAM = "bairshil";
+
+/** The khoroo map page of a district (by slug) opened on one khoroo. `located`: found from the reader's location. */
+export function khorooPath(districtSlug: string, number: number, located = false): string {
+  return `/duureg/${districtSlug}/gazriin-zurag?${KHOROO_PARAM}=${number}${located ? `&${LOCATED_PARAM}=1` : ""}#picker`;
+}
+
+/** The khoroo a query value names, when the district has it: "12" → 12; anything else is null. */
+export function khorooFromParam(value: string | string[] | undefined, khorooCount: number): number | null {
+  if (typeof value !== "string" || !/^\d{1,2}$/.test(value)) return null;
+  const n = Number(value);
+  return n >= 1 && n <= khorooCount ? n : null;
+}
+
 /** Bayanzurkh's: what khoroosFromName assumes when it is not told the district's own count. */
 export const KHOROO_COUNT = bayanzurkh.khoroos.length;
 

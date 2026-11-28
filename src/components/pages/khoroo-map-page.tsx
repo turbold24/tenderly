@@ -2,20 +2,38 @@ import { Badge, BadgeList } from "@/components/badge";
 import { card } from "@/components/card";
 import { KhorooBuilders } from "@/components/khoroo-builders";
 import { KhorooExplorer } from "@/components/khoroo-explorer";
+import { type KhorooMoney, KhorooMoneyList } from "@/components/khoroo-money";
 import { Link } from "@/components/link";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
+import { budgetTotals, resolveBudgets } from "@/lib/budget/effective";
 import { khorooBuilders } from "@/lib/data/khoroo-builders";
 import { getBidNetwork } from "@/lib/data/network";
 import { getProjectList, scopeOf } from "@/lib/data/queries";
 import type { District } from "@/lib/districts";
 import { hasKhorooMap, khorooMap, khoroosFromName, outerKhoroos } from "@/lib/khoroo";
-import { NETWORK_ORGANIZER_NOTE } from "@/lib/labels";
+import { AMOUNT_SCOPE, BUDGET_LEVEL, NETWORK_ORGANIZER_NOTE } from "@/lib/labels";
 import { SIGNAL_CATEGORIES } from "@/lib/states";
 
 type Row = Awaited<ReturnType<typeof getProjectList>>[number];
 
-/** One district's projects by khoroo: a picker (map or grid of tiles), then a list per khoroo. */
-export async function KhorooMapPage({ district }: { district: District }) {
+/**
+ * A khoroo's money: the total cost of the projects that name it, one line per budget level (levels are never added
+ * together). A project that names several khoroos is in each one's total in full; the page says so.
+ */
+function khorooMoney(rows: Row[]): KhorooMoney[] {
+  return budgetTotals(rows.map((p) => resolveBudgets(p.budgetLines)), "TOTAL_COST").map((t) => ({
+    label: BUDGET_LEVEL[t.level],
+    amountMnt: t.totalMnt.toString(),
+    projectCount: t.projectCount,
+    unresolvedCount: t.unresolvedCount,
+  }));
+}
+
+/**
+ * One district's projects by khoroo: a picker (map or grid of tiles), then a list per khoroo. `khoroo` opens the
+ * picker on that khoroo; `located` says it was found from the reader's location.
+ */
+export async function KhorooMapPage({ district, khoroo = null, located = false }: { district: District; khoroo?: number | null; located?: boolean }) {
   const mapped = hasKhorooMap(district.code);
   const OUTER = outerKhoroos(district.code);
   // Who builds where is drawn over the outlines, so only where the district has them.
@@ -35,6 +53,7 @@ export async function KhorooMapPage({ district }: { district: District }) {
   const numbers = Array.from({ length: district.khorooCount }, (_, i) => i + 1);
   const centre = new Set(numbers.filter((n) => !OUTER.has(n)));
   const placed = projects.length - unplaced.length;
+  const money = new Map([...byKhoroo].map(([n, rows]) => [n, khorooMoney(rows)]));
 
   return (
     <div className="grid gap-8">
@@ -56,6 +75,11 @@ export async function KhorooMapPage({ district }: { district: District }) {
             </Link>
             , 0BSD). Хорооны байршлыг ойролцоогоор харуулах зорилготой.
           </li>
+          <li>
+            Хорооны дүн нь тухайн хороог нэрэндээ бичсэн төслүүдийн {AMOUNT_SCOPE.TOTAL_COST.toLowerCase()}, төсвийн түвшин бүрээр
+            тусад нь. Хэд хэдэн хороо нэрлэсэн төслийн өртгийг хороодод хуваагаагүй, хороо бүрд бүтнээр нь тооцсон тул хороодын дүнг
+            хооронд нь нэмж болохгүй.
+          </li>
         </ul>
       </PageHead>
 
@@ -68,6 +92,9 @@ export async function KhorooMapPage({ district }: { district: District }) {
       <KhorooExplorer
         districtName={district.name}
         numbers={numbers}
+        initial={khoroo}
+        located={located}
+        money={Object.fromEntries(money)}
         projects={Object.fromEntries([...byKhoroo].map(([n, rows]) => [n, rows.map((p) => ({ slug: p.slug, id: p.id, name: p.name }))]))}
         maps={mapped ? { centre: khorooMap(district.code, 1000, centre), all: khorooMap(district.code, 1000), outer: [...OUTER] } : null}
       />
@@ -102,7 +129,10 @@ export async function KhorooMapPage({ district }: { district: District }) {
                 {rows.length === 0 ? (
                   <p className="m-0 text-small text-fg-muted">Нэрэндээ энэ хороог бичсэн төсөл бүртгэгдээгүй.</p>
                 ) : (
-                  <ProjectLinks rows={rows} />
+                  <>
+                    <KhorooMoneyList money={money.get(n) ?? []} />
+                    <ProjectLinks rows={rows} />
+                  </>
                 )}
               </li>
             );
