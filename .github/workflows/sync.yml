@@ -67,8 +67,21 @@ jobs:
       # NODE_ENV=production would skip tsx and prisma (devDependencies).
       - run: pnpm install --frozen-lockfile --prod=false
       - name: Check the sheet only
-        if: inputs.mode == 'check'
+        if: inputs.mode == 'check' && inputs.target == 'production'
         run: pnpm run sync --check --out="$RUNNER_TEMP/sheets"
       - name: Check the sheet and update the site
-        if: inputs.mode == 'publish'
+        if: inputs.mode == 'publish' && inputs.target == 'production'
         run: pnpm run sync --allow-production --out="$RUNNER_TEMP/sheets"
+      # Staging is the demo site: the sheet's rows plus invented rows for every
+      # district the sheet has no project in (README, "Demo data"). The sheet
+      # is still checked and its error tab rewritten; the demo dataset is what
+      # gets imported. --allow-demo appears here and nowhere else.
+      - name: Check the sheet (staging)
+        if: inputs.target == 'staging'
+        run: pnpm run sync --check --out="$RUNNER_TEMP/sheets"
+      - name: Add the demo data (staging)
+        if: inputs.target == 'staging'
+        run: pnpm run demo --base="$RUNNER_TEMP/sheets" --out="$RUNNER_TEMP/demo"
+      - name: Update the staging site
+        if: inputs.target == 'staging' && inputs.mode == 'publish'
+        run: pnpm run import "$RUNNER_TEMP/demo" --allow-production --allow-demo

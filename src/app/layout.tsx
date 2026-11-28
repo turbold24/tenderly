@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 import type { ReactNode } from "react";
 import { ChatLauncher } from "@/components/chat/chat-launcher";
+import { DemoNotice } from "@/components/demo-notice";
 import { NoticeBar } from "@/components/notice-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="mn" className={manrope.variable} suppressHydrationWarning>
       <body className="min-h-screen font-sans antialiased">
         <StartupSplash />
+        <DemoNotice />
         <NoticeBar />
         <SiteHeader />
         <main className="mx-auto max-w-page px-4 py-6 sm:px-6 sm:py-8">
