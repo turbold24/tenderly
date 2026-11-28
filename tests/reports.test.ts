@@ -8,7 +8,7 @@ import type { Dataset } from "@/lib/import/validate";
 import { REPORTS } from "@/lib/labels";
 import { REPORT_FIELDS, REPORT_LIMITS } from "@/lib/reports/form";
 import { ISSUES, OTHER_ISSUE, getIssue, issueLabel, projectStage, suggestedIssues } from "@/lib/reports/issues";
-import { reviewedReportCounts, saveReport, senderDayKey } from "@/lib/reports/store";
+import { reviewedReportCounts, reviewedReportsByProject, saveReport, senderDayKey } from "@/lib/reports/store";
 import { parseReport } from "@/lib/reports/validate";
 import { RULES } from "@/lib/signals/rules";
 import { SAMPLE_DIR } from "./helpers";
@@ -203,6 +203,29 @@ describe.skipIf(!testUrl)("reports in PostgreSQL", () => {
       { issue: "late", label: "Хугацаа хэтэрсэн", count: 2 },
       { issue: "quality", label: "Чанар муу", count: 1 },
     ]);
+  });
+
+  it("lists every project with reviewed reports, the most reported first", async () => {
+    await saveReport(prisma, report("late"), "a");
+    await saveReport(prisma, report("late", "SAMPLE-P002"), "a");
+    await saveReport(prisma, report("late", "SAMPLE-P002"), "b");
+    await saveReport(prisma, report("quality", "SAMPLE-P002"), "c");
+    await saveReport(prisma, report("cost", "SAMPLE-P003"), "d");
+    expect(await reviewedReportsByProject(prisma)).toEqual([]);
+
+    await prisma.citizenReport.updateMany({ where: { projectId: { not: "SAMPLE-P003" } }, data: { status: "REVIEWED" } });
+    // A reviewed report whose project has since left the site is not listed.
+    await prisma.citizenReport.create({ data: { projectId: "GONE-P001", issue: "late", status: "REVIEWED", senderDay: "e" } });
+
+    const rows = await reviewedReportsByProject(prisma);
+    expect(rows.map((r) => [r.project.id, r.total])).toEqual([["SAMPLE-P002", 3], ["SAMPLE-P001", 1]]);
+    expect(rows[0]).toMatchObject({
+      project: { slug: "sample-p002", districtCode: "BZD" },
+      counts: [
+        { issue: "late", label: "Хугацаа хэтэрсэн", count: 2 },
+        { issue: "quality", label: "Чанар муу", count: 1 },
+      ],
+    });
   });
 
   it("survives an import, which replaces every project", async () => {

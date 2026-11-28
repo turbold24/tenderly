@@ -478,6 +478,13 @@ contact.
   report's text, never NEW or REJECTED ones, and nothing when there are
   none. Reports feed no signal, no risk index, no export and no assistant
   answer.
+- **`/medeelel`** ("Иргэдийн мэдээлэл", the last of the data tabs). The same
+  counts for every project at once: one row per project with a REVIEWED
+  report, the most reported first, each linking to that project's section.
+  Above them, how many projects and reports, and the issue named most. One
+  page for the whole site, with no district version; a report whose project
+  is no longer on the site is not listed. The same rules hold: counts only,
+  never the text, and the note that a report is not evidence.
 
 ## Assistant
 

@@ -49,3 +49,36 @@ export async function reviewedReportCounts(prisma: PrismaClient, projectId: stri
     .map((g) => ({ issue: g.issue, label: issueLabel(g.issue), count: g._count._all }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "mn"));
 }
+
+export type ProjectReports = {
+  project: { id: string; slug: string; name: string; districtCode: string };
+  /** Reviewed reports on this project, over every issue. */
+  total: number;
+  counts: ReportCount[];
+};
+
+/**
+ * Every project with a reviewed report, the most reported first, each with
+ * its counts per issue. A report whose project is no longer on the site is
+ * left out: a report has no foreign key and outlives an import.
+ */
+export async function reviewedReportsByProject(prisma: PrismaClient): Promise<ProjectReports[]> {
+  const groups = await prisma.citizenReport.groupBy({
+    by: ["projectId", "issue"],
+    where: { status: "REVIEWED" },
+    _count: { _all: true },
+  });
+  const projects = await prisma.project.findMany({
+    where: { id: { in: [...new Set(groups.map((g) => g.projectId))] } },
+    select: { id: true, slug: true, name: true, districtCode: true },
+  });
+  return projects
+    .map((project) => {
+      const counts = groups
+        .filter((g) => g.projectId === project.id)
+        .map((g) => ({ issue: g.issue, label: issueLabel(g.issue), count: g._count._all }))
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "mn"));
+      return { project, total: counts.reduce((n, c) => n + c.count, 0), counts };
+    })
+    .sort((a, b) => b.total - a.total || a.project.name.localeCompare(b.project.name, "mn"));
+}
