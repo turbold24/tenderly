@@ -7,6 +7,7 @@ import { Link } from "@/components/link";
 import { MoneyFlow, ProjectDates, ProjectKpis } from "@/components/project-overview";
 import { ProjectComplaints } from "@/components/project-complaints";
 import { RiskIndexCard } from "@/components/risk-index-card";
+import { ShareButtons } from "@/components/share-buttons";
 import { Signals } from "@/components/signals";
 import { SourceFold, SourceLink } from "@/components/source-list";
 import { ProjectSteps, projectTrailSteps } from "@/components/timeline";
@@ -102,11 +103,15 @@ export default async function ProjectPage({ params }: Props) {
               </p>
             ) : null}
           </div>
-          {/* Everything on this page as one file: amounts in tögrög, dates as YYYY-MM-DD. */}
-          <a href={`/tusul/${project.slug}/data.json`} download className={`${buttonLinkClass("secondary")} justify-self-start`}>
-            <Download aria-hidden="true" size={16} />
-            JSON татах
-          </a>
+          <div className="flex flex-wrap items-center gap-2 justify-self-start">
+            {/* The words a shared link carries are the ones its preview shows (generateMetadata above). */}
+            <ShareButtons title={project.name} text={shareFacts(project.budgetLines, steps.map((s) => s.state)).description} />
+            {/* Everything on this page as one file: amounts in tögrög, dates as YYYY-MM-DD. */}
+            <a href={`/tusul/${project.slug}/data.json`} download className={buttonLinkClass("secondary")}>
+              <Download aria-hidden="true" size={16} />
+              JSON татах
+            </a>
+          </div>
         </div>
       </div>
 
