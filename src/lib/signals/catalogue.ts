@@ -4,13 +4,18 @@
  * weight, critical flag, firing conditions and legal basis the workbook
  * gives them.
  *
- * It is the one list the risk index counts against. An indicator is `live`
- * when a rule scores it, `needs-data` when the rule could be written but the
- * data is not there, and `not-planned` where we have decided not to build
- * it. Coverage is measured against every entry here, not only the live ones,
- * so the page can never make the data look more complete than it is.
+ * It is the detailed catalogue shown on /ersdel. The published index no
+ * longer counts against it: since the workbook's CRI revision the number is
+ * the 14 core indicators of core.ts, each of which names the codes here it
+ * replaced. Where a core indicator took a code over, the rule computes the
+ * core indicator's conditions; the text here stays as the workbook's full
+ * list words it.
  *
- * tests/catalogue.test.ts checks this against RULES in both directions.
+ * An indicator is `live` when a rule tests it, `needs-data` when the rule
+ * could be written but the data is not there, and `not-planned` where we
+ * have decided not to build it.
+ *
+ * tests/score.test.ts checks this against RULES in both directions.
  */
 import type { IndicatorFamily } from "./config";
 

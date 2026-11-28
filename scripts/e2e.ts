@@ -31,7 +31,8 @@ import { KHOROO_COUNT, khoroosFromName } from "@/lib/khoroo";
 import { GAPS, REGISTER_BY_NAME, UNKNOWN_AMOUNT, UNVERIFIED_BASIS, WHATS_NEW } from "@/lib/labels";
 import { RULE_TITLES, describeSignal } from "@/lib/signals/messages";
 import { INDICATOR_CATALOGUE } from "@/lib/signals/catalogue";
-import { CATEGORY_WEIGHTS, FAMILY_NAMES } from "@/lib/signals/config";
+import { FAMILY_NAMES } from "@/lib/signals/config";
+import { CORE_INDICATORS, STAGE_NAMES } from "@/lib/signals/core";
 import { METHODOLOGY } from "@/lib/signals/methodology";
 import { scoreProject } from "@/lib/signals/score";
 import { RULES } from "@/lib/signals/rules";
@@ -515,9 +516,14 @@ async function checkRiskIndex(base: string, prisma: ReturnType<typeof createPris
       check(entry.needs !== null && res.text.includes(norm(entry.needs)), `/ersdel says what ${entry.code} needs`);
     }
   }
-  for (const [family, weight] of Object.entries(CATEGORY_WEIGHTS)) {
-    check(res.text.includes(norm(`${family}. ${FAMILY_NAMES[family as "A"]}`)), `/ersdel names category ${family}`);
-    check(res.text.includes(norm(`${weight}%`)), `/ersdel gives the weight of category ${family}`);
+  for (const [family, name] of Object.entries(FAMILY_NAMES)) {
+    check(res.text.includes(norm(`${family}. ${name}`)), `/ersdel names category ${family}`);
+  }
+  for (const core of CORE_INDICATORS) {
+    check(res.text.includes(norm(core.title)), `/ersdel gives the title of core indicator ${core.code}`);
+    check(res.text.includes(norm(core.high)), `/ersdel gives the score-1 condition of ${core.code}`);
+    check(res.text.includes(norm(`${core.stage}. ${STAGE_NAMES[core.stage]}`)), `/ersdel names the stage of ${core.code}`);
+    if (core.needs !== null) check(res.text.includes(norm(core.needs)), `/ersdel says what ${core.code} needs`);
   }
 
   // Every project: the page shows the number this project's signals give, or
@@ -532,7 +538,7 @@ async function checkRiskIndex(base: string, prisma: ReturnType<typeof createPris
       `${p.id}: the stored index is the one its signals give`,
     );
     const { text } = await page(`${base}/tusul/${p.slug}`);
-    check(text.includes(norm(`${index.coveredCount} / ${index.liveCount} индикатор`)), `${p.id} shows its coverage`);
+    check(text.includes(norm(`${index.coveredCount} / ${index.applicableCount} индикатор`)), `${p.id} shows its coverage`);
     if (index.value === null) {
       check(text.includes(norm("нэгдсэн оноог харуулахгүй")), `${p.id} says why it has no index`);
     } else {

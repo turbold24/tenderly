@@ -7,6 +7,9 @@
 export function khorooLine(p: { khoroos: { name: string }[]; khorooFromName: boolean }, unknown: string): string {
   if (p.khoroos.length === 0) return unknown;
   return p.khorooFromName
-    ? `${p.khoroos.map((k) => k.name.replace(/-р хороо$/, "")).join(", ")}-р хороо`
+    ? p.khoroos.every((k) => k.name.endsWith("-р хороо"))
+      ? `${p.khoroos.map((k) => k.name.replace(/-р хороо$/, "")).join(", ")}-р хороо`
+      : // An aimag project's soums, each already a full name ("Тариат сум").
+        p.khoroos.map((k) => k.name).join(", ")
     : p.khoroos.map((k) => k.name).join(", ");
 }

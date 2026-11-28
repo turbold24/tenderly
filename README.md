@@ -29,25 +29,33 @@ Three levels, from the country down:
 | Level | Address | Today |
 | ----- | ------- | ----- |
 | Country | `/` | The national map: 21 aimags and the capital (`src/lib/provinces.ts`) |
-| Aimag or capital | `/aimag/<slug>` | Only `/aimag/ulaanbaatar` exists; every other aimag's address is a 404 |
-| District | `/duureg/<slug>` | Ulaanbaatar's nine districts (`src/lib/districts.ts`); a district has pages once it has projects, so far Bayanzurkh (`bzd`) |
+| Capital | `/aimag/ulaanbaatar` | The city's own overview; `/tusul`, `/niiluulegch`, `/burdel`, `/dutuu`, `/shinechlel` and `/gazriin-zurag` are its lists, the nine districts together |
+| Aimag | `/aimag/<slug>/…` | The 21 aimags; an aimag has pages once it has projects, so far none in the real data |
+| District | `/duureg/<slug>/…` | Ulaanbaatar's nine districts; a district has pages once it has projects, so far Bayanzurkh (`bzd`) |
+
+A project belongs to a district or to an aimag: both are "units"
+(`src/lib/districts.ts`), each with a code its project IDs start with
+(`BZD-2026-001`, `ARK-2026-001`). An aimag's pages are the district pages'
+components given an aimag; its projects are grouped by soum, read from the
+project name (`src/lib/soum.ts`), where a district's are drawn on its khoroo
+map. Every database read names its scope (`src/lib/data/queries.ts`): one
+unit, `"capital"` (the nine district codes) or `"all"`. The capital's pages
+ask for `"capital"`, never "no filter", so an aimag's rows cannot reach them;
+the footer's counts, search, a supplier's own page and the supplier signal are
+country-wide.
 
 On the map an aimag without data is named, says "Өгөгдөл ороогүй" and links
 nowhere. Nothing about an aimag is invented to fill the map: its project
 count is 0 until projects are imported for it.
 
-What is still capital-only, and so what adding an aimag takes:
+What an aimag does not have yet:
 
-- **Pages.** `/aimag/ulaanbaatar` is its own page
-  (`src/app/aimag/ulaanbaatar/page.tsx`), not a `[slug]` route, and there is
-  no page for a soum.
-- **Data.** The importer accepts only the nine district codes
-  (`district_code`, or the prefix of `project_id`; `src/lib/import/schemas.ts`),
-  and `AdminUnit` has two levels, `DISTRICT` and `KHOROO`. Projects carry no
-  province: the home page counts every project as the capital's.
-- **City-wide pages.** `/tusul`, `/niiluulegch`, `/gazriin-zurag`, `/burdel`
-  and `/argachlal` are the capital's pages and hold everything on the site;
-  there is no separate national list yet.
+- **A soum level.** `AdminUnit` has two levels, `DISTRICT` and `KHOROO`, and
+  there are no soum outlines, so an aimag has no map page and a soum has no
+  page of its own.
+- **Organizer invitations.** `data/organizer/` holds the capital's district
+  offices only, so an aimag's bidding network has no organizer layer.
+- **Articles** are tagged by district only.
 
 ## Requirements
 
@@ -95,14 +103,17 @@ for it; until then its address is a 404 and the city pages show it as
 - `/duureg/<slug>` — one district's overview: totals (projects, effective
   total-cost budget per budget level, the recorded contract total, projects
   with a fired "Анхаарал шаардсан" signal), how many projects have data at each of the four steps,
-  a preview of the khoroo map, and the largest projects and suppliers.
-- `/tusul`, `/duureg/<slug>/tusul` — the project list with search, filters (district city-wide, khoroo inside a district; signal,
-  search status, step with data) and a sort by number or total cost. Until
+  the fired signals counted per rule, a preview of the khoroo map, and the
+  largest projects and suppliers.
+- `/tusul`, `/duureg/<slug>/tusul` — the project list with search, filters (district city-wide, khoroo inside a district; signal category,
+  fired signal, search status, step with data) and a sort by number or total cost. Until
   the sheet has khoroo codes, the khoroo filter uses the numbers read from
   project names, as the map does. Three tiles count the listed projects and
   how many of them have a tender and a contract; budgets are not summed
   here, because projects can be budgeted at different levels. `?alkham=<budget|tender|contract|funding>`
   preselects the step filter; the district overview's step cards link this way.
+  `?dokhio=<rule id>` preselects the fired-signal filter; the overview's
+  "Илэрсэн дохио" rows (`src/lib/data/signal-summary.ts`) link this way.
 - `/tusul/<project_id in lower case>` — one project: budget, tender,
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
   then its signals. From 1024px a summary card with jump links stays beside
@@ -158,60 +169,72 @@ re-import to appear):
 
 ## The risk index
 
-The team's indicator workbook ("Tenderly risk indicators") lists **55
-indicators** in seven weighted categories and a formula that turns them into
-one number from 0 to 100. `src/lib/signals/catalogue.ts` holds all 55 with
-the conditions, weights, legal basis and critical flag the workbook gives
-them; `src/lib/signals/score.ts` is the formula.
+The team's workbook ("Tenderly – Авлигын эрсдэлийн индекс (CRI)", sheet
+`Үндсэн индекс (14)`) defines a **core index of 14 indicators**, Ү1 to Ү14,
+and a flat formula that turns them into one number from 0 to 100.
+`src/lib/signals/core.ts` holds the 14 with their weights, conditions and
+the rules that score each; `src/lib/signals/score.ts` is the formula.
 
 | | |
 | --- | --- |
 | Indicator score | 0, 0.5 or 1. Blank where no rule could decide it; a blank is left out of the maths, never counted as 0 |
-| Indicator weight | 1 weak, 2 medium, 3 strong |
-| Category score | `S = Σ(weight × score) ÷ Σ(weight)`, over the covered indicators only |
-| Index | `100 × Σ(category weight × S) ÷ Σ(covered category weights)` |
-| Critical override | one of the six "Чухал дохио" indicators scoring 1 lifts the level to at least "Өндөр" |
+| Not applicable (Х) | the indicator's step does not exist for the project: one bid leaves no prices to compare, a contract looked for and not found leaves nothing after it. Neither a score nor missing data |
+| Indicator weight | 2 medium, 3 strong; 34 in all |
+| Index | `100 × Σ(weight × score) ÷ Σ(weight of the scored indicators)` |
+| Coverage | `Σ(weight of the scored) ÷ Σ(weight of all that are not Х)` |
+| Critical override | Ү11 (blacklisted winner) or Ү12 (impossible date order) scoring 1 lifts the level to at least "Өндөр" |
 | Levels | 0-19.9 Бага · 20-39.9 Дунд · 40-59.9 Өндөр · 60-100 Маш өндөр |
 
-**37 of the 55 are computed today**; the rest say on `/ersdel` what they
-would need. Thirty-four rules were added for them (`rules.ts`, "Workbook
-indicators", "Indicators the new sheet columns unlock", "Indicators the
-Complaints and Blacklist tabs unlock" and "Indicators the amendment and
-registry columns unlock"): A1.3, A2.2, A2.4, A3.1, A3.2, A3.3, A3.4, A4.1,
-A4.2, A4.3, A5.1, B1.3, C1.1, C1.2, C1.4, C1.5, D1.1, D2.2, D3.1, D3.2, D3.3, D3.4,
-D3.6, E1.1, E1.3, F1.1, F1.2, G1.2, G1.3, G1.4, G1.5, G1.6, G1.8 and G1.9.
-Four rules that existed
-already score A1.1, A4.3, C1.3 and E1.2. The four data-gap rules of the spec
-and `weak-competition-near-budget` score nothing: the last is C1.1 and E1.1
-together, which the workbook scores apart, and counting it too would weigh
-the same facts twice.
+The workbook's earlier design, 55 indicators in seven weighted categories,
+is no longer what the number counts. All 55 are still in
+`src/lib/signals/catalogue.ts` and on `/ersdel` as the detailed catalogue,
+their rules still run, and their signals still show on a project's page.
+Each core indicator names the codes of that list it replaced.
 
-Seventeen of those indicators rest on columns added to the sheet on
-2026-11-27 and 2026-11-28 (see "Sheet columns for the index" below). Until
-the Google Sheet has them every cell reads as blank and those seventeen return "Тооцох
-боломжгүй"; the sample data exercises them. Category F (contract changes)
-had no computable indicator before the second batch of columns; it now has
-both of its two.
+**13 of the 14 have a rule.** Ү2 (tender splitting) needs the open-tender
+threshold amounts with their dates. Of the 13, four have no data in the live
+sheet yet and read as blank: Ү9 (founding date), Ү10 (tender category), Ү11
+(the `Blacklist` tab) and the handover half of Ү14 (`handover_search_status`).
+
+Where the site departs from the workbook, on purpose. Each of these came out
+of checking the workbook against the live sheet (122 tenders, 60 bids, 66
+contracts, 2026-11-28), and `/ersdel` states each beside its indicator:
+
+- **Ү5 counts the bids that arrived, not the valid ones.** Every recorded
+  tender has exactly one valid bid, because each losing bid is recorded as
+  eliminated; "one valid bid" would score 1 on all of them.
+- **Ү1 and Ү14 fire only on `SEARCHED_NOT_FOUND`.** A contract or a handover
+  act nobody looked for is not a broken trail. The workbook's own example
+  (BZD-2026-069) scored Ү1 on a contract search still `NOT_SEARCHED`.
+- **Ү6 stops at 100%.** Above it the contract exceeds the budget, which is
+  Ү13; one fact does not score twice.
+- **Ү4 has no 0.5 band.** The workbook's "minimum + 1 working day" is not
+  stated in days; read as 15 it would score 71 of 94 open tenders for using
+  the usual period. Its minimums are the workbook's 14 / 20 / 5 working
+  days, where the earlier workbook said 15: the question is with its author.
+- **Ү12 keeps the law's exception** (30.2) for a single bidder and a direct
+  contract on the six-working-day standstill.
+- **A critical indicator lifts the level below the coverage floor too.** The
+  workbook's sheet shows only "coverage too low" there.
+- **A number needs three scored indicators** (`MIN_INDEX_INDICATORS`), a
+  floor the workbook does not have. Х leaves the coverage denominator, so a
+  project whose tender was looked for and not found would otherwise show
+  "100, Маш өндөр" on Ү1 alone.
 
 Two things to know before reading an index:
 
-- **Coverage** is the covered indicators over the 37 a rule can score, and it
-  is always shown beside the number. Below `MIN_INDEX_COVERAGE` (40%) the
-  number is not shown at all: resting on two or three indicators it would
-  read as a finding rather than a measurement. The categories and the
-  signals are still listed.
-- **The critical override works, for two of the six.** D1.1 (the winner was
-  on the blacklist) and A4.2 (signed while a complaint was open) are
-  computed; either scoring 1 lifts a project to at least "Өндөр" whatever
-  the index says, and the card names the indicator that did it. The level
-  shows even where the coverage floor withholds the number, because a
-  blacklisted supplier does not depend on how much else we know. The other
-  four need court records or company ownership data — see "Category D and
-  personal data" below.
+- **Coverage** is by weight and is always shown beside the number. Below
+  `MIN_INDEX_COVERAGE` (50%) the number is not shown at all: resting on two
+  or three indicators it would read as a finding rather than a measurement.
+  The indicators and the signals are still listed. On today's data only a
+  project with a bid list reaches the floor, about 36 of 119.
+- **Changing the formula changed the fingerprint** of the stored index, so
+  the first import after this change records no "level changed" entries on
+  `/shinechlel`: levels from two formulas are never compared.
 
-`short-bidding-window` now uses the law's own minimums (15 / 21 / 5 working
-days) as the workbook writes them, instead of one working day less; its rule
-version went to 3, so a re-import is needed for it to take effect.
+Not built from the workbook yet: the separate transparency score of its
+sheets `G. Индикатор (9)` and `G. 119 төсөл`, and the budget implementation
+index of `Төсвийн хэрэгжилт (ТХИ)`.
 
 ### Sheet tabs for the index
 
@@ -288,6 +311,7 @@ tender or a contract and about the company's age:
 | `Contracts` | `extension_count` | F1.2 contract extended two or more times |
 | `Contracts` | `supplier_changed` | F1.1 contract passed to another company |
 | `Contracts` | `supplier_founded_at` | D3.1 supplier founded less than three years before signing |
+| `Contracts` | `handover_search_status` | Ү14 contract ended, handover act looked for and not found |
 
 Three things these rules will not do:
 
@@ -342,19 +366,24 @@ the reader fills in the addressee and their own name and sends it themselves.
   closest indicator in Cardinal, the Open Contracting Partnership's red-flag
   library (`src/lib/signals/methodology.ts`). Four rules map to a Cardinal
   indicator (R003, R018 twice, R036); the rest have none and say why.
-- `/ersdel` — the risk index: the two formulas, the three scores, the
-  category weights with the workbook's reasoning, the bands, the critical
-  override and the coverage floor, then all 55 indicators grouped by
-  category. Each row carries its conditions, weight, legal basis and either
-  the rules that score it or what it would take. Every number is read from
-  `config.ts` and `catalogue.ts`, so the page cannot drift from the rules
+- `/ersdel` — the risk index: the formula, the three scores and the "not
+  applicable" mark, the bands, the critical override and the two floors,
+  the 14 core indicators by stage with where each departs from the
+  workbook, then the workbook's full list of 55 grouped by category. Each
+  row carries its conditions and either the rules behind it or what it
+  would take. Every number is read from `config.ts`, `core.ts` and
+  `catalogue.ts`, so the page cannot drift from the rules
   the import runs. A project page carries the same index as a card above its
   signals (`src/components/risk-index-card.tsx`), computed when the page
   renders from the signals shown below it.
 
 The header's "Өгөгдлийн тухай" item opens `/argachlal`; `/argachlal`,
-`/ersdel`, `/burdel`, `/dutuu` and `/shinechlel` share a row of tabs at the
-top (`src/components/data-tabs.tsx`).
+`/ersdel`, `/burdel`, `/dutuu`, `/shinechlel` and `/medeelel` share a row of
+tabs at the top (`src/components/data-tabs.tsx`).
+
+- `/medeelel` — citizen reports ("Иргэдийн мэдээлэл"): every project with
+  reviewed reports, the most reported first, with its count per issue (see
+  "Citizen reports"). One page for the whole site.
 
 - `/burdel` — data coverage: how many projects have each step of the money
   trail, how many tenders, contracts and bids have the fields the signals
@@ -488,8 +517,9 @@ over a billion ₮ have no contract recorded?". It is the site's one AI feature
 
 ## Submissions
 
-The gap queue can ask readers for the documents it is missing. The site
-itself stays read-only: a "Баримт илгээх" link opens the team's Google Form
+The gap queue can ask readers for the documents it is missing. For
+documents the site stores nothing (a reader's report about a project is
+separate; see "Citizen reports"): a "Баримт илгээх" link opens the team's Google Form
 in a new tab, already filled in with the project's ID and the missing item
 (`src/lib/submit.ts`). The reader pastes a link to the document and sends the
 form themselves.
@@ -514,6 +544,40 @@ form themselves.
   [docs/sheets.md](docs/sheets.md).
 - **What leaves the site.** Nothing. The link carries a public project ID
   and a label; what the reader types goes from their browser to Google.
+
+## Citizen reports
+
+A reader can report a problem with a project from the "Иргэний санал,
+гомдол" section of its page: they pick an issue, optionally add a few
+words, and send. No account, name or contact is asked for. The issues are
+offered in an order that fits the project (its stage and its fired
+signals), and picking one fills in a sentence the reader can change
+(`src/lib/reports/issues.ts`).
+
+- **What is stored.** The project, the issue, the reader's text if they
+  wrote any, and the time, in the `CitizenReport` table. Not the reader's
+  address: only a keyed hash of it with the date, to cap one sender at five
+  reports a day. Set `REPORT_HASH_KEY` to give that hash its own key;
+  unset, `DATABASE_URL` is the key.
+- **What is shown.** Nothing until the team has reviewed a report. Then the
+  project page shows, per issue, how many reviewed reports there are. A
+  report's text is never shown.
+- **Imports leave reports alone.** The table has no link to `Project`, so
+  `pnpm run import` and the sheet sync neither read nor clear it.
+- **Review.**
+
+  ```bash
+  pnpm run reports                # the reports waiting for review
+  pnpm run reports all            # every report, with its status
+  pnpm run reports accept 3 5 8   # count these on their project pages
+  pnpm run reports reject 4       # keep these off the pages
+  ```
+
+  It works on the database in `DATABASE_URL` and prints which one that is.
+  For production, run it with the production address:
+  `DATABASE_URL="…" pnpm run reports`. Accept a report when it is about
+  the project and is something a person could have seen; reject spam,
+  abuse, and anything that names a private individual.
 
 ## Importing data
 
@@ -690,7 +754,8 @@ See `prisma/schema.prisma`; the sheet side is [docs/sheets.md](docs/sheets.md).
 pnpm test
 ```
 
-Unit tests need no database. The database tests (load, reload, rollback)
+Unit tests need no database. The database tests (load, reload, rollback,
+citizen reports)
 run only when `TEST_DATABASE_URL` is set; they migrate and wipe that
 database, and refuse to run if it equals `DATABASE_URL`.
 
@@ -908,7 +973,7 @@ Two environments, one Vercel project:
 | Vercel | the production deployment | the preview deployment of `develop` (a fixed address, `…-git-develop-….vercel.app`) |
 | Database | `DATABASE_URL` | `STAGING_DATABASE_URL`, a separate database (a Neon branch of production) |
 | Migrations | `.github/workflows/migrate.yml`, on every push to `main` | the same workflow, on every push to `develop` |
-| Data | sync workflow, target `production` | sync workflow, target `staging` |
+| Data | sync workflow, target `production`: the sheet | sync workflow, target `staging`: the sheet plus invented rows ("Demo data") |
 
 Work goes feature branch → pull request into `develop` → staging → pull
 request from `develop` into `main`. `develop` is the repository's default
@@ -929,8 +994,12 @@ Setup, once:
 
 Every preview deployment, pull requests included, reads the staging
 database; none reads production. They show a "STAGING" mark in the corner
-(`VERCEL_ENV=preview`, `src/app/layout.tsx`), and Vercel keeps them out of
-search engines. Articles come from the same Sanity dataset on both.
+(`VERCEL_ENV=preview`, `src/app/layout.tsx`) and send
+`X-Robots-Tag: noindex, nofollow` on every response (`next.config.ts`), which
+keeps them out of search engines; Vercel only does that for its own
+`*.vercel.app` addresses, not for a domain assigned to a branch. Staging is
+also at https://demo.tenderly.mn (a CNAME in Cloudflare, DNS only, assigned
+to `develop` in Vercel → Domains). Articles come from the same Sanity dataset on both.
 
 The sync workflow never falls back from one database to the other: a
 staging run without `STAGING_DATABASE_URL` fails. A staging run still
@@ -940,6 +1009,46 @@ Releasing: check the change on staging, merge `develop` into `main` (the
 migrate workflow then updates the production database; see "Updating the
 code" for the minute it takes), check that its run passed, then run the sync
 with target `production` so the signals are recomputed.
+
+### Demo data
+
+The staging site is the public demo (https://demo.tenderly.mn), so its
+database holds more than the sheet does: the sheet's rows, unchanged, plus
+**invented** rows for every district and aimag the sheet has no project in.
+Production never gets them.
+
+```bash
+pnpm run demo --base=data/sheets --out=/tmp/demo   # real rows + invented ones
+pnpm run import /tmp/demo                          # locally; never a production database
+```
+
+- `pnpm run demo` (`scripts/demo.ts`, code in `src/lib/demo/`) writes a
+  dataset directory in the sheet's layout and checks it with the importer's
+  own validation. The rows are the same on every run (a seeded generator,
+  fixed dates in fiscal year 2026), so a re-import adds nothing to the
+  "what's new" list. A district stops getting invented rows as soon as the
+  sheet has one real project in it.
+- Invented projects have IDs like `SBD-2026-D001`. Every invented company has
+  "Демо" in its name and a register number from 9000001 up, which the
+  organizer's real invitations do not use; every invented source document
+  says it is fictional and points at `demo.tenderly.invalid`, which opens
+  nothing. Coordinates are left blank.
+- The sync workflow does this for target `staging` only: it checks the sheet
+  (and rewrites its `Импортын алдаа` tab) as usual, runs `pnpm run demo` on
+  the downloaded tabs, and imports the result with `--allow-demo`.
+- Guard: with `NODE_ENV=production` the import refuses a directory named
+  `demo`, or one holding the generator's `.demo-dataset` file, unless
+  `--allow-demo` is given. Only the staging steps of the workflow pass it.
+  Do not pass it with the production `DATABASE_URL`.
+- The site shows a line above every page while the database holds a demo
+  dataset ("Үзүүлэнгийн сайт. … дүүргээс бусад дүүргийн өгөгдөл зохиомол…",
+  `src/components/demo-notice.tsx`). It follows the data: the latest import's
+  directory was named `demo`. Production, which never imports one, never
+  shows it.
+
+Aimags get invented rows the same way: 12 to 20 projects each, set in a few
+of the aimag's real soums (`DEMO_SOUMS`), with aimag, soum and state budget
+levels.
 
 ### Backups and access
 
@@ -991,14 +1100,15 @@ Open questions for the team, with the default currently implemented:
    sentence ("…тухайн жилийн төсөв X₮-өөс Y₮ олгогдсон.") and only when
    Y / X matches the stored percent (`src/lib/funding.ts`). Any other
    wording shows "мэдээлэл алга" for both and the note as written.
-9. The national map promises every aimag, but nothing below the map is
-   built for one: no aimag page, no soum level, and the importer knows only
-   the nine district codes (see "Scope"). How aimag and soum projects are
-   identified in the sheet is not designed yet.
-10. **What the index is called.** The workbook's example sheet calls it
-    "Төсвийн хэрэгжилтийн индекс (ТХИ)", its methodology sheet refers to a
-    "CRI", and its levels are "Эрсдэлийн түвшин". The pages use "Эрсдэлийн
-    индекс" throughout; the team should settle on one name.
+9. An aimag's projects can be imported and browsed (see "Scope"), but no
+   real aimag data exists yet, so the codes, the soum-from-name rule and
+   the `AIMAG`/`SOUM` budget levels have only met invented rows. The sheet's
+   `budget_level` dropdown still needs the two new values (docs/sheets.md).
+10. **What the index is called.** The revised workbook calls the risk index
+    "CRI" and keeps "Төсвийн хэрэгжилтийн индекс (ТХИ)" for a separate,
+    higher-is-better index that is not built. The pages use "Эрсдэлийн
+    индекс". The workbook's `Аргачлал` sheet still describes the earlier
+    seven-category formula; the site follows `Үндсэн индекс (14)`.
 11. **Publishing a single number.** Every other page here insists a signal
     is a prompt to check. A 0-100 score with a band beside a named project
     is a stronger statement, even though it is rule-based and fully shown.

@@ -14,7 +14,8 @@ const CONTROL =
 
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1.5">
+    // One column that may shrink, so a long selected option is cut short and does not widen the field.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
       <label className={LABEL} htmlFor={id}>
         {label}
       </label>

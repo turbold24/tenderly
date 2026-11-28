@@ -147,7 +147,7 @@ export function SiteSearch() {
                 Төсөл, нийлүүлэгч хайх
               </h2>
               <p id="site-search-hint" className="m-0 text-caption font-normal text-fg-muted">
-                Бүх дүүргийн мэдээллээс нэр, төслийн дугаар, тендерийн дугаараар хайна.
+                Бүх дүүрэг, аймгийн мэдээллээс нэр, төслийн дугаар, тендерийн дугаараар хайна.
               </p>
             </div>
             <Button variant="plain" iconOnly aria-label="Хайлтыг хаах" onClick={close}>

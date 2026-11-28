@@ -1,22 +1,24 @@
 "use client";
 
 /**
- * The project index: search, five filters, a sort order and one compact
+ * The project index: search, six filters, a sort order and one compact
  * row per project.
  * Filtering happens in the browser, so the page reads nothing
  * request-specific; every project is in the server-rendered HTML. A link
- * may preselect the step filter with `?alkham=<step key>` and the category
- * filter with `?angilal=<category key>`, and the sort order with
- * `?erembe=<sort value>`.
+ * may preselect the step filter with `?alkham=<step key>`, the category
+ * filter with `?angilal=<category key>`, the signal filter with
+ * `?dokhio=<rule id>` and the sort order with `?erembe=<sort value>`.
  */
 import NextLink from "next/link";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { SearchStatus, SignalCategory } from "@/generated/prisma/enums";
 import { cx } from "@/lib/cx";
+import { SIGNAL_PARAM } from "@/lib/data/signal-summary";
 import { khorooLine } from "@/lib/khoroo-line";
 import { STEP_LABELS, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 import { CATEGORY_LABELS, CATEGORY_PARAM, PROJECT_CATEGORIES, type ProjectCategory } from "@/lib/project-category";
+import { RULE_TITLES } from "@/lib/signals/messages";
 import { SEARCH_STATES, SIGNAL_CATEGORIES, STATES } from "@/lib/states";
 import { SORT_PARAM, STEP_PARAM, STEPS } from "@/lib/steps";
 import { Amount } from "./amount";
@@ -35,7 +37,8 @@ export type ProjectListItem = {
   fiscalYear: number;
   /** The kind of work, read from the name (lib/project-category.ts). */
   category: ProjectCategory;
-  district: { code: string; name: string };
+  /** `label` is the name with its kind ("Баянзүрх дүүрэг", "Архангай аймаг"). */
+  district: { code: string; name: string; label: string; aimag: boolean };
   /** The project's khoroo(s); empty when none is known. */
   khoroos: KhorooOption[];
   /** True when the khoroos were read from the project's name, not recorded. */
@@ -44,6 +47,8 @@ export type ProjectListItem = {
   steps: (SearchStatus | null)[];
   /** Categories of the fired signals, in display order. */
   categories: SignalCategory[];
+  /** Rule ids of the fired signals. */
+  rules: string[];
   /** One headline amount; amountMnt is a digit string (null: unknown). */
   headline: { label: string; amountMnt: string | null };
 };
@@ -73,9 +78,12 @@ export function ProjectList({
   khoroos,
   districts,
   scope,
+  subUnit = "khoroo",
 }: {
   items: ProjectListItem[];
   khoroos: KhorooOption[];
+  /** What a unit's projects are filtered by: a district's khoroos, an aimag's soums. */
+  subUnit?: "khoroo" | "soum";
   /** City-wide list only: the districts to filter by, in place of the khoroo filter. */
   districts?: { code: string; name: string; disabled: boolean }[];
   /** "Баянзүрх дүүрэг" or "Улаанбаатар хот", shown above the heading. */
@@ -85,6 +93,7 @@ export function ProjectList({
   const [khoroo, setKhoroo] = useState(ALL);
   const [district, setDistrict] = useState(ALL);
   const [signal, setSignal] = useState(ALL);
+  const [rule, setRule] = useState(ALL);
   const [search, setSearch] = useState(ALL);
   const [step, setStep] = useState(ALL);
   const [category, setCategory] = useState(ALL);
@@ -97,9 +106,12 @@ export function ProjectList({
     if (STEPS.some((s) => s.key === wanted)) setStep(wanted as string);
     const kind = params.get(CATEGORY_PARAM);
     if (PROJECT_CATEGORIES.some((c) => c.key === kind)) setCategory(kind as string);
+    // A rule that fired on no project of this list is not a filter it offers.
+    const fired = params.get(SIGNAL_PARAM);
+    if (items.some((p) => p.rules.includes(fired ?? ""))) setRule(fired as string);
     const order = params.get(SORT_PARAM);
     if (SORTS.some((s) => s.value === order)) setSort(order as Sort);
-  }, []);
+  }, [items]);
   const stepIndex = STEPS.findIndex((s) => s.key === step);
 
   const q = query.trim().toLocaleLowerCase("mn");
@@ -109,18 +121,25 @@ export function ProjectList({
       (district === ALL || p.district.code === district) &&
       (khoroo === ALL || (khoroo === "" ? p.khoroos.length === 0 : p.khoroos.some((k) => k.code === khoroo))) &&
       (signal === ALL || p.categories.includes(signal as SignalCategory)) &&
+      (rule === ALL || p.rules.includes(rule)) &&
       (category === ALL || p.category === category) &&
       (search === ALL || p.steps.includes(search as SearchStatus)) &&
       (stepIndex === -1 || p.steps[stepIndex] === "FOUND"),
   );
   // The items arrive in project-number order.
   const shown = sort === "id" ? filtered : [...filtered].sort(byAmount(sort === "amount-asc" ? 1 : -1));
-  const active = q !== "" || [khoroo, district, signal, search, step, category].some((v) => v !== ALL);
+  const active = q !== "" || [khoroo, district, signal, rule, search, step, category].some((v) => v !== ALL);
   const reset = () => {
     setQuery("");
-    for (const set of [setKhoroo, setDistrict, setSignal, setSearch, setStep, setCategory]) set(ALL);
+    for (const set of [setKhoroo, setDistrict, setSignal, setRule, setSearch, setStep, setCategory]) set(ALL);
   };
   const found = (index: number) => `${shown.filter((p) => p.steps[index] === "FOUND").length} / ${shown.length}`;
+  // The rules that fired on a project of the list, the most frequent first.
+  const ruleCounts = new Map<string, number>();
+  for (const p of items) for (const id of p.rules) ruleCounts.set(id, (ruleCounts.get(id) ?? 0) + 1);
+  const ruleOptions = [...ruleCounts]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([id, count]) => ({ value: id, label: `${RULE_TITLES[id] ?? id} (${count})` }));
   const fromName = !districts && items.some((p) => p.khorooFromName && p.khoroos.length > 0);
 
   return (
@@ -165,7 +184,7 @@ export function ProjectList({
         ) : (
           <SelectField
             id="khoroo"
-            label="Хороо"
+            label={SUB_UNIT[subUnit].label}
             value={khoroo}
             onChange={setKhoroo}
             options={[{ value: ALL, label: "Бүгд" }, ...khoroos.map((k) => ({ value: k.code, label: k.name }))]}
@@ -184,10 +203,17 @@ export function ProjectList({
         />
         <SelectField
           id="signal"
-          label="Дохио"
+          label="Дохионы ангилал"
           value={signal}
           onChange={setSignal}
           options={[{ value: ALL, label: "Бүгд" }, ...SIGNAL_CATEGORIES.map((c) => ({ value: c, label: STATES[c].label }))]}
+        />
+        <SelectField
+          id="rule"
+          label="Илэрсэн дохио"
+          value={rule}
+          onChange={setRule}
+          options={[{ value: ALL, label: "Бүгд" }, ...ruleOptions]}
         />
         <SelectField
           id="search-status"
@@ -221,8 +247,7 @@ export function ProjectList({
         </div>
         {fromName ? (
           <p className="m-0 max-w-prose text-small text-fg-muted">
-            Хороог төслийн нэрээс уншсан. Хэд хэдэн хороо нэрлэсэн төсөл хороо бүрийн шүүлтэд гарна; нэрэнд нь хороо
-            бичигдээгүй төсөл «{UNKNOWN_ADMIN_UNIT}»-д орно.
+            {SUB_UNIT[subUnit].fromName} «{UNKNOWN_ADMIN_UNIT}»-д орно.
           </p>
         ) : null}
         <p className="m-0 max-w-prose text-small text-fg-muted">
@@ -243,7 +268,7 @@ export function ProjectList({
           </div>
           <ul className="m-0 list-none p-0">
             {shown.map((p) => (
-              <ProjectRow key={p.slug} project={p} showDistrict={districts !== undefined} />
+              <ProjectRow key={p.slug} project={p} showDistrict={districts !== undefined} subUnit={subUnit} />
             ))}
           </ul>
         </div>
@@ -256,8 +281,21 @@ export function ProjectList({
   );
 }
 
-function ProjectRow({ project: p, showDistrict }: { project: ProjectListItem; showDistrict: boolean }) {
-  const khoroo = khorooLine(p, `Хороо: ${UNKNOWN_ADMIN_UNIT}`);
+/** The words for a district's khoroos and an aimag's soums. */
+const SUB_UNIT = {
+  khoroo: {
+    label: "Хороо",
+    fromName:
+      "Хороог төслийн нэрээс уншсан. Хэд хэдэн хороо нэрлэсэн төсөл хороо бүрийн шүүлтэд гарна; нэрэнд нь хороо бичигдээгүй төсөл",
+  },
+  soum: {
+    label: "Сум",
+    fromName: "Сумыг төслийн нэрээс уншсан. Хэд хэдэн сум нэрлэсэн төсөл сум бүрийн шүүлтэд гарна; нэрэнд нь сум бичигдээгүй төсөл",
+  },
+} as const;
+
+function ProjectRow({ project: p, showDistrict, subUnit }: { project: ProjectListItem; showDistrict: boolean; subUnit: "khoroo" | "soum" }) {
+  const khoroo = khorooLine(p, `${SUB_UNIT[subUnit].label}: ${UNKNOWN_ADMIN_UNIT}`);
   return (
     <li
       className={cx(

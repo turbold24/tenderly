@@ -86,6 +86,12 @@ changes on 2026-11-14 (its row-5 headers were checked against these files):
    `main`. The two time columns have the *Plain text* format from row 7
    down, so Sheets does not rewrite the time on download.
 
+9. One more optional column on `Contracts` (2026-11-28):
+   `handover_search_status` after `handover_source_page`, for the core
+   index's Ү14. **Not in the live Google Sheet yet**: add it only after the
+   code that reads it is on `main`, as a dropdown of `SEARCHED_NOT_FOUND` /
+   `FOUND` that may be left blank.
+
 Column order does not matter to the importer, only the names on row 5.
 
 ## The live sheet

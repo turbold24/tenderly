@@ -35,13 +35,20 @@ function notComputable(reason: string, inputs: RuleOutcome["inputs"], evidence: 
   return { status: "NOT_COMPUTABLE", reason, inputs, evidence };
 }
 
+/** Reasons that say a step does not exist for the item, rather than that its data is missing. */
+const STRUCTURAL_REASONS: ReadonlySet<string> = new Set(["single_bid"]);
+
 /** Combines per-item statuses; the first NOT_COMPUTABLE item gives the reason. */
 function combine(items: { status: SignalStatus; reason: string | null }[]): {
   status: SignalStatus;
   reason: string | null;
 } {
   if (items.some((i) => i.status === "FIRED")) return { status: "FIRED", reason: null };
-  const blocked = items.find((i) => i.status === "NOT_COMPUTABLE");
+  // An item we lack the data for outranks one whose step does not exist
+  // (`single_bid`): the project is then unknown, not "not applicable".
+  const blocked =
+    items.find((i) => i.status === "NOT_COMPUTABLE" && !STRUCTURAL_REASONS.has(i.reason ?? "")) ??
+    items.find((i) => i.status === "NOT_COMPUTABLE");
   if (blocked) return { status: "NOT_COMPUTABLE", reason: blocked.reason };
   return { status: "NOT_FIRED", reason: null };
 }
@@ -382,7 +389,7 @@ export function workingDaysBetween(from: Date, to: Date): number {
  */
 export const shortBiddingWindow: Rule = {
   id: "short-bidding-window",
-  version: 3,
+  version: 4, // v4: the core index's minimums (Ү4), 14 / 20 / 5 working days
   category: "ATTENTION",
   indicator: { code: "A1.1", family: "A", weight: 2, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 32.3" },
   evaluate(facts) {
@@ -537,15 +544,21 @@ export const contractBeforeTenderOpening: Rule = {
 // ------------------------------------------------------------------- rule 8
 
 /**
- * winner-not-lowest-bid (ATTENTION), per tender: the bid list is COMPLETE,
- * exactly one bid is marked winner, and some VALID bid is priced below it.
- * Only VALID bids are compared (an eliminated cheaper bid explains itself),
- * and every VALID bid must have a price: a missing price could be the lowest.
+ * winner-not-lowest-bid (ATTENTION), per tender, the core index's Ү7: the
+ * bid list is COMPLETE, exactly one bid is marked winner, and a cheaper bid
+ * lost. Scores 1 where a VALID bid is priced below the winner, 0.5 where the
+ * only cheaper bids were ELIMINATED (the workbook's "хамгийн бага санал
+ * хасагдаж, илүү үнэтэй нь шалгарсан"). Every VALID bid must have a price: a
+ * missing price could be the lowest. An eliminated bid without a price is
+ * left out, since it cannot show the winner was dearer.
+ *
+ * A tender with fewer than two priced bids has nothing to compare
+ * (`single_bid`): the index marks the indicator not applicable.
  * The lowest price is not always the award criterion, and the wording says so.
  */
 export const winnerNotLowestBid: Rule = {
   id: "winner-not-lowest-bid",
-  version: 1,
+  version: 2, // v2: 0.5 for a cheaper eliminated bid; a single bid is not applicable
   category: "ATTENTION",
   indicator: { code: "C1.3", family: "C", weight: 2, critical: false, kind: "RISK", legalBasis: "Тендер үнэлэх аргачлал (Сангийн сайдын А/255)" },
   evaluate(facts) {
@@ -557,9 +570,14 @@ export const winnerNotLowestBid: Rule = {
       let status: SignalStatus;
       let reason: string | null = null;
       let lowest: (typeof valid)[number] | null = null;
+      let cheaperEliminated: (typeof valid)[number] | null = null;
+      let validCheaper = false;
       if (t.bidListStatus !== "COMPLETE") {
         status = "NOT_COMPUTABLE";
         reason = "bid_list_not_complete";
+      } else if (t.bids.filter((b) => b.priceMnt !== null).length < 2) {
+        status = "NOT_COMPUTABLE";
+        reason = "single_bid";
       } else if (winners.length === 0) {
         status = "NOT_COMPUTABLE";
         reason = "no_winner";
@@ -571,16 +589,20 @@ export const winnerNotLowestBid: Rule = {
         reason = "bid_price_missing";
       } else {
         for (const b of valid) if (lowest === null || b.priceMnt! < lowest.priceMnt!) lowest = b;
-        status = lowest !== null && lowest.priceMnt! < winner.priceMnt ? "FIRED" : "NOT_FIRED";
+        for (const b of t.bids) {
+          if (b.evaluationStatus !== "ELIMINATED" || b.priceMnt === null || b.priceMnt >= winner.priceMnt) continue;
+          if (cheaperEliminated === null || b.priceMnt < cheaperEliminated.priceMnt!) cheaperEliminated = b;
+        }
+        validCheaper = lowest !== null && lowest.priceMnt! < winner.priceMnt;
+        status = validCheaper || cheaperEliminated !== null ? "FIRED" : "NOT_FIRED";
       }
-      // How much more the winner costs than the cheapest valid bid. The
-      // workbook scores 1 from winnerPremiumPercent.high up, 0.5 below it.
+      // How much more the winner costs than the cheapest bid that lost to it.
+      const beaten = validCheaper ? lowest : cheaperEliminated;
       const premiumPercent =
-        status === "FIRED" && lowest?.priceMnt && winner?.priceMnt
-          ? percentOf(winner.priceMnt - lowest.priceMnt, lowest.priceMnt)
+        status === "FIRED" && beaten?.priceMnt && winner?.priceMnt
+          ? percentOf(winner.priceMnt - beaten.priceMnt, beaten.priceMnt)
           : null;
-      const score: 0.5 | 1 | undefined =
-        premiumPercent === null ? undefined : premiumPercent >= SIGNAL_CONFIG.winnerPremiumPercent.high ? 1 : 0.5;
+      const score: 0.5 | 1 | undefined = status !== "FIRED" ? undefined : validCheaper ? 1 : 0.5;
       return {
         status,
         reason,
@@ -593,6 +615,8 @@ export const winnerNotLowestBid: Rule = {
           winnerPriceMnt: winner?.priceMnt?.toString() ?? null,
           lowestValidName: lowest?.supplierName ?? null,
           lowestValidPriceMnt: lowest?.priceMnt?.toString() ?? null,
+          cheaperEliminatedName: cheaperEliminated?.supplierName ?? null,
+          cheaperEliminatedPriceMnt: cheaperEliminated?.priceMnt?.toString() ?? null,
           premiumPercent,
           status,
           reason,
@@ -966,7 +990,7 @@ export const mostBiddersEliminated: Rule = {
  */
 export const bidPricesClustered: Rule = {
   id: "bid-prices-clustered",
-  version: 1,
+  version: 2, // v2: the core index's thresholds (Ү8): under 1% / 1-2%, from two priced bids
   category: "ATTENTION",
   indicator: { code: "D2.2", family: "D", weight: 2, critical: false, kind: "RISK", legalBasis: "ТБОНӨХБАҮХАтХ 7.1.4, 48.8" },
   evaluate(facts) {
@@ -979,7 +1003,8 @@ export const bidPricesClustered: Rule = {
       let spread: number | null = null;
       if (t.bids.length < minBids) {
         status = "NOT_COMPUTABLE";
-        reason = "too_few_bids";
+        // A complete list of one bid has no spread to measure; a partial one is unknown.
+        reason = t.bidListStatus === "COMPLETE" ? "single_bid" : "too_few_bids";
       } else if (priced.length !== t.bids.length) {
         status = "NOT_COMPUTABLE";
         reason = "bid_price_missing";
@@ -1015,31 +1040,67 @@ export const bidPricesClustered: Rule = {
 // ------------------------------------------------------------------ E1.1
 
 /**
- * contract-near-tender-budget (ATTENTION), per contract: the contract is
- * priced at or just under the tender's budget. A contract above the budget
- * is E1.2 (contract-above-tender-budget), not this, so it does not fire
- * here.
+ * contract-near-tender-budget (ATTENTION), per contract, the core index's
+ * Ү6: the contract is priced at or just under the tender's budget. A
+ * contract above the budget is Ү13 (contract-above-tender-budget), not
+ * this, so one fact never scores twice.
+ *
+ * Where the project has no contract yet, the winning bid's price stands in
+ * for it, as the workbook says ("гэрээгүй бол шалгарсан саналын үнэ"). The
+ * budget is always the tender's own, never the budget line's.
  */
 export const contractNearTenderBudget: Rule = {
   id: "contract-near-tender-budget",
-  version: 1,
+  version: 2, // v2: the winning bid stands in where there is no contract
   category: "ATTENTION",
   indicator: { code: "E1.1", family: "E", weight: 2, critical: false, kind: "RISK", legalBasis: "IMF WP/22/94" },
   evaluate(facts) {
-    if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
     const { high, medium } = SIGNAL_CONFIG.contractToBudgetPercent;
+    type Priced = {
+      basis: "contract" | "winning_bid";
+      tenderId: string | null;
+      supplierName: string;
+      amountMnt: bigint;
+      budget: bigint | null;
+      reason: string | null;
+    };
     const links = linkContracts(facts);
-    const items = links.map(({ contract: c, tender, reason: linkReason }) => {
-      const budget = tender?.budgetAmountMnt ?? null;
+    let priced: Priced[] = links.map(({ contract: c, tender, reason }) => ({
+      basis: "contract",
+      tenderId: c.tenderId,
+      supplierName: c.supplierName,
+      amountMnt: c.amountMnt,
+      budget: tender?.budgetAmountMnt ?? null,
+      reason,
+    }));
+    let evidence = linkedEvidence(links);
+    if (facts.contracts.length === 0) {
+      const awarded = facts.tenders.flatMap((t) => {
+        const winners = t.bids.filter((b) => b.isWinner);
+        const winner = winners.length === 1 ? winners[0]! : null;
+        return t.status === "CANCELLED" || winner === null || winner.priceMnt === null ? [] : [{ tender: t, winner }];
+      });
+      if (awarded.length === 0) return notComputable("no_contract", { contracts: [] }, []);
+      priced = awarded.map(({ tender, winner }) => ({
+        basis: "winning_bid",
+        tenderId: tender.id,
+        supplierName: winner.supplierName,
+        amountMnt: winner.priceMnt!,
+        budget: tender.budgetAmountMnt,
+        reason: null,
+      }));
+      evidence = awarded.map(({ tender }) => tenderEvidence(tender));
+    }
+    const items = priced.map((c) => {
       let status: SignalStatus;
-      let reason = linkReason;
+      let reason = c.reason;
       let percent: number | null = null;
       if (reason !== null) status = "NOT_COMPUTABLE";
-      else if (budget === null || budget <= 0n) {
+      else if (c.budget === null || c.budget <= 0n) {
         status = "NOT_COMPUTABLE";
         reason = "no_tender_budget";
       } else {
-        percent = percentOf(c.amountMnt, budget);
+        percent = percentOf(c.amountMnt, c.budget);
         status = percent >= medium && percent <= 100 ? "FIRED" : "NOT_FIRED";
       }
       return {
@@ -1049,8 +1110,9 @@ export const contractNearTenderBudget: Rule = {
         inputs: {
           tenderId: c.tenderId,
           supplierName: c.supplierName,
+          basis: c.basis,
           contractAmountMnt: c.amountMnt.toString(),
-          tenderBudgetMnt: budget?.toString() ?? null,
+          tenderBudgetMnt: c.budget?.toString() ?? null,
           percentOfBudget: percent,
           status,
           reason,
@@ -1058,13 +1120,7 @@ export const contractNearTenderBudget: Rule = {
       };
     });
     const { status, reason } = combine(items);
-    return {
-      status,
-      reason,
-      score: worstScore(items),
-      inputs: { contracts: items.map((i) => i.inputs) },
-      evidence: linkedEvidence(links),
-    };
+    return { status, reason, score: worstScore(items), inputs: { contracts: items.map((i) => i.inputs) }, evidence };
   },
 };
 
@@ -1288,18 +1344,16 @@ export const fundingWithoutContract: Rule = {
 };
 
 /**
- * budget-without-tender (DATA_GAP): the project has a budget but no tender.
- * Scores 1 where money has already moved — a contract was signed or
- * financing was reported — and the tender was looked for and not found;
- * 0.5 where the budget decision is more than tenderDelayMonths old and
- * still has no tender.
- *
- * This is the workbook's G1.9, which gives a legal-violation indicator a
- * middle condition; it is kept as the workbook writes it.
+ * budget-without-tender (DATA_GAP), half of the core index's Ү1: the project
+ * has a budget, and its tender was looked for and not found. Scores 1 where
+ * money has already moved (a contract was signed or financing reported) or
+ * the budget decision is tenderDelayMonths.high months old; 0.5 from
+ * tenderDelayMonths.medium months. A tender nobody looked for decides
+ * nothing.
  */
 export const budgetWithoutTender: Rule = {
   id: "budget-without-tender",
-  version: 1,
+  version: 2, // v2: the core index's bands (Ү1): 6 months scores 1, 3 to 6 scores 0.5
   category: "DATA_GAP",
   indicator: { code: "G1.9", family: "G", weight: 3, critical: false, kind: "LEGAL", legalBasis: "ТБОНӨХБАҮХАтХ 18.1, 44.3" },
   evaluate(facts, asOfDate) {
@@ -1330,8 +1384,10 @@ export const budgetWithoutTender: Rule = {
         evidence: [...facts.contracts.map(contractEvidence), ...facts.progressReports.map(reportEvidence)],
       };
     }
-    if (monthsSince !== null && monthsSince >= SIGNAL_CONFIG.tenderDelayMonths) {
-      return { status: "FIRED", reason: null, score: 0.5, inputs, evidence: facts.budgetLines.map(budgetEvidence) };
+    const { high, medium } = SIGNAL_CONFIG.tenderDelayMonths;
+    if (monthsSince !== null && monthsSince >= medium) {
+      const score = monthsSince >= high ? 1 : 0.5;
+      return { status: "FIRED", reason: null, score, inputs, evidence: facts.budgetLines.map(budgetEvidence) };
     }
     return { status: "NOT_FIRED", reason: null, inputs, evidence: facts.budgetLines.map(budgetEvidence) };
   },
@@ -1598,12 +1654,13 @@ function categoryGroup(corpus: Corpus, category: string | null, fiscalYear: numb
  */
 export const supplierCategoryShare: Rule = {
   id: "supplier-category-share",
-  version: 1,
+  version: 2, // v2: not computed below categoryMinContracts contracts in the category (Ү10)
   category: "ATTENTION",
   indicator: { code: "D3.3", family: "D", weight: 2, critical: false, kind: "RISK", legalBasis: "IMF WP/22/94" },
   evaluate(facts, _asOfDate, corpus) {
     if (facts.contracts.length === 0) return notComputable("no_contract", { contracts: [] }, []);
-    const { high, medium, minContracts } = SIGNAL_CONFIG.categorySharePercent;
+    const { high, medium } = SIGNAL_CONFIG.categorySharePercent;
+    const minContracts = SIGNAL_CONFIG.categoryMinContracts;
     const items = facts.contracts.map((c) => {
       const category = tenderOf(facts, c)?.category ?? null;
       const group = categoryGroup(corpus, category, facts.fiscalYear);
@@ -1665,7 +1722,7 @@ export const supplierCategoryShare: Rule = {
  */
 export const supplierRepeatInCategory: Rule = {
   id: "supplier-repeat-in-category",
-  version: 1,
+  version: 2, // v2: not computed below categoryMinContracts contracts in the category (Ү10)
   category: "ATTENTION",
   indicator: { code: "D3.4", family: "D", weight: 2, critical: false, kind: "RISK", legalBasis: "Статистик (давтан шалгаралт)" },
   evaluate(facts, _asOfDate, corpus) {
@@ -1681,6 +1738,9 @@ export const supplierRepeatInCategory: Rule = {
       if (category === null || buyer === null) {
         status = "NOT_COMPUTABLE";
         reason = "no_category";
+      } else if (categoryGroup(corpus, category, facts.fiscalYear).length < SIGNAL_CONFIG.categoryMinContracts) {
+        status = "NOT_COMPUTABLE";
+        reason = "too_few_in_category";
       } else {
         count = categoryGroup(corpus, category, facts.fiscalYear).filter(
           (row) => row.supplierKey === c.supplierKey && row.procuringEntity === buyer,
@@ -2541,6 +2601,129 @@ export const cancellationReasonNotFound: Rule = {
   },
 };
 
+// ========================================================================
+// The core index (core.ts): two conditions no earlier rule tested
+// ========================================================================
+
+/**
+ * award-without-contract (DATA_GAP), the other half of the core index's Ү1:
+ * a tender was awarded, the contract was looked for and not found, and
+ * contractDelayDays have passed since the award. Scores 1 from `high` days,
+ * 0.5 from `medium`.
+ *
+ * It decides nothing unless the contract search is SEARCHED_NOT_FOUND: a
+ * contract nobody looked for is not a broken trail. The award date is
+ * awardedAt, else the day the award notice was published; a tender with
+ * neither cannot be timed.
+ */
+export const awardWithoutContract: Rule = {
+  id: "award-without-contract",
+  version: 1,
+  category: "DATA_GAP",
+  indicator: null,
+  evaluate(facts, asOfDate) {
+    const awarded = facts.tenders.filter((t) => t.status === "AWARDED");
+    const base = {
+      asOfDate: formatIsoDate(asOfDate),
+      contractCount: facts.contracts.length,
+      contractSearchStatus: facts.search.contract,
+    };
+    // A recorded contract settles it, whatever is known about the tender.
+    if (facts.contracts.length > 0) {
+      return { status: "NOT_FIRED", reason: null, inputs: { ...base, tenders: [] }, evidence: facts.contracts.map(contractEvidence) };
+    }
+    if (facts.tenders.length === 0) return notComputable("no_tender", { ...base, tenders: [] }, []);
+    if (awarded.length === 0) return notComputable("no_awarded_tender", { ...base, tenders: [] }, []);
+    if (facts.search.contract !== "SEARCHED_NOT_FOUND") return notComputable("contract_not_searched", { ...base, tenders: [] }, []);
+    const { high, medium } = SIGNAL_CONFIG.contractDelayDays;
+    const items = awarded.map((t) => {
+      const since = t.awardedAt ?? t.awardNoticePublishedAt;
+      const days = since === null ? null : Math.floor((asOfDate.getTime() - since.getTime()) / DAY_MS);
+      const status: SignalStatus = days === null ? "NOT_COMPUTABLE" : days >= medium ? "FIRED" : "NOT_FIRED";
+      const reason = days === null ? "no_award_date" : null;
+      return {
+        status,
+        reason,
+        score: (days !== null && days >= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: { tenderId: t.id, awardedAt: iso(since), daysSinceAward: days, status, reason },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { ...base, tenders: items.map((i) => i.inputs) },
+      evidence: awarded.map(tenderEvidence),
+    };
+  },
+};
+
+/**
+ * handover-not-found (DATA_GAP), per contract, half of the core index's Ү14:
+ * the effective end date (extendedEndDate ?? endDate) passed handoverDelayDays
+ * ago, and the handover act was looked for and not found. Scores 1 from
+ * `high` days, 0.5 from `medium`.
+ *
+ * possibly-overdue reports the same gap without the search: it is a note
+ * about our data and scores nothing. This rule scores, so it needs somebody
+ * to have looked. With handoverSearchStatus NOT_SEARCHED it does not decide,
+ * however long ago the contract ended.
+ */
+export const handoverNotFound: Rule = {
+  id: "handover-not-found",
+  version: 1,
+  category: "DATA_GAP",
+  indicator: null,
+  evaluate(facts, asOfDate) {
+    if (facts.contracts.length === 0) {
+      return notComputable("no_contract", { asOfDate: formatIsoDate(asOfDate), contracts: [] }, []);
+    }
+    const { high, medium } = SIGNAL_CONFIG.handoverDelayDays;
+    const items = facts.contracts.map((c) => {
+      const effectiveEnd = c.extendedEndDate ?? c.endDate;
+      let status: SignalStatus;
+      let reason: string | null = null;
+      let daysPastEnd: number | null = null;
+      if (c.handedOverAt !== null) status = "NOT_FIRED";
+      else if (effectiveEnd === null) {
+        status = "NOT_COMPUTABLE";
+        reason = "no_end_date";
+      } else {
+        daysPastEnd = Math.floor((asOfDate.getTime() - effectiveEnd.getTime()) / DAY_MS);
+        if (daysPastEnd < medium) status = "NOT_FIRED";
+        else if (c.handoverSearchStatus !== "SEARCHED_NOT_FOUND") {
+          status = "NOT_COMPUTABLE";
+          reason = "handover_not_searched";
+        } else status = "FIRED";
+      }
+      return {
+        status,
+        reason,
+        score: (daysPastEnd !== null && daysPastEnd >= high ? 1 : 0.5) as 0.5 | 1,
+        inputs: {
+          tenderId: c.tenderId,
+          supplierName: c.supplierName,
+          effectiveEndDate: iso(effectiveEnd),
+          handedOverAt: iso(c.handedOverAt),
+          handoverSearchStatus: c.handoverSearchStatus,
+          daysPastEnd,
+          status,
+          reason,
+        },
+      };
+    });
+    const { status, reason } = combine(items);
+    return {
+      status,
+      reason,
+      score: worstScore(items),
+      inputs: { asOfDate: formatIsoDate(asOfDate), contracts: items.map((i) => i.inputs) },
+      evidence: facts.contracts.map(contractEvidence),
+    };
+  },
+};
+
 /**
  * Every project rule, in the order the methodology page lists them: the
  * four of the spec, the four added after it, then the workbook indicators.
@@ -2588,4 +2771,6 @@ export const RULES: readonly Rule[] = [
   contractExtendedRepeatedly,
   lateOpening,
   cancellationReasonNotFound,
+  awardWithoutContract,
+  handoverNotFound,
 ];

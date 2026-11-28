@@ -7,16 +7,20 @@ import { Link } from "@/components/link";
 import { MoneyFlow, ProjectDates, ProjectKpis } from "@/components/project-overview";
 import { ProjectComplaints } from "@/components/project-complaints";
 import { RiskIndexCard } from "@/components/risk-index-card";
+import { ShareButtons } from "@/components/share-buttons";
 import { Signals } from "@/components/signals";
 import { SourceFold, SourceLink } from "@/components/source-list";
 import { ProjectSteps, projectTrailSteps } from "@/components/timeline";
 import { physicalMilestones } from "@/lib/data/physical-milestones";
 import { getLatestImportRun, getProjectPage, getRiskIndexHistory } from "@/lib/data/queries";
-import { districtPath, getDistrict } from "@/lib/districts";
+import { districtPath, getUnit, unitGenitive, unitLabel } from "@/lib/districts";
+import { soumLabel, soumsFromName } from "@/lib/soum";
 import { formatDate } from "@/lib/format";
-import { COMPLAINTS, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
+import { UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
+import { getPrisma } from "@/lib/prisma";
+import { projectStage, suggestedIssues } from "@/lib/reports/issues";
+import { reviewedReportCounts } from "@/lib/reports/store";
 import { shareFacts } from "@/lib/share";
-import { submitFormHref } from "@/lib/submit";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -40,12 +44,20 @@ export default async function ProjectPage({ params }: Props) {
   const { project, sources } = data;
   const history = await getRiskIndexHistory(project.id);
   const asOf = formatDate((await getLatestImportRun())?.asOfDate);
-  const district = getDistrict(project.districtCode);
+  const district = getUnit(project.districtCode);
   const milestone = physicalMilestones[project.id];
   const documents = [...sources.values()];
   if (milestone) documents.push(milestone.source);
 
   const steps = projectTrailSteps(project);
+
+  // What the report form offers first, from where the project stands.
+  const issues = suggestedIssues({
+    stage: projectStage(project),
+    firedRuleIds: project.signals.filter((s) => s.status === "FIRED").map((s) => s.ruleId),
+  }).map(({ key, label, starter, suggested }) => ({ key, label, starter, suggested }));
+  // A deploy can be live a moment before its migration: the page then shows no counts rather than failing.
+  const reportCounts = await reviewedReportCounts(getPrisma(), project.id).catch(() => []);
 
   // The name's source: the project's own document, else its first budget line.
   const nameSource = project.sourceDocument
@@ -55,7 +67,7 @@ export default async function ProjectPage({ params }: Props) {
       : null;
 
   const back = district
-    ? { href: districtPath(district, "/tusul"), label: `${district.name} дүүргийн төслүүд` }
+    ? { href: districtPath(district, "/tusul"), label: `${unitGenitive(district)} төслүүд` }
     : { href: "/tusul", label: "Бүх төсөл" };
 
   return (
@@ -71,7 +83,11 @@ export default async function ProjectPage({ params }: Props) {
           <div className="grid min-w-0 gap-2">
             <p className="m-0 text-small text-fg-muted">
               <span className="font-semibold text-fg tabular-nums">{project.id}</span>
-              {district ? <> · {district.name} дүүрэг</> : null} · Хороо: {project.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT} ·{" "}
+              {district ? <> · {unitLabel(district)}</> : null} ·{" "}
+              {district?.kind === "aimag"
+                ? `Сум: ${project.adminUnit?.name ?? (soumsFromName(project.name).map(soumLabel).join(", ") || UNKNOWN_ADMIN_UNIT)}`
+                : `Хороо: ${project.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT}`}{" "}
+              ·{" "}
               {project.fiscalYear} он
             </p>
             <h1 className="m-0 text-h1 break-words">{project.name}</h1>
@@ -87,11 +103,15 @@ export default async function ProjectPage({ params }: Props) {
               </p>
             ) : null}
           </div>
-          {/* Everything on this page as one file: amounts in tögrög, dates as YYYY-MM-DD. */}
-          <a href={`/tusul/${project.slug}/data.json`} download className={`${buttonLinkClass("secondary")} justify-self-start`}>
-            <Download aria-hidden="true" size={16} />
-            JSON татах
-          </a>
+          <div className="flex flex-wrap items-center gap-2 justify-self-start">
+            {/* The words a shared link carries are the ones its preview shows (generateMetadata above). */}
+            <ShareButtons title={project.name} text={shareFacts(project.budgetLines, steps.map((s) => s.state)).description} />
+            {/* Everything on this page as one file: amounts in tögrög, dates as YYYY-MM-DD. */}
+            <a href={`/tusul/${project.slug}/data.json`} download className={buttonLinkClass("secondary")}>
+              <Download aria-hidden="true" size={16} />
+              JSON татах
+            </a>
+          </div>
         </div>
       </div>
 
@@ -123,7 +143,7 @@ export default async function ProjectPage({ params }: Props) {
         context={{ subject: { kind: "project", name: project.name, id: project.id }, asOf }}
       />
 
-      <ProjectComplaints project={project} submitHref={submitFormHref({ projectId: project.id, item: COMPLAINTS.formItem })} />
+      <ProjectComplaints project={project} issues={issues} reportCounts={reportCounts} />
 
       <SourceFold id="sources" title="Эх сурвалж" documents={documents} />
     </div>

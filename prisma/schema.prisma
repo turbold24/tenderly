@@ -3,7 +3,8 @@
 // Shaped by the PM–developer sheet contract (docs/sheets.md) and the column
 // template in data/template/. All tables except ImportRun and ImportChange are
 // fully replaced by `pnpm run import <dir>`; ImportChange is the one table
-// an import only adds to.
+// an import only adds to. CitizenReport is not sheet data at all: readers
+// write it through the site and an import never touches it.
 //
 // Keys that appear in the Google Sheet (AdminUnit.code, SourceDocument.id,
 // Project.id, Tender.id) are the PM's stable text IDs; all other tables use
@@ -61,6 +62,10 @@ enum BudgetLevel {
   DISTRICT
   CAPITAL
   STATE
+  /// An aimag's own budget, and a soum's: the levels an aimag project has
+  /// where a capital project has CAPITAL and DISTRICT.
+  AIMAG
+  SOUM
 }
 
 enum TenderStatus {
@@ -400,6 +405,9 @@ model Contract {
   /// Act that records handedOverAt.
   handoverSourceDocumentId  String?
   handoverSourcePage        String?
+  /// Whether anyone looked for the handover act. Only SEARCHED_NOT_FOUND lets
+  /// the core index's Ү14 fire: an act nobody looked for is not a missing act.
+  handoverSearchStatus      SearchStatus       @default(NOT_SEARCHED)
   /// The contract itself.
   sourceDocumentId          String
   sourcePage                String?
@@ -463,6 +471,11 @@ model Signal {
   /// indicator of the workbook. The weights and the formula are in code
   /// (src/lib/signals/config.ts, score.ts).
   indicatorScore      Float?
+  /// True when the rule could not decide because its step of the trail does
+  /// not exist for the project (a single bid, a contract looked for and not
+  /// found): the workbook's "Х". Such an indicator leaves the coverage
+  /// denominator. Always false unless the status is NOT_COMPUTABLE.
+  notApplicable       Boolean        @default(false)
   basedOnUnverified   Boolean        @default(false)
   /// Source documents of the UNVERIFIED rows behind it, for that marker's link.
   unverifiedSourceIds String[]       @default([])
@@ -507,7 +520,9 @@ model ProjectRiskIndex {
   /// LOW, MEDIUM, HIGH or VERY_HIGH (config.ts, RISK_LEVELS); null when there is none.
   level            String?
   coverage         Float
+  /// Core indicators a rule scored.
   coveredCount     Int
+  /// Core indicators that apply to the project: all 14 less those marked Х.
   liveCount        Int
   /// True when the level came from a critical indicator, not from the value.
   liftedByCritical Boolean
@@ -517,6 +532,37 @@ model ProjectRiskIndex {
   computedAt       DateTime
 
   project Project @relation(fields: [projectId], references: [id])
+}
+
+/// Where a reader's report stands. Only REVIEWED ones are counted on the page.
+enum CitizenReportStatus {
+  NEW
+  REVIEWED
+  REJECTED
+}
+
+/// What a reader told the team about a project through the form on its page
+/// (src/lib/reports). Not sheet data: an import never reads or clears it.
+/// Holds nothing that identifies the sender: no name, contact or address.
+model CitizenReport {
+  id        Int                 @id @default(autoincrement())
+  /// No relation on purpose: an import deletes and recreates every project.
+  projectId String
+  /// A key of the issue catalogue (src/lib/reports/issues.ts). Text, so the
+  /// catalogue can change without a migration.
+  issue     String
+  /// The reader's own words; null when they sent the suggested issue as is.
+  /// Never shown on the site.
+  text      String?
+  status    CitizenReportStatus @default(NEW)
+  createdAt DateTime            @default(now())
+  /// Keyed hash of the sender's address and the day, only to cap how many
+  /// reports one sender makes in a day. It changes every day and cannot be
+  /// turned back into an address.
+  senderDay String
+
+  @@index([projectId, status])
+  @@index([senderDay])
 }
 
 model ImportRun {

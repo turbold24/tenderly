@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import type { TransactionClient } from "@/lib/import/load";
-import { CATEGORY_WEIGHTS, MIN_INDEX_COVERAGE, RISK_LEVELS } from "./config";
+import { MIN_INDEX_COVERAGE, MIN_INDEX_INDICATORS, RISK_LEVELS } from "./config";
+import { CORE_INDICATORS } from "./core";
 import { RULES } from "./rules";
 import { scoreProject } from "./score";
 import type { Rule, SignalResult } from "./types";
@@ -21,6 +22,7 @@ export async function writeSignals(
         category: r.category,
         status: r.status,
         indicatorScore: r.indicatorScore,
+        notApplicable: r.notApplicable,
         inputs: { ...r.inputs, reason: r.reason, evidence: r.evidence },
         basedOnUnverified: r.basedOnUnverified,
         unverifiedSourceIds: r.unverifiedSourceIds,
@@ -38,14 +40,16 @@ export async function writeSignals(
  * only compares two imports whose fingerprints match.
  */
 export function indexFingerprint(rules: readonly Rule[] = RULES): string {
+  const versions = new Map(rules.map((r) => [r.id, r.version]));
   const parts = [
-    ...rules
-      .filter((r) => r.indicator !== null)
-      .map((r) => `${r.id}@${r.version}:${r.indicator!.code}:${r.indicator!.weight}:${r.indicator!.critical ? "c" : ""}`)
-      .sort(),
-    JSON.stringify(CATEGORY_WEIGHTS),
+    "core",
+    ...CORE_INDICATORS.map(
+      (i) =>
+        `${i.code}:${i.weight}:${i.critical ? "c" : ""}:${i.rules.map((r) => `${r.id}@${versions.get(r.id) ?? 0}${r.cap ? `<=${r.cap}` : ""}`).join("+")}`,
+    ),
     RISK_LEVELS.map((l) => `${l.key}<${l.max}`).join(","),
     String(MIN_INDEX_COVERAGE),
+    String(MIN_INDEX_INDICATORS),
   ];
   return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 16);
 }
@@ -67,7 +71,7 @@ export function riskIndexRows(results: SignalResult[], computedAt: Date): Prisma
       level: index.level?.key ?? null,
       coverage: index.coverage,
       coveredCount: index.coveredCount,
-      liveCount: index.liveCount,
+      liveCount: index.applicableCount,
       liftedByCritical: index.liftedByCritical,
       fingerprint,
       computedAt,
