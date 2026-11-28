@@ -11,8 +11,8 @@ import { type InquirySubject, buildInquiry } from "@/lib/signals/inquiry";
 import { describeSignal, signalSourceIds } from "@/lib/signals/messages";
 import type { Json } from "@/lib/signals/types";
 import { Badge, BadgeList } from "./badge";
+import { DocumentLinks } from "./document-links";
 import { InquiryBox } from "./inquiry-box";
-import { Link } from "./link";
 import { card } from "./card";
 
 /** A stored project signal, or one computed for a page (the supplier's repeat-winner). */
@@ -79,22 +79,4 @@ export function SignalCard({ signal, sources, context }: { signal: Signal; sourc
       {inquiry ? <InquiryBox text={inquiry} /> : null}
     </article>
   );
-}
-
-function DocumentLinks({ ids, sources }: { ids: string[]; sources: Sources }) {
-  return ids.map((id, i) => {
-    const doc = sources.get(id);
-    return (
-      <span key={id}>
-        {i > 0 ? "; " : null}
-        {doc ? (
-          <Link href={doc.url} external>
-            {doc.title}
-          </Link>
-        ) : (
-          id
-        )}
-      </span>
-    );
-  });
 }
