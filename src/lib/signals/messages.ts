@@ -28,7 +28,7 @@ export const RULE_TITLES: Record<string, string> = {
   "short-bidding-window": "Тендер зарласнаас нээх хүртэлх хугацаа тухайн аргын доод хугацаанаас богино",
   "contract-above-tender-budget": "Гэрээний дүн тендерийн төсөвт өртгөөс их",
   "contract-before-tender-opening": "Гэрээ байгуулсан огноо тендер нээсэн огнооноос өмнө",
-  "winner-not-lowest-bid": "Шалгарсан санал хамгийн бага үнэтэй хүчинтэй санал биш",
+  "winner-not-lowest-bid": "Шалгарсан саналаас бага үнэтэй санал шалгараагүй",
   "repeat-winner": "Хэд хэдэн төслийн гэрээ авсан, бүртгэгдсэн гэрээний дүнд эзлэх хувь өндөр",
   "long-bidding-window": "Тендер хүлээн авах хугацаа ижил аргын дунджаас хамаагүй урт",
   "funding-before-contract": "Санхүүжилтийн тайлан гэрээ байгуулсан огнооноос өмнө",
@@ -64,6 +64,8 @@ export const RULE_TITLES: Record<string, string> = {
   "contract-extended-repeatedly": "Гэрээний хугацааг хэд хэдэн удаа сунгасан",
   "late-opening": "Тендерийг хүлээн авах хугацаа дууссанаас хойш 1 цагаас хожуу нээсэн",
   "cancellation-reason-not-found": "Шалгаруулалгүй дууссан тендерийн шалтгааныг хайсан, олдоогүй",
+  "award-without-contract": "Тендер шалгарсан ч гэрээг хайсан, олдоогүй",
+  "handover-not-found": "Гэрээний хугацаа дууссан, хүлээлцсэн актыг хайсан, олдоогүй",
 };
 
 export const REASONS: Record<string, string> = {
@@ -122,6 +124,9 @@ export const REASONS: Record<string, string> = {
   no_published_date: "Тендер зарласан огноо байхгүй.",
   too_few_same_method: "Ижил аргаар зарласан тендер цөөн тул дундажтай харьцуулаагүй.",
   too_few_bids: "Ирүүлсэн санал цөөн.",
+  single_bid: "Үнэтэй санал хоёроос цөөн тул харьцуулах зүйлгүй: энэ үзүүлэлт хамаарахгүй.",
+  no_awarded_tender: "Шалгарсан тендер байхгүй.",
+  handover_not_searched: "Хүлээлцсэн актыг хайгаагүй тул олдоогүй гэж үзэх боломжгүй.",
   bidder_count_unknown: "Оролцогчийн тоо тодорхойгүй.",
   evaluation_unknown: "Зарим саналын үнэлгээний дүн тодорхойгүй.",
   no_earlier_contract: "Энэ нийлүүлэгчийн өмнөх гэрээ бүртгэгдээгүй.",
@@ -273,6 +278,10 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
       const winner = stringField(t, "winnerPriceMnt");
       const lowest = stringField(t, "lowestValidPriceMnt");
       if (stringField(t, "status") === "NOT_COMPUTABLE" || winner === null || lowest === null) return prefix + notComputableLine(t);
+      const eliminated = stringField(t, "cheaperEliminatedPriceMnt");
+      if (BigInt(lowest) >= BigInt(winner) && eliminated !== null) {
+        return `${prefix}Шалгарсан: ${stringField(t, "winnerName")} ${formatMntText(winner)} > хасагдсан бага үнэтэй санал: ${stringField(t, "cheaperEliminatedName")} ${formatMntText(eliminated)}`;
+      }
       if (BigInt(lowest) < BigInt(winner)) {
         return `${prefix}Шалгарсан: ${stringField(t, "winnerName")} ${formatMntText(winner)} > хамгийн бага хүчинтэй санал: ${stringField(t, "lowestValidName")} ${formatMntText(lowest)}`;
       }
@@ -361,7 +370,8 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
     const amount = stringField(c, "contractAmountMnt");
     const budget = stringField(c, "tenderBudgetMnt");
     if (amount === null || budget === null) return "тендерийн төсөвт өртөг байхгүй";
-    return `${formatMntText(amount)} / ${formatMntText(budget)} = ${numberField(c, "percentOfBudget")}%`;
+    const basis = stringField(c, "basis") === "winning_bid" ? "шалгарсан саналын үнэ " : "";
+    return `${basis}${formatMntText(amount)} / ${formatMntText(budget)} = ${numberField(c, "percentOfBudget")}%`;
   }),
 
   "contract-far-above-supplier-history": perContract((c) => {
@@ -552,6 +562,28 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
       `Жил бүрийн сүүлийн тайлангаар — ${years.join("; ")}`,
     ];
   },
+
+  "award-without-contract"(inputs) {
+    const tenders = arrayField(inputs, "tenders");
+    const lines = tenders.map((t) => {
+      const prefix = tenders.length > 1 ? `${stringField(t, "tenderId")}: ` : "";
+      const days = numberField(t, "daysSinceAward");
+      return days === null
+        ? prefix + notComputableLine(t)
+        : `${prefix}Шалгаруулсан ${stringField(t, "awardedAt")}, түүнээс хойш ${days} хоног, гэрээг хайсан, олдоогүй`;
+    });
+    return lines.length > 0 ? lines : [`Бүртгэгдсэн гэрээ: ${numberField(inputs, "contractCount")}`];
+  },
+
+  "handover-not-found": perContract((c) => {
+    const handedOver = stringField(c, "handedOverAt");
+    if (handedOver !== null) return `хүлээлгэн өгсөн огноо: ${handedOver}`;
+    const days = numberField(c, "daysPastEnd");
+    if (days === null) return "дуусах огноо байхгүй";
+    if (days < 0) return `дуусах огноо ${stringField(c, "effectiveEndDate")}, хугацаа дуусаагүй`;
+    const search = stringField(c, "handoverSearchStatus") === "SEARCHED_NOT_FOUND" ? "хүлээлцсэн актыг хайсан, олдоогүй" : "хүлээлцсэн актыг хайгаагүй";
+    return `дуусах огноо ${stringField(c, "effectiveEndDate")}, түүнээс хойш ${days} хоног, ${search}`;
+  }),
 
   "budget-without-tender"(inputs) {
     const months = numberField(inputs, "monthsSinceDecision");

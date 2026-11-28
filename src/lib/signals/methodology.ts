@@ -90,8 +90,8 @@ export const METHODOLOGY: MethodologyEntry[] = [
   },
   {
     ruleId: "winner-not-lowest-bid",
-    formula: "Саналын жагсаалт бүрэн, яг нэг санал шалгарсан, мөн шалгарсан саналаас бага үнэтэй хүчинтэй санал байгаа.",
-    notComputable: "Саналын жагсаалт бүрэн биш, шалгарсан санал байхгүй эсвэл хэд хэд, хүчинтэй саналын үнэ дутуу үед.",
+    formula: "Саналын жагсаалт бүрэн, яг нэг санал шалгарсан, мөн шалгарсан саналаас бага үнэтэй хүчинтэй санал байгаа (өндөр); эсвэл шалгарсан саналаас бага үнэтэй санал зөвхөн хасагдсан саналуудын дунд байгаа (дунд). Үндсэн индексийн Ү7.",
+    notComputable: "Саналын жагсаалт бүрэн биш, шалгарсан санал байхгүй эсвэл хэд хэд, хүчинтэй саналын үнэ дутуу үед. Үнэтэй санал 2-оос цөөн бол харьцуулах зүйлгүй тул хамаарахгүй (Х).",
     indicator: {
       code: "R036",
       name: "Lowest bid disqualified",
@@ -155,14 +155,14 @@ export const METHODOLOGY: MethodologyEntry[] = [
   {
     ruleId: "bid-prices-clustered",
     formula: `${C.bidSpreadPercent.minBids}-аас доошгүй санал бүгд үнэтэй бөгөөд үнийн хэлбэлзлийн коэффициент (стандарт хазайлт ÷ дундаж) ${C.bidSpreadPercent.high}%-иас бага (өндөр) эсвэл ${C.bidSpreadPercent.high}-${C.bidSpreadPercent.medium}% (дунд).`,
-    notComputable: `Санал ${C.bidSpreadPercent.minBids}-аас цөөн, эсвэл аль нэг саналын үнэ дутуу үед.`,
+    notComputable: `Аль нэг саналын үнэ дутуу, эсвэл бүрэн биш жагсаалтад ${C.bidSpreadPercent.minBids}-аас цөөн санал байгаа үед. Бүрэн жагсаалтад санал ${C.bidSpreadPercent.minBids}-аас цөөн бол хамаарахгүй (Х).`,
     indicator: null,
     noIndicator: NOT_IN_CARDINAL,
   },
   {
     ruleId: "contract-near-tender-budget",
-    formula: `Гэрээний дүн ÷ тендерийн төсөвт өртөг нь ${C.contractToBudgetPercent.high}-100% (өндөр) эсвэл ${C.contractToBudgetPercent.medium}-${C.contractToBudgetPercent.high}% (дунд). 100%-иас дээш нь энэ биш, E1.2 үзүүлэлт.`,
-    notComputable: "Гэрээ тендертэй холбогдоогүй, тендерийн төсөвт өртөг байхгүй, эсвэл нэг тендерт хэд хэдэн гэрээ холбогдсон үед.",
+    formula: `Гэрээний дүн ÷ тендерийн төсөвт өртөг нь ${C.contractToBudgetPercent.high}-100% (өндөр) эсвэл ${C.contractToBudgetPercent.medium}-${C.contractToBudgetPercent.high}% (дунд). 100%-иас дээш нь энэ биш, «дүн хэтэрсэн» үзүүлэлт (Ү13). Гэрээ бүртгэгдээгүй бол шалгарсан саналын үнийг тендерийн төсөвт өртөгтэй харьцуулна.`,
+    notComputable: "Гэрээ тендертэй холбогдоогүй, тендерийн төсөвт өртөг байхгүй, нэг тендерт хэд хэдэн гэрээ холбогдсон, эсвэл гэрээ ч, үнэтэй шалгарсан санал ч байхгүй үед.",
     indicator: null,
     noIndicator: NOT_IN_CARDINAL,
   },
@@ -203,7 +203,7 @@ export const METHODOLOGY: MethodologyEntry[] = [
   },
   {
     ruleId: "budget-without-tender",
-    formula: `Төсвийн мөр байгаа, тендер нэг ч бүртгэгдээгүй, тендерийн хайлтын төлөв «Хайсан, олдоогүй», мөн гэрээ эсвэл санхүүжилт бүртгэгдсэн (өндөр); эсвэл хамгийн эрт төсвийн шийдвэрээс хойш ${C.tenderDelayMonths} сараас дээш өнгөрсөн (дунд).`,
+    formula: `Төсвийн мөр байгаа, тендер нэг ч бүртгэгдээгүй, тендерийн хайлтын төлөв «Хайсан, олдоогүй», мөн гэрээ эсвэл санхүүжилт бүртгэгдсэн, эсвэл хамгийн эрт төсвийн шийдвэрээс хойш ${C.tenderDelayMonths.high} сараас дээш өнгөрсөн (өндөр); ${C.tenderDelayMonths.medium}-${C.tenderDelayMonths.high} сар өнгөрсөн (дунд). Үндсэн индексийн Ү1.`,
     notComputable: "Төсвийн мөр байхгүй, эсвэл тендерийг хайгаагүй үед.",
     indicator: null,
     noIndicator: NOT_IN_CARDINAL,
@@ -239,14 +239,14 @@ export const METHODOLOGY: MethodologyEntry[] = [
   {
     ruleId: "supplier-category-share",
     formula: `Тухайн ангилал, тухайн санхүүгийн жилд бүртгэгдсэн бүх гэрээний дүнд энэ нийлүүлэгчийн эзлэх хувь ${C.categorySharePercent.high}%-иас дээш (өндөр) эсвэл ${C.categorySharePercent.medium}-${C.categorySharePercent.high}% (дунд). Зөвхөн энэ сайтад бүртгэгдсэн гэрээг тооцно.`,
-    notComputable: `Тендерийн ангилал бүртгэгдээгүй, эсвэл тухайн ангилал, жилд ${C.categorySharePercent.minContracts}-аас цөөн гэрээ бүртгэгдсэн үед.`,
+    notComputable: `Тендерийн ангилал бүртгэгдээгүй, эсвэл тухайн ангилал, жилд ${C.categoryMinContracts}-аас цөөн гэрээ бүртгэгдсэн үед.`,
     indicator: null,
     noIndicator: NOT_IN_CARDINAL,
   },
   {
     ruleId: "supplier-repeat-in-category",
     formula: `Нэг захиалагч нэг нийлүүлэгчтэй нэг ангилалд нэг жилд ${C.repeatInCategory.high} буюу түүнээс олон гэрээ (өндөр) эсвэл ${C.repeatInCategory.medium} гэрээ (дунд) байгуулсан.`,
-    notComputable: "Тендерийн ангилал эсвэл захиалагч бүртгэгдээгүй үед.",
+    notComputable: `Тендерийн ангилал эсвэл захиалагч бүртгэгдээгүй, эсвэл тухайн ангилал, жилд ${C.categoryMinContracts}-аас цөөн гэрээ бүртгэгдсэн үед.`,
     indicator: null,
     noIndicator: NOT_IN_CARDINAL,
   },
@@ -347,5 +347,19 @@ export const METHODOLOGY: MethodologyEntry[] = [
     notComputable: "Тендер байхгүй, тендерийн төлөв тодорхойгүй, эсвэл шалгаруулалгүй дууссан тендерийн шалтгааныг хайгаагүй үед.",
     indicator: null,
     noIndicator: DATA_QUALITY,
+  },
+  {
+    ruleId: "award-without-contract",
+    formula: `Тендер шалгарсан (төлөв «Шалгарсан»), гэрээ нэг ч бүртгэгдээгүй, гэрээний хайлтын төлөв «Хайсан, олдоогүй», мөн шалгаруулсан огнооноос (байхгүй бол мэдэгдэл нийтэлсэн огнооноос) хойш ${C.contractDelayDays.high} ба түүнээс олон хоног (өндөр) эсвэл ${C.contractDelayDays.medium}-${C.contractDelayDays.high} хоног (дунд) өнгөрсөн. Үндсэн индексийн Ү1.`,
+    notComputable: "Тендер байхгүй, шалгарсан тендер байхгүй, гэрээг хайгаагүй, эсвэл шалгаруулсан огноо бүртгэгдээгүй үед. Гэрээг хайгаагүй бол хэчнээн хугацаа өнгөрсөн ч тооцохгүй.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
+  },
+  {
+    ruleId: "handover-not-found",
+    formula: `Гэрээний дуусах огнооноос (сунгасан бол сунгасан огнооноос) хойш ${C.handoverDelayDays.high} ба түүнээс олон хоног (өндөр) эсвэл ${C.handoverDelayDays.medium}-${C.handoverDelayDays.high} хоног (дунд) өнгөрсөн, хүлээлгэн өгсөн огноо бүртгэгдээгүй, хүлээлцсэн актыг хайсан боловч олдоогүй («Хайсан, олдоогүй»). Үндсэн индексийн Ү14.`,
+    notComputable: "Гэрээ байхгүй, дуусах огноо байхгүй, эсвэл хугацаа өнгөрсөн ч хүлээлцсэн актыг хайгаагүй үед. Актыг хайгаагүйг эрсдэл гэж оноохгүй.",
+    indicator: null,
+    noIndicator: NOT_IN_CARDINAL,
   },
 ];

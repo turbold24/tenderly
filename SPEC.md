@@ -116,7 +116,8 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   the NOT_COMPUTABLE reason, and the evidence rows with their source
   documents), basedOnUnverified, unverifiedSourceIds, computedAt
 - **ProjectRiskIndex**: projectId, value, level, coverage, coveredCount,
-  liveCount, liftedByCritical, fingerprint, computedAt. The risk index as
+  liveCount (the indicators that apply: 14 less those marked Х),
+  liftedByCritical, fingerprint, computedAt. The risk index as
   the import computed it, replaced with every import. Kept only so the next
   import can tell whether a level moved; pages recompute the index from the
   signals they show and never read this table.
@@ -510,32 +511,45 @@ in plain Mongolian. `POST /asuult` (`src/app/asuult/route.ts`,
 
 ## Risk index
 
-The team's indicator workbook ("Tenderly risk indicators") is the agreed
-list of what to look for: 55 indicators in seven weighted categories, each
-with a code, a weight of 1 to 3, a score-1 condition and sometimes a
-score-0.5 one. `src/lib/signals/catalogue.ts` holds all 55;
-`src/lib/signals/score.ts` computes the category scores and the 0-100 index
-the workbook defines. `/ersdel` explains both formulas and lists every
-indicator with what it would take.
+The team's workbook ("Tenderly – Авлигын эрсдэлийн индекс (CRI)") is the
+agreed list of what to look for. Its sheet `Үндсэн индекс (14)` defines the
+index: 14 core indicators, each with a code (Ү1 to Ү14), a weight of 2 or 3,
+a score-1 condition and sometimes a score-0.5 one.
+`src/lib/signals/core.ts` holds the 14 and the rules behind each;
+`src/lib/signals/score.ts` computes the index:
+
+    index    = 100 × Σ(weight × score) ÷ Σ(weight of the scored indicators)
+    coverage = Σ(weight of the scored) ÷ Σ(weight of all that are not Х)
+
+The workbook's full list of 55 indicators (`catalogue.ts`) stays on
+`/ersdel` as the detailed catalogue and no longer enters the number.
 
 This is **not** the "AI-generated scores" that "Out of scope" forbids: every
 number comes from a published rule with published weights, the inputs are
 shown beside it, and a reader can recompute it by hand. It stays a prompt to
 check, and the same disclaimer applies.
 
-Three guards, in the code and on the page:
+The guards, in the code and on the page:
 
 - an indicator with no data is blank, never 0, and blanks are left out of
-  the maths and out of the denominator;
-- coverage is shown beside the index, always, and below 40% of the
-  computable indicators the index itself is withheld;
-- the "Чухал дохио" override is declared but inert while none of the six
-  critical indicators is computable, and the page says so.
+  the maths;
+- an indicator whose step does not exist for the project is Х ("not
+  applicable") and leaves the coverage denominator. Х is only given where
+  the step was looked for and not found, or cannot exist (one bid): an
+  unsearched step is blank;
+- an indicator about a missing record fires only on `SEARCHED_NOT_FOUND`;
+- coverage is shown beside the index, always; below 50% of the applicable
+  weight, or on fewer than three scored indicators, the index is withheld;
+- Ү11 or Ү12 scoring 1 lifts the level to at least "Өндөр", whether or not
+  the number is shown.
 
-Adding an indicator means adding the rule, flipping its catalogue entry to
-`live` and testing it in all three statuses. Removing one from the index is
-a catalogue change, not a deletion: an indicator we cannot compute still
-belongs on the page, with what it needs.
+Where the site departs from the workbook's wording, `core.ts` says so in the
+indicator's `note`, the page prints it, and the README lists the reasons.
+
+Adding a rule to a core indicator means adding it to `core.ts` and testing
+it in all its statuses, including "not applicable" where it has one.
+Changing a weight, a cap or a rule version changes the stored index's
+fingerprint, so levels are not compared across the change.
 
 An indicator that needs a whole new tab gets it as an **optional** tab
 (`OPTIONAL_TABLES`), read as a tab with no rows when the sheet has not got
