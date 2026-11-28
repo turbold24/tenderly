@@ -1,19 +1,27 @@
 import { Badge, BadgeList } from "@/components/badge";
 import { card } from "@/components/card";
+import { KhorooBuilders } from "@/components/khoroo-builders";
 import { KhorooExplorer } from "@/components/khoroo-explorer";
 import { Link } from "@/components/link";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
+import { khorooBuilders } from "@/lib/data/khoroo-builders";
+import { getBidNetwork } from "@/lib/data/network";
 import { getProjectList } from "@/lib/data/queries";
 import type { District } from "@/lib/districts";
 import { MAPPED_DISTRICT, OUTER_KHOROOS as OUTER, khorooMap, khoroosFromName } from "@/lib/khoroo";
+import { NETWORK_ORGANIZER_NOTE } from "@/lib/labels";
 import { SIGNAL_CATEGORIES } from "@/lib/states";
 
 type Row = Awaited<ReturnType<typeof getProjectList>>[number];
 
 /** One district's projects by khoroo: a picker (map or grid of tiles), then a list per khoroo. */
 export async function KhorooMapPage({ district }: { district: District }) {
-  const projects = await getProjectList(district.code);
   const mapped = district.code === MAPPED_DISTRICT;
+  // Who builds where is drawn over the outlines, so only where the district has them.
+  const [projects, builders] = await Promise.all([
+    getProjectList(district.code),
+    mapped ? getBidNetwork(district.code).then((network) => khorooBuilders(network, district.khorooCount)) : null,
+  ]);
   const byKhoroo = new Map<number, Row[]>();
   const unplaced: Row[] = [];
   let severalKhoroos = 0;
@@ -62,6 +70,20 @@ export async function KhorooMapPage({ district }: { district: District }) {
         projects={Object.fromEntries([...byKhoroo].map(([n, rows]) => [n, rows.map((p) => ({ slug: p.slug, id: p.id, name: p.name }))]))}
         maps={mapped ? { centre: khorooMap(1000, centre), all: khorooMap(1000), outer: [...OUTER] } : null}
       />
+
+      {builders && builders.companies.length > 0 ? (
+        <KhorooBuilders map={khorooMap(1000)} outer={[...OUTER]} data={builders} heading="Хэн хаана барьдаг вэ">
+          <p className="m-0">
+            Хороодод шалгарсан буюу гэрээ байгуулсан компаниудыг газрын зураг дээр харуулав. Компани шалгарсан хороо бүртэйгээ шугамаар
+            холбогдоно: олон хороонд ажилласан компани тэдгээрийн дунд, нэг хороонд ажилласан нь тухайн хороон дээрээ байрлана.
+          </p>
+          <p className="m-0">
+            Хороог төсөл, тендерийн нэрээс уншсан ({builders.placed}). Нэрэнд нь хороо бичигдээгүй {builders.unplaced} төсөл, тендерийг
+            оруулаагүй. Нэг компани олон хороонд шалгарсан нь зөрчил гэсэн үг биш.
+          </p>
+          <p className="m-0">{NETWORK_ORGANIZER_NOTE}</p>
+        </KhorooBuilders>
+      ) : null}
 
       <section aria-labelledby="khoroos" className="grid gap-4">
         <h2 id="khoroos" className="m-0 text-h2">
