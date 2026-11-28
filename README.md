@@ -95,14 +95,17 @@ for it; until then its address is a 404 and the city pages show it as
 - `/duureg/<slug>` — one district's overview: totals (projects, effective
   total-cost budget per budget level, the recorded contract total, projects
   with a fired "Анхаарал шаардсан" signal), how many projects have data at each of the four steps,
-  a preview of the khoroo map, and the largest projects and suppliers.
-- `/tusul`, `/duureg/<slug>/tusul` — the project list with search, filters (district city-wide, khoroo inside a district; signal,
-  search status, step with data) and a sort by number or total cost. Until
+  the fired signals counted per rule, a preview of the khoroo map, and the
+  largest projects and suppliers.
+- `/tusul`, `/duureg/<slug>/tusul` — the project list with search, filters (district city-wide, khoroo inside a district; signal category,
+  fired signal, search status, step with data) and a sort by number or total cost. Until
   the sheet has khoroo codes, the khoroo filter uses the numbers read from
   project names, as the map does. Three tiles count the listed projects and
   how many of them have a tender and a contract; budgets are not summed
   here, because projects can be budgeted at different levels. `?alkham=<budget|tender|contract|funding>`
   preselects the step filter; the district overview's step cards link this way.
+  `?dokhio=<rule id>` preselects the fired-signal filter; the overview's
+  "Илэрсэн дохио" rows (`src/lib/data/signal-summary.ts`) link this way.
 - `/tusul/<project_id in lower case>` — one project: budget, tender,
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
   then its signals. From 1024px a summary card with jump links stays beside
