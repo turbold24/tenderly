@@ -35,6 +35,11 @@ export const metadata: Metadata = {
   description: "Улаанбаатарын дүүргүүдийн төсвийн хөрөнгө оруулалт: төсөв, тендер, гэрээ, санхүүжилт, эх сурвалжтай нь.",
 };
 
+// Vercel sets VERCEL_ENV to "preview" on every deployment that is not the
+// production one: the staging site (the `develop` branch) and pull request
+// previews. Those read the staging database, so they say so on every page.
+const isStaging = process.env.VERCEL_ENV === "preview";
+
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -52,6 +57,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <SiteFooter asOf={run ? formatDate(run.asOfDate) : null} counts={counts} year={(run?.asOfDate ?? new Date()).getUTCFullYear()} />
         {/* The assistant, only where an API key is configured (lib/chat/client.ts). */}
         {chatEnabled() ? <ChatLauncher /> : null}
+        {isStaging ? (
+          <p className="pointer-events-none fixed bottom-4 left-4 z-(--z-overlay) rounded-full border border-attention-border bg-attention-bg px-3 py-1 text-xs font-semibold tracking-wide text-attention-text">
+            STAGING
+          </p>
+        ) : null}
       </body>
     </html>
   );
