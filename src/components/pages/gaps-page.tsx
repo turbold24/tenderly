@@ -2,8 +2,8 @@ import { DataTabs } from "@/components/data-tabs";
 import { GapQueue, type GapQueueRow } from "@/components/gap-queue";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { type Gap, type UnverifiedCounts, computeGaps } from "@/lib/data/gaps";
-import { getGapRows } from "@/lib/data/queries";
-import { type District, getDistrict, scopeLabel } from "@/lib/districts";
+import { getGapRows, scopeOf } from "@/lib/data/queries";
+import { type District, getUnit, scopeLabel } from "@/lib/districts";
 import { GAPS, STEP_LABELS } from "@/lib/labels";
 import { submitFormHref } from "@/lib/submit";
 
@@ -34,12 +34,12 @@ function unverifiedLine(counts: UnverifiedCounts): string | null {
  * form is configured) a link to send the missing document in.
  */
 export async function GapsPage({ district }: { district?: District }) {
-  const { projects, totals } = computeGaps(await getGapRows(district?.code));
+  const { projects, totals } = computeGaps(await getGapRows(scopeOf(district)));
   const rows: GapQueueRow[] = projects.map((p) => ({
     slug: p.slug,
     id: p.id,
     name: p.name,
-    district: getDistrict(p.districtCode)?.name ?? p.districtCode,
+    district: getUnit(p.districtCode)?.name ?? p.districtCode,
     amountMnt: p.amountMnt,
     types: p.types,
     gaps: p.gaps.map((gap) => ({

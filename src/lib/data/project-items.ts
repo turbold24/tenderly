@@ -5,8 +5,9 @@
 import type { KhorooOption, ProjectListItem } from "@/components/project-list";
 import type { SignalCategory } from "@/generated/prisma/enums";
 import { resolveBudgets } from "@/lib/budget/effective";
-import { getDistrict } from "@/lib/districts";
+import { getUnit, unitLabel } from "@/lib/districts";
 import { khoroosFromName } from "@/lib/khoroo";
+import { soumLabel, soumsFromName } from "@/lib/soum";
 import { categoryFromName } from "@/lib/project-category";
 import { AMOUNT_SCOPE, BUDGET_LEVEL, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 import { SIGNAL_CATEGORIES } from "@/lib/states";
@@ -20,7 +21,7 @@ export function projectListItems(projects: ProjectRows) {
   const items: ProjectListItem[] = resolved.map(({ project: p, budgets }) => {
     const totalCost = budgets.filter((b) => b.scope === "TOTAL_COST");
     const headline = totalCost[0];
-    const district = getDistrict(p.districtCode);
+    const district = getUnit(p.districtCode);
     const fired = new Set<SignalCategory>(p.signals.map((s) => s.category));
     return {
       slug: p.slug,
@@ -29,13 +30,16 @@ export function projectListItems(projects: ProjectRows) {
       fiscalYear: p.fiscalYear,
       // Read from the name: the sheet has no category for a project.
       category: categoryFromName(p.name),
-      district: { code: p.districtCode, name: district?.name ?? p.districtCode },
+      district: { code: p.districtCode, name: district?.name ?? p.districtCode, label: district ? unitLabel(district) : p.districtCode, aimag: district?.kind === "aimag" },
       // The recorded admin unit when there is one; until the sheet has khoroo
-      // codes, the khoroo numbers written in the project's name.
+      // codes, the khoroo numbers written in the project's name, or for an
+      // aimag's project the soums named in it.
       khoroos:
         p.adminUnitCode !== null
           ? [{ code: p.adminUnitCode, name: p.adminUnit?.name ?? p.adminUnitCode }]
-          : khoroosFromName(p.name, district?.khorooCount).map((n) => ({ code: `name:${n}`, name: `${n}-р хороо` })),
+          : district?.kind === "aimag"
+            ? soumsFromName(p.name).map((soum) => ({ code: `name:${soum}`, name: soumLabel(soum) }))
+            : khoroosFromName(p.name, district?.khorooCount).map((n) => ({ code: `name:${n}`, name: `${n}-р хороо` })),
       khorooFromName: p.adminUnitCode === null,
       // The import guarantees FOUND exactly when non-rejected rows exist.
       steps: [p.budgetLines.length > 0 ? "FOUND" : null, p.tenderSearchStatus, p.contractSearchStatus, p.progressSearchStatus],

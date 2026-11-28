@@ -9,6 +9,8 @@ export type HomeHeroProps = {
   aimagCount: number;
   /** The districts that have projects, by name ("Баянзүрх"). */
   districtNames: string[];
+  /** How many aimags have projects. */
+  aimagsWithData: number;
   projectCount: number;
   supplierCount: number;
   /** Projects with a step that is not found, out of `listedCount`. */

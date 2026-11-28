@@ -13,7 +13,7 @@ import { egoNetwork, supplierNodeId } from "@/lib/data/bid-network";
 import { getBidNetwork } from "@/lib/data/network";
 import { getLatestImportRun, getSupplierRows } from "@/lib/data/queries";
 import { type Supplier, type SupplierBid, buildSuppliers, supplierSources } from "@/lib/data/suppliers";
-import { getDistrict } from "@/lib/districts";
+import { getUnit, unitLabel } from "@/lib/districts";
 import { formatDate, formatPercent } from "@/lib/format";
 import { EVALUATION_STATUS, MISSING, NO_REGISTER, NETWORK_ORGANIZER_NOTE, NO_REGISTER_SHORT, REGISTER_BY_NAME, REGISTER_BY_NAME_SHORT } from "@/lib/labels";
 
@@ -22,7 +22,7 @@ type Props = { params: Promise<{ slug: string }> };
 /** The supplier, and the recorded contract total of every supplier (what its share is a share of). */
 async function getSupplier(slug: string): Promise<{ supplier: Supplier; totalMnt: bigint } | null> {
   const wanted = safeDecode(slug);
-  const suppliers = buildSuppliers(await getSupplierRows());
+  const suppliers = buildSuppliers(await getSupplierRows("all"));
   const supplier = suppliers.find((s) => s.identity.slug === wanted || s.identity.slug === slug);
   return supplier ? { supplier, totalMnt: suppliers.reduce((sum, s) => sum + s.contractAmountMnt, 0n) } : null;
 }
@@ -52,11 +52,11 @@ export default async function SupplierPage({ params }: Props) {
   const share = totalMnt === 0n ? 0 : Number((supplier.contractAmountMnt * 1000n) / totalMnt) / 10;
   const districts = [
     ...new Set([...supplier.contracts.map((c) => c.project.districtCode), ...supplier.bids.map((b) => b.tender.project.districtCode)]),
-  ].flatMap((code) => getDistrict(code) ?? []);
+  ].flatMap((code) => getUnit(code) ?? []);
   const CHIP = "rounded-md bg-surface-muted px-2 py-1";
-  // Its neighbourhood in the city-wide network; drawn only when there is someone or something beside it.
+  // Its neighbourhood in the country-wide network; drawn only when there is someone or something beside it.
   const focus = supplierNodeId(supplier);
-  const ego = egoNetwork(await getBidNetwork(), focus);
+  const ego = egoNetwork(await getBidNetwork("all"), focus);
   const showEgo = ego !== null && (ego.suppliers.length > 1 || ego.projects.length > 1);
 
   return (
@@ -71,7 +71,7 @@ export default async function SupplierPage({ params }: Props) {
           <li className="rounded-md bg-brand-soft px-2 py-1 text-link">{hasContract ? "Гэрээтэй" : "Зөвхөн үнийн санал"}</li>
           {districts.map((d) => (
             <li key={d.code} className={CHIP}>
-              {d.name} дүүрэг
+              {unitLabel(d)}
             </li>
           ))}
           <li className={CHIP}>

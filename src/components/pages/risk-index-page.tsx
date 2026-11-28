@@ -7,7 +7,8 @@
  * page cannot drift from the rules the import actually runs.
  *
  * Under the principles, the signal clusters graph shows which signals fired
- * together, on every project of the city: the page has no district version.
+ * together, on every project recorded: the page is the same for every
+ * district and aimag, so the graph covers them all.
  */
 import { DataTabs } from "@/components/data-tabs";
 import { Link } from "@/components/link";
@@ -66,7 +67,7 @@ function percent(n: number): string {
 }
 
 export async function RiskIndexPage() {
-  const clusters = buildSignalClusters(await getSignalClusterRows());
+  const clusters = buildSignalClusters(await getSignalClusterRows("all"));
   const hubs = clusters.rules.filter((r) => r.hub);
   const live = INDICATOR_CATALOGUE.filter((e) => e.state === "live");
   const critical = INDICATOR_CATALOGUE.filter((e) => e.critical);

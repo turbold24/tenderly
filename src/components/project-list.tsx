@@ -37,7 +37,8 @@ export type ProjectListItem = {
   fiscalYear: number;
   /** The kind of work, read from the name (lib/project-category.ts). */
   category: ProjectCategory;
-  district: { code: string; name: string };
+  /** `label` is the name with its kind ("Баянзүрх дүүрэг", "Архангай аймаг"). */
+  district: { code: string; name: string; label: string; aimag: boolean };
   /** The project's khoroo(s); empty when none is known. */
   khoroos: KhorooOption[];
   /** True when the khoroos were read from the project's name, not recorded. */
@@ -77,9 +78,12 @@ export function ProjectList({
   khoroos,
   districts,
   scope,
+  subUnit = "khoroo",
 }: {
   items: ProjectListItem[];
   khoroos: KhorooOption[];
+  /** What a unit's projects are filtered by: a district's khoroos, an aimag's soums. */
+  subUnit?: "khoroo" | "soum";
   /** City-wide list only: the districts to filter by, in place of the khoroo filter. */
   districts?: { code: string; name: string; disabled: boolean }[];
   /** "Баянзүрх дүүрэг" or "Улаанбаатар хот", shown above the heading. */
@@ -180,7 +184,7 @@ export function ProjectList({
         ) : (
           <SelectField
             id="khoroo"
-            label="Хороо"
+            label={SUB_UNIT[subUnit].label}
             value={khoroo}
             onChange={setKhoroo}
             options={[{ value: ALL, label: "Бүгд" }, ...khoroos.map((k) => ({ value: k.code, label: k.name }))]}
@@ -243,8 +247,7 @@ export function ProjectList({
         </div>
         {fromName ? (
           <p className="m-0 max-w-prose text-small text-fg-muted">
-            Хороог төслийн нэрээс уншсан. Хэд хэдэн хороо нэрлэсэн төсөл хороо бүрийн шүүлтэд гарна; нэрэнд нь хороо
-            бичигдээгүй төсөл «{UNKNOWN_ADMIN_UNIT}»-д орно.
+            {SUB_UNIT[subUnit].fromName} «{UNKNOWN_ADMIN_UNIT}»-д орно.
           </p>
         ) : null}
         <p className="m-0 max-w-prose text-small text-fg-muted">
@@ -265,7 +268,7 @@ export function ProjectList({
           </div>
           <ul className="m-0 list-none p-0">
             {shown.map((p) => (
-              <ProjectRow key={p.slug} project={p} showDistrict={districts !== undefined} />
+              <ProjectRow key={p.slug} project={p} showDistrict={districts !== undefined} subUnit={subUnit} />
             ))}
           </ul>
         </div>
@@ -278,8 +281,21 @@ export function ProjectList({
   );
 }
 
-function ProjectRow({ project: p, showDistrict }: { project: ProjectListItem; showDistrict: boolean }) {
-  const khoroo = khorooLine(p, `Хороо: ${UNKNOWN_ADMIN_UNIT}`);
+/** The words for a district's khoroos and an aimag's soums. */
+const SUB_UNIT = {
+  khoroo: {
+    label: "Хороо",
+    fromName:
+      "Хороог төслийн нэрээс уншсан. Хэд хэдэн хороо нэрлэсэн төсөл хороо бүрийн шүүлтэд гарна; нэрэнд нь хороо бичигдээгүй төсөл",
+  },
+  soum: {
+    label: "Сум",
+    fromName: "Сумыг төслийн нэрээс уншсан. Хэд хэдэн сум нэрлэсэн төсөл сум бүрийн шүүлтэд гарна; нэрэнд нь сум бичигдээгүй төсөл",
+  },
+} as const;
+
+function ProjectRow({ project: p, showDistrict, subUnit }: { project: ProjectListItem; showDistrict: boolean; subUnit: "khoroo" | "soum" }) {
+  const khoroo = khorooLine(p, `${SUB_UNIT[subUnit].label}: ${UNKNOWN_ADMIN_UNIT}`);
   return (
     <li
       className={cx(

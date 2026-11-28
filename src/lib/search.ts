@@ -24,7 +24,7 @@ export function foldSearch(text: string): string {
 }
 
 export type SearchSource = {
-  projects: { slug: string; id: string; name: string; districtName: string | null }[];
+  projects: { slug: string; id: string; name: string; districtName: string | null; /** The unit is an aimag, not a district. */ aimag?: boolean }[];
   suppliers: { slug: string; names: string[]; register: string | null }[];
   tenders: { tenderCode: string | null; project: { slug: string; name: string } }[];
 };
@@ -35,7 +35,7 @@ export function buildSearchIndex({ projects, suppliers, tenders }: SearchSource)
     entries.push({
       kind: "project",
       label: p.name,
-      detail: [p.id, p.districtName ? `${p.districtName} дүүрэг` : null].filter(Boolean).join(" · "),
+      detail: [p.id, p.districtName ? `${p.districtName} ${p.aimag ? "аймаг" : "дүүрэг"}` : null].filter(Boolean).join(" · "),
       href: `/tusul/${p.slug}`,
       terms: [p.name, p.id].map(foldSearch),
     });

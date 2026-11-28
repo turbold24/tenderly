@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEMO_EXIT, generateDemoRows, runDemoCli } from "@/lib/demo/cli";
-import { DEMO_COMPANY_WORD, DEMO_SOURCE_HOST, demoProjectCount, generateDistrict } from "@/lib/demo/generate";
+import { DEMO_COMPANY_WORD, DEMO_SOUMS, DEMO_SOURCE_HOST, demoProjectCount, generateDistrict } from "@/lib/demo/generate";
 import { isDemoProjectId, isDemoSourceDir } from "@/lib/demo/source";
-import { DISTRICTS, districtFromProjectId } from "@/lib/districts";
+import { AIMAGS, DISTRICTS, UNITS, districtFromProjectId } from "@/lib/districts";
+import { soumsFromName } from "@/lib/soum";
 import { EXIT, runImportCli } from "@/lib/import/cli";
 import { readDatasetDir, validateDatasetDir } from "@/lib/import/read";
 import { checkDatasetSafety, checkRunSafety, isDemoDir } from "@/lib/import/safety";
@@ -31,11 +32,11 @@ afterAll(async () => {
 });
 
 describe("pnpm run demo", () => {
-  it("writes a dataset the importer accepts, with projects in all nine districts", async () => {
+  it("writes a dataset the importer accepts, with projects in all nine districts and all 21 aimags", async () => {
     const result = await validateDatasetDir(out);
     if (!result.ok) throw new Error(result.issues.map((i) => `${i.file}:${i.row} ${i.field} ${i.message}`).join("\n"));
     const districts = new Set(result.dataset.projects.map((p) => p.districtCode));
-    expect([...districts].sort()).toEqual(DISTRICTS.map((d) => d.code).sort());
+    expect([...districts].sort()).toEqual(UNITS.map((u) => u.code).sort());
   });
 
   it("copies every real row through unchanged and invents none for a district that has real data", async () => {
@@ -46,7 +47,7 @@ describe("pnpm run demo", () => {
       expect(demo.raw[table].rows.slice(0, real.length).map((r) => r.cells)).toEqual(real);
     }
     const invented = demo.raw.projects.rows.map((r) => r.cells.project_id!).filter(isDemoProjectId);
-    expect(invented.length).toBeGreaterThan(300);
+    expect(invented.length).toBeGreaterThan(600);
     expect(invented.some((id) => districtFromProjectId(id)?.code === "BZD")).toBe(false);
     const realIds = base.raw.projects.rows.map((r) => r.cells.project_id!);
     expect(realIds.some(isDemoProjectId)).toBe(false);
@@ -69,12 +70,29 @@ describe("pnpm run demo", () => {
 describe("generated rows", () => {
   const rows = generateDemoRows(new Set(["BZD"]));
 
-  it("puts a project in every khoroo of every generated district, across the categories", () => {
+  it("puts a project in every khoroo of every generated district and in every listed soum of every aimag, across the categories", () => {
     for (const district of DISTRICTS.filter((d) => d.code !== "BZD")) {
       const names = generateDistrict(district, 0).projects.map((p) => p.project_name!);
       expect(names).toHaveLength(demoProjectCount(district));
       const khoroos = new Set(names.flatMap((name) => khoroosFromName(name, district.khorooCount)));
       expect(khoroos.size).toBe(district.khorooCount);
+    }
+    for (const aimag of AIMAGS) {
+      const generated = generateDistrict(aimag, 0);
+      const names = generated.projects.map((p) => p.project_name!);
+      expect(names.length).toBeGreaterThanOrEqual(12);
+      expect(names.length).toBeLessThanOrEqual(20);
+      // Every project names the aimag and one of its listed soums; none mentions the capital or a khoroo.
+      const listed = DEMO_SOUMS[aimag.code]!;
+      expect(listed.length).toBeGreaterThan(0);
+      expect(new Set(names.flatMap(soumsFromName))).toEqual(new Set(listed.slice(0, names.length)));
+      for (const name of names) {
+        expect(name).toContain(`${aimag.name} аймаг`);
+        expect(name).not.toMatch(/Улаанбаатар|хороо/i);
+      }
+      const levels = new Set(generated.budget_lines.map((b) => b.budget_level));
+      expect([...levels].every((l) => ["AIMAG", "SOUM", "STATE"].includes(l!))).toBe(true);
+      expect(generated.tenders.every((t) => t.procuring_entity!.includes("аймгийн"))).toBe(true);
     }
     const categories = new Set(rows.projects.map((p) => categoryFromName(p.project_name!)));
     expect(categories.size).toBe(PROJECT_CATEGORIES.length);
@@ -104,7 +122,7 @@ describe("generated rows", () => {
     expect(rows.contracts.some((c) => c.extended_end_date !== "")).toBe(true);
     expect(rows.contracts.some((c) => c.handed_over_at !== "")).toBe(true);
     expect(rows.complaints.length).toBeGreaterThan(0);
-    expect(rows.blacklist).toHaveLength(DISTRICTS.length - 1);
+    expect(rows.blacklist).toHaveLength(UNITS.length - 1);
   });
 });
 

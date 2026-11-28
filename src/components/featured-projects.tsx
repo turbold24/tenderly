@@ -104,7 +104,7 @@ function FeaturedCard({ project: p, rank }: { project: ProjectListItem; rank: nu
       <p className="m-0 flex items-start gap-1.5 text-caption text-fg-muted">
         <MapPin aria-hidden="true" size={14} className="mt-0.5 flex-none" />
         <span>
-          {p.district.name} дүүрэг · {khorooLine(p, `Хороо: ${UNKNOWN_ADMIN_UNIT}`)}
+          {p.district.label} · {khorooLine(p, `${p.district.aimag ? "Сум" : "Хороо"}: ${UNKNOWN_ADMIN_UNIT}`)}
         </span>
       </p>
       <div className="mt-auto grid gap-2 pt-1">
