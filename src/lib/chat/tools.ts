@@ -12,7 +12,7 @@ import { z } from "zod";
 import { projectExport } from "@/lib/data/export";
 import { type Scope, getCoverageRows, getLatestImportRun, getProjectList, getProjectPage, getSearchRows, getSupplierRows } from "@/lib/data/queries";
 import { buildSuppliers } from "@/lib/data/suppliers";
-import { DISTRICT_CODES, getDistrict, getUnit } from "@/lib/districts";
+import { getUnit, UNIT_CODES } from "@/lib/districts";
 import { formatDate } from "@/lib/format";
 import { buildSearchIndex } from "@/lib/search";
 import { RULES } from "@/lib/signals/rules";
@@ -26,9 +26,9 @@ export type ToolHooks = {
 };
 
 const districtCode = z
-  .enum(DISTRICT_CODES as [string, ...string[]])
+  .enum(UNIT_CODES as [string, ...string[]])
   .optional()
-  .describe("District code to narrow to. Leave out for the whole city.");
+  .describe("Code of a district of Ulaanbaatar or of an aimag to narrow to. Leave out for the whole city (Ulaanbaatar).");
 
 const limit = z
   .number()
@@ -74,7 +74,7 @@ export function chatTools({ onStatus, onSources }: ToolHooks) {
         lookup("Нэрээр хайж байна", async () => {
           const [rows, supplierRows] = await Promise.all([getSearchRows(), getSupplierRows("all")]);
           const entries = buildSearchIndex({
-            projects: rows.projects.map((p) => ({ slug: p.slug, id: p.id, name: p.name, districtName: getUnit(p.districtCode)?.name ?? null })),
+            projects: rows.projects.map((p) => ({ slug: p.slug, id: p.id, name: p.name, districtName: getUnit(p.districtCode)?.name ?? null, aimag: getUnit(p.districtCode)?.kind === "aimag" })),
             suppliers: buildSuppliers(supplierRows).map((s) => ({ slug: s.identity.slug, names: s.names, register: s.identity.register })),
             tenders: rows.tenders,
           });
@@ -109,7 +109,7 @@ export function chatTools({ onStatus, onSources }: ToolHooks) {
         limit,
       }),
       run: ({ districtCode: code, ...args }) =>
-        lookup("Төслүүдийг шүүж байна", async () => projectsAnswer(await getProjectList(scopeFor(code)), args, code ? getDistrict(code) : undefined)),
+        lookup("Төслүүдийг шүүж байна", async () => projectsAnswer(await getProjectList(scopeFor(code)), args, code ? getUnit(code) : undefined)),
     }),
 
     betaZodTool({
@@ -138,7 +138,7 @@ export function chatTools({ onStatus, onSources }: ToolHooks) {
         limit,
       }),
       run: ({ districtCode: code, ...args }) =>
-        lookup("Нийлүүлэгчдийг шүүж байна", async () => suppliersAnswer(await suppliersOf(code), args, code ? getDistrict(code) : undefined)),
+        lookup("Нийлүүлэгчдийг шүүж байна", async () => suppliersAnswer(await suppliersOf(code), args, code ? getUnit(code) : undefined)),
     }),
 
     betaZodTool({
@@ -161,7 +161,7 @@ export function chatTools({ onStatus, onSources }: ToolHooks) {
       run: ({ districtCode: code }) =>
         lookup("Нэгдсэн тоог гаргаж байна", async () => {
           const [rows, coverageRows] = await Promise.all([getProjectList(scopeFor(code)), getCoverageRows(scopeFor(code))]);
-          return overviewAnswer(rows, coverageRows, code ? getDistrict(code) : undefined);
+          return overviewAnswer(rows, coverageRows, code ? getUnit(code) : undefined);
         }),
     }),
   ];

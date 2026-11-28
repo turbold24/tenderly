@@ -12,7 +12,8 @@ import { SourceFold, SourceLink } from "@/components/source-list";
 import { ProjectSteps, projectTrailSteps } from "@/components/timeline";
 import { physicalMilestones } from "@/lib/data/physical-milestones";
 import { getLatestImportRun, getProjectPage, getRiskIndexHistory } from "@/lib/data/queries";
-import { districtPath, getDistrict } from "@/lib/districts";
+import { districtPath, getUnit, unitGenitive, unitLabel } from "@/lib/districts";
+import { soumLabel, soumsFromName } from "@/lib/soum";
 import { formatDate } from "@/lib/format";
 import { UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
 import { getPrisma } from "@/lib/prisma";
@@ -42,7 +43,7 @@ export default async function ProjectPage({ params }: Props) {
   const { project, sources } = data;
   const history = await getRiskIndexHistory(project.id);
   const asOf = formatDate((await getLatestImportRun())?.asOfDate);
-  const district = getDistrict(project.districtCode);
+  const district = getUnit(project.districtCode);
   const milestone = physicalMilestones[project.id];
   const documents = [...sources.values()];
   if (milestone) documents.push(milestone.source);
@@ -65,7 +66,7 @@ export default async function ProjectPage({ params }: Props) {
       : null;
 
   const back = district
-    ? { href: districtPath(district, "/tusul"), label: `${district.name} дүүргийн төслүүд` }
+    ? { href: districtPath(district, "/tusul"), label: `${unitGenitive(district)} төслүүд` }
     : { href: "/tusul", label: "Бүх төсөл" };
 
   return (
@@ -81,7 +82,11 @@ export default async function ProjectPage({ params }: Props) {
           <div className="grid min-w-0 gap-2">
             <p className="m-0 text-small text-fg-muted">
               <span className="font-semibold text-fg tabular-nums">{project.id}</span>
-              {district ? <> · {district.name} дүүрэг</> : null} · Хороо: {project.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT} ·{" "}
+              {district ? <> · {unitLabel(district)}</> : null} ·{" "}
+              {district?.kind === "aimag"
+                ? `Сум: ${project.adminUnit?.name ?? (soumsFromName(project.name).map(soumLabel).join(", ") || UNKNOWN_ADMIN_UNIT)}`
+                : `Хороо: ${project.adminUnit?.name ?? UNKNOWN_ADMIN_UNIT}`}{" "}
+              ·{" "}
               {project.fiscalYear} он
             </p>
             <h1 className="m-0 text-h1 break-words">{project.name}</h1>

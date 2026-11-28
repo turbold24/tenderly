@@ -15,7 +15,7 @@ import { CITY_PATH } from "@/lib/provinces";
 /** What the site links to what, from a district down to the document behind a fact. */
 const CHAIN = ["Дүүрэг бүрийн төсөл", "Төсөл бүрийн тендер", "Тендер бүрийн баримт", "Баримт бүрийн эх сурвалж"];
 
-export function HomeHeroClassic({ aimagCount, districtNames, projectCount, supplierCount, incompleteCount, listedCount, total }: HomeHeroProps) {
+export function HomeHeroClassic({ aimagCount, districtNames, aimagsWithData: _aimagsWithData, projectCount, supplierCount, incompleteCount, listedCount, total }: HomeHeroProps) {
   const metrics = [
     ...(total
       ? [{ icon: Landmark, label: total.label, value: <Amount value={total.amountMnt} size="lg" compact className="text-h3 font-bold" /> }]
