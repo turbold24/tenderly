@@ -5,6 +5,7 @@ import { FeaturedProjects } from "@/components/featured-projects";
 import type { HomeHeroProps } from "@/components/home-hero";
 import { HomeHeroPhoto } from "@/components/home-hero-photo";
 import { Link } from "@/components/link";
+import { NearMe } from "@/components/near-me";
 import { type MapProvince, ProvinceMap } from "@/components/province-map";
 import { getLatestArticles } from "@/lib/articles";
 import { budgetTotals } from "@/lib/budget/effective";
@@ -12,7 +13,7 @@ import { districtSummaries } from "@/lib/data/district-summaries";
 import { projectListItems } from "@/lib/data/project-items";
 import { getProjectList, getSupplierRows } from "@/lib/data/queries";
 import { buildSuppliers } from "@/lib/data/suppliers";
-import { DISTRICTS, districtPath } from "@/lib/districts";
+import { DISTRICTS, districtPath, AIMAGS, DISTRICT_CODES } from "@/lib/districts";
 import { AMOUNT_SCOPE, BUDGET_LEVEL } from "@/lib/labels";
 import { PROVINCE_MAP } from "@/lib/province-map";
 import { CAPITAL_SLUG, PROVINCES, provinceGenitive, provinceLabel, provincePath } from "@/lib/provinces";
@@ -23,29 +24,30 @@ const HOW = [
   { title: "Мөнгөний мөрийг шалгах", text: "Төсвөөс санхүүжилт хүртэлх алхам бүрийг эх баримттай нь харьцуулна." },
 ];
 
-/** The national home: what the site is, the map of the 21 aimags and the capital, the largest projects and the latest articles. */
+/** The national home: what the site is, the way to the reader's own khoroo, the map of the 21 aimags and the capital, the largest projects and the latest articles. */
 export default async function HomePage() {
-  const [projects, supplierRows, articles] = await Promise.all([getProjectList(), getSupplierRows(), getLatestArticles(3)]);
+  const [projects, supplierRows, articles] = await Promise.all([getProjectList("all"), getSupplierRows("all"), getLatestArticles(3)]);
   const { resolved, items } = projectListItems(projects);
   const activeDistricts = districtSummaries(projects).filter((s) => s.projectCount > 0);
-  // Every district on the site is in the capital, so every project is the capital's.
+  // The whole country's, for the hero. A province's own are its projects': the capital's are its nine districts'.
   const totals = budgetTotals(resolved.map((r) => r.budgets), "TOTAL_COST");
+  const activeAimags = AIMAGS.filter((a) => projects.some((p) => p.districtCode === a.code));
   const provinces: MapProvince[] = PROVINCES.map((p) => {
     const capital = p.slug === CAPITAL_SLUG;
+    const own = resolved.filter((r) => (capital ? DISTRICT_CODES.includes(r.project.districtCode) : r.project.districtCode === p.code));
+    const ownTotals = budgetTotals(own.map((r) => r.budgets), "TOTAL_COST");
     return {
       slug: p.slug,
       name: p.name,
       label: provinceLabel(p),
       genitive: provinceGenitive(p),
       note: capital ? `Нийслэл · ${DISTRICTS.length} дүүрэг` : `Аймгийн төв: ${p.centre}`,
-      projectCount: capital ? projects.length : 0,
+      projectCount: own.length,
       href: provincePath(p.slug),
-      totals: capital
-        ? totals.map((t) => ({
-            label: totals.length > 1 ? `${AMOUNT_SCOPE.TOTAL_COST}, ${BUDGET_LEVEL[t.level].toLowerCase()}` : AMOUNT_SCOPE.TOTAL_COST,
-            amountMnt: t.totalMnt.toString(),
-          }))
-        : [],
+      totals: ownTotals.map((t) => ({
+        label: ownTotals.length > 1 ? `${AMOUNT_SCOPE.TOTAL_COST}, ${BUDGET_LEVEL[t.level].toLowerCase()}` : AMOUNT_SCOPE.TOTAL_COST,
+        amountMnt: t.totalMnt.toString(),
+      })),
       districts: capital ? activeDistricts.map((s) => ({ name: s.district.name, href: districtPath(s.district) })) : [],
     };
   });
@@ -56,6 +58,7 @@ export default async function HomePage() {
   const hero: HomeHeroProps = {
     aimagCount: PROVINCES.length - 1,
     districtNames: activeDistricts.map((s) => s.district.name),
+    aimagsWithData: activeAimags.length,
     projectCount: projects.length,
     supplierCount: buildSuppliers(supplierRows).length,
     incompleteCount: incomplete,
@@ -73,6 +76,16 @@ export default async function HomePage() {
       <div className="td-rise grid">
         <HomeHeroPhoto {...hero} />
       </div>
+
+      <NearMe
+        districts={DISTRICTS.map((d) => ({
+          code: d.code,
+          slug: d.slug,
+          name: d.name,
+          khorooCount: d.khorooCount,
+          hasData: activeDistricts.some((s) => s.district.code === d.code),
+        }))}
+      />
 
       <section id="map" aria-labelledby="map-title" className="td-rise grid scroll-mt-20 gap-4" style={{ "--i": 1 } as CSSProperties}>
         <div className="grid gap-1">

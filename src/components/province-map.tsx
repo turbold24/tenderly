@@ -48,6 +48,9 @@ const TAG_GAP = 12;
 export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; provinces: MapProvince[] }) {
   const selectId = useId();
   const withData = provinces.filter((p) => p.projectCount > 0);
+  // With a few units a callout names each and floats above its shape. With many they would cover one another, so each
+  // becomes a small count on its shape; the selected one opens to its name, and the panel beside the map says the rest.
+  const dense = withData.length > 4;
   const [selectedSlug, setSelectedSlug] = useState((withData[0] ?? provinces[0])?.slug);
   const selected = provinces.find((p) => p.slug === selectedSlug);
   const bySlug = new Map(provinces.map((p) => [p.slug, p]));
@@ -157,6 +160,26 @@ export function ProvinceMap({ map, provinces }: { map: ProvinceMapData; province
             const p = bySlug.get(s.slug);
             if (!p || p.projectCount === 0) return null;
             const at = { "--x": across(s.centre[0]), "--y": down(s.centre[1] - CALLOUT_GAP) } as CSSProperties;
+            if (dense) {
+              const open = s.slug === selectedSlug;
+              return (
+                <NextLink
+                  key={s.slug}
+                  href={p.href}
+                  aria-label={`${p.label}: ${p.projectCount} төсөл`}
+                  onMouseEnter={() => setSelectedSlug(p.slug)}
+                  onFocus={() => setSelectedSlug(p.slug)}
+                  style={{ left: across(s.centre[0]), top: down(s.centre[1]) }}
+                  className={cx(
+                    "absolute inline-flex min-h-6 -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border px-2 text-caption font-semibold whitespace-nowrap no-underline tabular-nums shadow-sm",
+                    open ? "z-(--z-raised) border-fg bg-surface text-fg" : "border-brand-border bg-surface/90 text-link hover:bg-brand-soft",
+                  )}
+                >
+                  {open ? <span>{p.name}</span> : null}
+                  <span>{p.projectCount}</span>
+                </NextLink>
+              );
+            }
             return (
               <Fragment key={s.slug}>
                 <span aria-hidden="true" style={at} className="pointer-events-none absolute top-0 left-(--x) h-(--y) w-px bg-brand sm:hidden" />

@@ -34,7 +34,9 @@ elegant.
 - Next.js (App Router, TypeScript strict), Tailwind, Prisma, PostgreSQL, zod,
   vitest, pnpm. One app, no separate backend.
 - No auth, no user tables, no admin UI, no cron/queues, no map or chart
-  library. No AI features other than the assistant (see "Assistant"), which
+  library. The one thing a reader can write is a report about a project
+  (see "Citizen reports"); it is anonymous and reviewed from the command
+  line. No AI features other than the assistant (see "Assistant"), which
   uses the Anthropic SDK and is off unless `ANTHROPIC_API_KEY` is set.
 - Rendering: dynamic server rendering for now. `pnpm build` must succeed with
   no reachable PostgreSQL database; verify this and document the actual
@@ -47,7 +49,8 @@ elegant.
 ## Data model (Prisma)
 
 Money is BigInt in MNT (tugrik). Companies only: never store data about
-private individuals.
+private individuals. A reader's report (CitizenReport) carries no name or
+contact, and its text is never shown.
 
 The sheet side of this model (tabs, columns, export rules) is the
 PM–developer contract in `docs/sheets.md`; `data/template/` holds each tab as
@@ -74,7 +77,7 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   REJECTED.
 - **BudgetLine**: projectId, kind (APPROVED | AMENDED),
   amountScope (TOTAL_COST | YEAR_ALLOCATION),
-  budgetLevel (DISTRICT | CAPITAL | STATE), amountMnt, amountUnit, amountText,
+  budgetLevel (DISTRICT | CAPITAL | STATE | AIMAG | SOUM), amountMnt, amountUnit, amountText,
   originalAmountText? (the document's own wording), resolutionNo, decidedAt,
   sourceDocumentId, sourcePage?,
   verificationStatus (VERIFIED | UNVERIFIED | REJECTED)
@@ -113,7 +116,8 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   the NOT_COMPUTABLE reason, and the evidence rows with their source
   documents), basedOnUnverified, unverifiedSourceIds, computedAt
 - **ProjectRiskIndex**: projectId, value, level, coverage, coveredCount,
-  liveCount, liftedByCritical, fingerprint, computedAt. The risk index as
+  liveCount (the indicators that apply: 14 less those marked Х),
+  liftedByCritical, fingerprint, computedAt. The risk index as
   the import computed it, replaced with every import. Kept only so the next
   import can tell whether a level moved; pages recompute the index from the
   signals they show and never read this table.
@@ -123,6 +127,13 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   districtCode, ref, amountMnt. One entry of the "what's new" list. The only
   table an import adds to instead of replacing; projectId is not a foreign
   key, because the project may be gone after a later import.
+- **CitizenReport**: projectId, issue, text?, status (NEW | REVIEWED |
+  REJECTED), createdAt, senderDay. What a reader sent through the form on a
+  project page. Not sheet data: an import never reads or clears it, and
+  projectId is not a foreign key, because an import deletes and recreates
+  every project. `issue` is a key of the catalogue in
+  `src/lib/reports/issues.ts`; `senderDay` is a keyed hash of the sender's
+  address and the day, kept only to cap reports per sender per day.
 
 ## Source provenance
 
@@ -330,20 +341,17 @@ the PM. Changing a threshold needs a re-import for stored rules.
 
 ## Pages (Step 3)
 
-Scope: three levels. The country (`/`), an aimag or the capital
-(`/aimag/[slug]`), and a district (`/duureg/[slug]`). Only the capital has
-data, so only `/aimag/ulaanbaatar` exists, and the list pages are the
-capital's: city-wide and per district under `/duureg/[slug]/…`; a district
-has pages once it has projects.
+Scope: the country (`/`), the capital (`/aimag/ulaanbaatar` and the bare
+list pages), an aimag (`/aimag/[slug]/…`) and a district (`/duureg/[slug]/…`).
+A district or an aimag has pages once it has projects; an aimag's are the
+district pages' components, with soums (read from project names) in place of
+the khoroo map.
 
 An aimag without data follows the rule for every blank: nothing is filled in
 or inferred. The map names it, says "Өгөгдөл ороогүй" and links nowhere, its
 project count is 0, and its address is a 404.
 
-Not built yet, and needed before an aimag can have data: an aimag page (the
-capital's is its own page, not a `[slug]` route), a soum level in AdminUnit
-and in the addresses, and project IDs and `district_code` values beyond the
-nine district codes the import accepts.
+Not built: a soum level in AdminUnit and in the addresses, and soum maps.
 
 - `/` : national home. One-sentence explanation; headline figures (total
   budgeted cost of one budget level, never levels added together; projects;
@@ -438,6 +446,46 @@ nine district codes the import accepts.
   scope switcher: the country (on the national home), the city or one
   district. Clean, readable, mobile-first; no component library needed.
 
+## Citizen reports
+
+Any reader can tell the team about a problem with a project, from the
+"Иргэний санал, гомдол" section of its page. No account, no name, no
+contact.
+
+- **The form** (`src/components/report-form.tsx`). The reader picks one
+  issue from the catalogue (`src/lib/reports/issues.ts`) and may add up to
+  1,000 characters. Picking an issue fills the text box with a starter
+  sentence they can send as it is or change; "Бусад" needs their own words.
+- **Suggestions.** The whole catalogue is always offered. Its order comes
+  from the project: an issue that one of the project's FIRED signals points
+  at first, then one that fits its stage (budget only, at tender, under
+  contract, handed over), then the rest; "Бусад" last. A suggestion is a
+  head start, never a finding, and a starter sentence never names a company
+  or states a violation.
+- **Storing** (`src/lib/reports/action.ts`, a server action; `store.ts`).
+  A report is stored as NEW. The site's only write path.
+- **Keeping scripts out**, without a login or a puzzle: a hidden field
+  people never see, a minimum time between the form appearing and being
+  sent, one report per sender per project per issue per day, and five
+  reports per sender per day. A report that looks automated is answered
+  like a success and stored nowhere. The sender's address is never stored,
+  only a keyed hash of it with the date (`REPORT_HASH_KEY`, else
+  `DATABASE_URL`, as the key).
+- **Review** (`pnpm run reports`). The team reads NEW reports and accepts or
+  rejects each. There is no admin page.
+- **What the page shows.** Per issue, the number of REVIEWED reports, with
+  the note that a reader's report is not evidence of a violation. Never a
+  report's text, never NEW or REJECTED ones, and nothing when there are
+  none. Reports feed no signal, no risk index, no export and no assistant
+  answer.
+- **`/medeelel`** ("Иргэдийн мэдээлэл", the last of the data tabs). The same
+  counts for every project at once: one row per project with a REVIEWED
+  report, the most reported first, each linking to that project's section.
+  Above them, how many projects and reports, and the issue named most. One
+  page for the whole site, with no district version; a report whose project
+  is no longer on the site is not listed. The same rules hold: counts only,
+  never the text, and the note that a report is not evidence.
+
 ## Assistant
 
 A panel on every page ("Өгөгдлөөс асуух") where a reader asks about the data
@@ -470,32 +518,45 @@ in plain Mongolian. `POST /asuult` (`src/app/asuult/route.ts`,
 
 ## Risk index
 
-The team's indicator workbook ("Tenderly risk indicators") is the agreed
-list of what to look for: 55 indicators in seven weighted categories, each
-with a code, a weight of 1 to 3, a score-1 condition and sometimes a
-score-0.5 one. `src/lib/signals/catalogue.ts` holds all 55;
-`src/lib/signals/score.ts` computes the category scores and the 0-100 index
-the workbook defines. `/ersdel` explains both formulas and lists every
-indicator with what it would take.
+The team's workbook ("Tenderly – Авлигын эрсдэлийн индекс (CRI)") is the
+agreed list of what to look for. Its sheet `Үндсэн индекс (14)` defines the
+index: 14 core indicators, each with a code (Ү1 to Ү14), a weight of 2 or 3,
+a score-1 condition and sometimes a score-0.5 one.
+`src/lib/signals/core.ts` holds the 14 and the rules behind each;
+`src/lib/signals/score.ts` computes the index:
+
+    index    = 100 × Σ(weight × score) ÷ Σ(weight of the scored indicators)
+    coverage = Σ(weight of the scored) ÷ Σ(weight of all that are not Х)
+
+The workbook's full list of 55 indicators (`catalogue.ts`) stays on
+`/ersdel` as the detailed catalogue and no longer enters the number.
 
 This is **not** the "AI-generated scores" that "Out of scope" forbids: every
 number comes from a published rule with published weights, the inputs are
 shown beside it, and a reader can recompute it by hand. It stays a prompt to
 check, and the same disclaimer applies.
 
-Three guards, in the code and on the page:
+The guards, in the code and on the page:
 
 - an indicator with no data is blank, never 0, and blanks are left out of
-  the maths and out of the denominator;
-- coverage is shown beside the index, always, and below 40% of the
-  computable indicators the index itself is withheld;
-- the "Чухал дохио" override is declared but inert while none of the six
-  critical indicators is computable, and the page says so.
+  the maths;
+- an indicator whose step does not exist for the project is Х ("not
+  applicable") and leaves the coverage denominator. Х is only given where
+  the step was looked for and not found, or cannot exist (one bid): an
+  unsearched step is blank;
+- an indicator about a missing record fires only on `SEARCHED_NOT_FOUND`;
+- coverage is shown beside the index, always; below 50% of the applicable
+  weight, or on fewer than three scored indicators, the index is withheld;
+- Ү11 or Ү12 scoring 1 lifts the level to at least "Өндөр", whether or not
+  the number is shown.
 
-Adding an indicator means adding the rule, flipping its catalogue entry to
-`live` and testing it in all three statuses. Removing one from the index is
-a catalogue change, not a deletion: an indicator we cannot compute still
-belongs on the page, with what it needs.
+Where the site departs from the workbook's wording, `core.ts` says so in the
+indicator's `note`, the page prints it, and the README lists the reasons.
+
+Adding a rule to a core indicator means adding it to `core.ts` and testing
+it in all its statuses, including "not applicable" where it has one.
+Changing a weight, a cap or a rule version changes the stored index's
+fingerprint, so levels are not compared across the change.
 
 An indicator that needs a whole new tab gets it as an **optional** tab
 (`OPTIONAL_TABLES`), read as a tab with no rows when the sheet has not got
@@ -532,8 +593,10 @@ data, and any assistant beyond the one described under "Assistant".
 were added afterwards; see "Pages".)
 
 The gap queue's form link does not send anything on a reader's behalf: it
-opens a form the reader fills in and sends. A write route on the site, and
-reading the form's answers automatically, stay out of scope.
+opens a form the reader fills in and sends. Reading the form's answers
+automatically stays out of scope. The site's one write path is the report
+form (see "Citizen reports"); showing a report's text, replies, attachments
+and an admin page stay out of scope.
 
 ## Tests
 
@@ -554,6 +617,11 @@ coverage counts, the JSON export (round-trips as plain JSON, exact amounts),
 reading khoroo numbers from names, the gap queue (every kind of gap, the
 sort, a project with nothing missing left out, wording that never accuses)
 and the form link (off when unset, https only, exact prefill).
+
+Citizen reports: the catalogue (unique keys, only signals a project can
+have), the stage, the order of suggestions, validation (every refusal, the
+two automation checks), the sender key, and, in the database, the daily
+limits, counts of reviewed reports only, and a report surviving an import.
 
 ## Conventions
 

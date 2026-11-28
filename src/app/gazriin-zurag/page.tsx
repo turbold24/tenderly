@@ -23,7 +23,7 @@ const PLACE: Record<string, [column: number, row: number]> = {
 };
 
 export default async function CityMapPage() {
-  const summaries = districtSummaries(await getProjectList());
+  const summaries = districtSummaries(await getProjectList("capital"));
   return (
     <div className="grid gap-8">
       <div className="grid gap-2">

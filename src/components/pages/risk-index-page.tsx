@@ -1,30 +1,42 @@
 /**
- * /ersdel — how the risk index is computed: the two formulas, the three
- * scores, the category weights, the critical override, the bands, and all
- * 55 indicators of the team's workbook with what each one would take.
+ * /ersdel — how the risk index is computed: the formula, the three scores,
+ * the "not applicable" mark, the critical override, the bands, the 14 core
+ * indicators the number counts, and the workbook's full list of 55 with
+ * what each one would take.
  *
- * Every number on the page is read from config.ts and catalogue.ts, so the
+ * Every number on the page is read from config.ts, core.ts and catalogue.ts, so the
  * page cannot drift from the rules the import actually runs.
+ *
+ * Under the principles, the signal clusters graph shows which signals fired
+ * together, on every project recorded: the page is the same for every
+ * district and aimag, so the graph covers them all.
  */
 import { DataTabs } from "@/components/data-tabs";
 import { Link } from "@/components/link";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { card } from "@/components/card";
+import { SignalClusters } from "@/components/signal-clusters";
 import { cx } from "@/lib/cx";
+import { getSignalClusterRows } from "@/lib/data/queries";
+import { buildSignalClusters } from "@/lib/data/signal-clusters";
 import { DISCLAIMER } from "@/lib/labels";
 import { INDICATOR_CATALOGUE, type IndicatorState } from "@/lib/signals/catalogue";
 import {
-  CATEGORY_WEIGHTS,
   FAMILY_NAMES,
-  FAMILY_RATIONALE,
   type IndicatorFamily,
   MIN_INDEX_COVERAGE,
+  MIN_INDEX_INDICATORS,
   RISK_LEVELS,
   type RiskLevelKey,
 } from "@/lib/signals/config";
+import { CORE_INDICATORS, CORE_WEIGHT, type CoreStage, STAGE_NAMES } from "@/lib/signals/core";
 import { RULE_TITLES } from "@/lib/signals/messages";
 
-const FAMILIES = Object.keys(CATEGORY_WEIGHTS) as IndicatorFamily[];
+const FAMILIES = Object.keys(FAMILY_NAMES) as IndicatorFamily[];
+const STAGES = (Object.keys(STAGE_NAMES) as unknown as string[]).map((k) => Number(k) as CoreStage);
+
+/** The core indicator that took a code of the full list into the index, if one did. */
+const CORE_OF = new Map(CORE_INDICATORS.flatMap((i) => i.replaces.map((code) => [code, i.code] as const)));
 
 const STATE_LABEL: Record<IndicatorState, string> = {
   live: "Тооцогдож байгаа",
@@ -46,12 +58,11 @@ const LEVEL_CLASS: Record<RiskLevelKey, string> = {
   VERY_HIGH: "bg-risk-very-high text-on-risk-very-high",
 };
 
-const MAX_WEIGHT = Math.max(...Object.values(CATEGORY_WEIGHTS));
-
 const PRINCIPLES = [
   "Индекс бол шалгах дарааллыг тогтооход туслах хэмжүүр. Зөрчил, буруутай үйлдлийн нотолгоо биш.",
   "Бүх тоо тогтсон дүрэм, нийтэлсэн жингээр гарна. Хиймэл оюун, нууц оноо ашиглаагүй тул доорх томьёогоор гараар дахин тооцож болно.",
   "Мэдээлэл байхгүй индикаторыг 0 гэж тооцохгүй, хоосон үлдээж тооцооноос гаргана. Тиймээс индексийн хажууд хамрах хүрээг заавал хамт харуулна.",
+  "«Олдоогүй» гэсэн дохио зөвхөн тухайн баримтыг хайсан, олдоогүй гэж тэмдэглэсэн үед илэрнэ. Хайгаагүй баримтыг эрсдэл гэж оноохгүй.",
   "Хамрах хүрээ хэт бага бол индексийн тоог огт харуулахгүй, зөвхөн индикаторуудыг жагсаана.",
 ];
 
@@ -59,29 +70,26 @@ function percent(n: number): string {
   return `${Math.round(n * 100)}%`;
 }
 
-export function RiskIndexPage() {
-  const live = INDICATOR_CATALOGUE.filter((e) => e.state === "live");
-  const critical = INDICATOR_CATALOGUE.filter((e) => e.critical);
-  const criticalLive = critical.filter((e) => e.state === "live");
+export async function RiskIndexPage() {
+  const clusters = buildSignalClusters(await getSignalClusterRows("all"));
+  const hubs = clusters.rules.filter((r) => r.hub);
+  const live = CORE_INDICATORS.filter((i) => i.rules.length > 0);
+  const critical = CORE_INDICATORS.filter((i) => i.critical);
 
   return (
     <div className="grid gap-8">
       <DataTabs current="/ersdel" />
       <PageHead scope="Өгөгдлийн тухай" title="Эрсдэлийн индекс">
         <p className="m-0 max-w-prose text-body text-fg-muted">
-          Төсөл бүрийг багийн тогтоосон {INDICATOR_CATALOGUE.length} индикаторын жагсаалтаар шалгаж, 0-100
-          хооронд нэг тоо гаргана. {DISCLAIMER}
+          Төсөл бүрийг багийн тогтоосон үндсэн {CORE_INDICATORS.length} индикатороор шалгаж, 0-100 хооронд нэг
+          тоо гаргана. {DISCLAIMER}
         </p>
       </PageHead>
 
       <StatTiles>
-        <StatTile label="Индикатор" value={INDICATOR_CATALOGUE.length} note="багийн хүснэгтэд" />
-        <StatTile label="Одоо тооцогдож байгаа" value={live.length} note="бусдад өгөгдөл дутуу" />
-        <StatTile
-          label="Чухал дохио"
-          value={`${criticalLive.length} / ${critical.length}`}
-          note={criticalLive.length === 0 ? "одоогоор аль нь ч тооцогдохгүй" : "түвшинг дангаараа өргөх индикатор"}
-        />
+        <StatTile label="Үндсэн индикатор" value={CORE_INDICATORS.length} note={`нийт жин ${CORE_WEIGHT}`} />
+        <StatTile label="Дүрэмтэй" value={live.length} note="үлдсэнд өгөгдөл дутуу" />
+        <StatTile label="Чухал дохио" value={critical.length} note="түвшинг дангаараа өргөх индикатор" />
       </StatTiles>
 
       <section className={card("grid gap-4")} aria-labelledby="principles">
@@ -95,6 +103,27 @@ export function RiskIndexPage() {
         </ul>
       </section>
 
+      {clusters.projects.length > 0 ? (
+        <SignalClusters data={clusters} heading="Хамт илэрдэг дохио">
+          <p className="m-0">
+            Дугуй бүр нэг төсөл, ромб бүр дохионы нэг дүрэм. Төслийг түүнд илэрсэн дохио бүртэй шугамаар холбосон тул
+            ижил дохионууд илэрсэн төслүүд нэг дор бөөгнөрнө. {DISCLAIMER}
+          </p>
+          <p className="m-0">
+            Зөвхөн «Илэрсэн» дохиог зурсан.{" "}
+            {clusters.withoutFired > 0 ? `Нэг ч дохио илрээгүй ${clusters.withoutFired} төсөл зурагт ороогүй. ` : ""}
+            {clusters.sharing > 0 ? `${clusters.sharing} төсөл өөр нэг төсөлтэй хоёр ба түүнээс олон ижил дохиотой.` : ""}
+          </p>
+          {hubs.length > 0 ? (
+            <p className="m-0">
+              {hubs.map((r) => `«${r.name}» дохио ${r.projectCount} төсөлд илэрсэн`).join("; ")}. Шугамыг нь зурвал бусад
+              холбоог дарах тул зураагүй: ромб дээр нь заахад төслүүд нь тодорно. Өөр дохиогүй төслүүд түүний эргэн тойронд
+              байна.
+            </p>
+          ) : null}
+        </SignalClusters>
+      ) : null}
+
       <section className={card("grid gap-4")} aria-labelledby="formula">
         <h2 id="formula" className="m-0 text-h2">
           Томьёо
@@ -105,33 +134,35 @@ export function RiskIndexPage() {
             авна. Шалгах өгөгдөл байхгүй бол оноо өгөхгүй, хоосон үлдээнэ. Хоосон индикатор тооцоонд орохгүй.
           </li>
           <li>
-            <strong>Индикаторын жин.</strong> 1 = сул дохио, 2 = дунд, 3 = хүчтэй дохио.
+            <strong>Хамаарахгүй (Х).</strong> Тухайн алхам төсөлд огт байхгүй бол индикаторыг Х гэж тэмдэглэнэ:
+            нэг л санал ирсэн тендерт үнийн саналуудыг харьцуулах боломжгүй, гэрээг хайсан ч олдоогүй төсөлд
+            гэрээний дараах индикатор хамаарахгүй. Х нь оноо ч биш, дутуу мэдээлэл ч биш.
           </li>
           <li>
-            <strong>Ангиллын оноо.</strong>{" "}
-            <code className="rounded bg-surface-muted px-1.5 py-0.5 text-small">
-              S = Σ(жин × оноо) ÷ Σ(жин)
-            </code>{" "}
-            — зөвхөн оноотой индикаторуудаар. Үр дүн 0-1.
+            <strong>Индикаторын жин.</strong> 2 = дунд, 3 = хүчтэй дохио. Нийт жин {CORE_WEIGHT}.
           </li>
           <li>
-            <strong>Нийт индекс.</strong>{" "}
+            <strong>Индекс.</strong>{" "}
             <code className="rounded bg-surface-muted px-1.5 py-0.5 text-small">
-              Индекс = 100 × Σ(ангиллын жин × S) ÷ Σ(оноотой ангиллын жин)
+              Индекс = 100 × Σ(жин × оноо) ÷ Σ(оноотой индикаторын жин)
             </code>
-            . Онооны индикатор огт байхгүй ангилал хуваарьт ч орохгүй.
+            . Ангилал, дэд оноо байхгүй: {CORE_INDICATORS.length} индикаторыг шууд жигнэнэ.
           </li>
           <li>
-            <strong>Чухал дохио.</strong> «Чухал» гэж тэмдэглэсэн {critical.length} индикаторын аль нэг нь 1
-            оноо авбал индексээс үл хамааран түвшинг хамгийн багадаа «Өндөр» болгоно.{" "}
-            {criticalLive.length === 0
-              ? "Эдгээрийн аль нь ч одоогоор тооцогдохгүй байгаа тул энэ дүрэм хараахан ажиллахгүй."
-              : `Одоогоор ${criticalLive.length} нь тооцогдож байна: ${criticalLive.map((e) => e.code).join(", ")}. Үлдсэнд нь хар жагсаалт, шүүхийн шийдвэр, улсын бүртгэлийн эзэмшигчийн өгөгдөл шаардлагатай.`}
+            <strong>Чухал дохио.</strong> {critical.map((i) => `${i.code} (${i.title})`).join(", ")}: эдгээрийн аль
+            нэг нь 1 оноо авбал индексээс үл хамааран түвшинг хамгийн багадаа «Өндөр» болгоно. Хамрах хүрээ бага байсан ч
+            энэ дүрэм үйлчилнэ.
           </li>
           <li>
-            <strong>Хамрах хүрээ.</strong> Онооны индикаторын тоо ÷ тооцогдож чадах {live.length} индикатор.{" "}
-            {percent(MIN_INDEX_COVERAGE)}-иас бага бол индексийн тоог харуулахгүй: хоёр гурван индикатор дээр
-            тулгуурласан тоо нь хэмжилт биш, дүгнэлт мэт уншигдана.
+            <strong>Хамрах хүрээ.</strong>{" "}
+            <code className="rounded bg-surface-muted px-1.5 py-0.5 text-small">
+              Оноотой индикаторын жин ÷ хамаарах индикаторын жин
+            </code>
+            . Х гэж тэмдэглэсэн индикатор хуваарьт орохгүй, хоосон нь орно. {percent(MIN_INDEX_COVERAGE)}-иас бага бол
+            индексийн тоог харуулахгүй: хоёр гурван индикатор дээр тулгуурласан тоо нь хэмжилт биш, дүгнэлт мэт
+            уншигдана. Мөн {MIN_INDEX_INDICATORS}-аас цөөн индикатор оноотой бол хамрах хүрээнээс үл хамааран тоог
+            харуулахгүй: ихэнх индикатор Х болсон төсөлд ганц индикатор хамрах хүрээний талыг эзэлж болно. Энэ хоёр
+            дахь босго багийн хүснэгтэд байхгүй, сайтын нэмэлт.
           </li>
         </ol>
       </section>
@@ -184,44 +215,87 @@ export function RiskIndexPage() {
         </p>
       </section>
 
-      <section className="grid gap-4" aria-labelledby="weights">
-        <h2 id="weights" className="m-0 text-h2">
-          Ангиллын жин
-        </h2>
-        {/* One card, so the weights can be compared: a bar per category, all one colour, scaled to the largest. */}
-        <ul className={card("m-0 grid list-none gap-0")}>
-          {FAMILIES.map((family) => {
-            const entries = INDICATOR_CATALOGUE.filter((e) => e.family === family);
-            const liveHere = entries.filter((e) => e.state === "live").length;
-            return (
-              <li key={family} className="grid gap-2 border-b border-line py-4 first:pt-0 last:border-b-0 last:pb-0">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 sm:grid-cols-[14rem_minmax(0,1fr)_3rem]">
-                  <h3 className="m-0 text-h4">
-                    {family}. {FAMILY_NAMES[family]}
-                  </h3>
-                  <div aria-hidden="true" className="col-span-2 row-start-2 h-2.5 overflow-hidden rounded-full bg-surface-muted sm:col-span-1 sm:row-start-auto">
-                    <div className="h-full rounded-full bg-brand" style={{ width: `${(CATEGORY_WEIGHTS[family] / MAX_WEIGHT) * 100}%` }} />
+      <section className="grid gap-4" aria-labelledby="core">
+        <div className="grid gap-2">
+          <h2 id="core" className="m-0 text-h2">
+            Үндсэн {CORE_INDICATORS.length} индикатор
+          </h2>
+          <p className="m-0 max-w-prose text-small text-fg-muted">
+            Индекс зөвхөн эдгээрийг тоолно. Худалдан авалтын таван үе шатаар бүлэглэсэн. Багийн хүснэгтээс зөрсөн
+            газар бүрийг «Тайлбар» мөрөнд шалтгаантай нь бичсэн.
+          </p>
+        </div>
+        {STAGES.map((stage) => (
+          <section key={stage} className={card("grid gap-0", { pad: "none" })} aria-labelledby={`stage-${stage}`}>
+            <h3 id={`stage-${stage}`} className="m-0 border-b border-line px-4 py-3 text-h3 sm:px-5">
+              {stage}. {STAGE_NAMES[stage]}
+            </h3>
+            <ul className="m-0 grid list-none gap-0 p-0">
+              {CORE_INDICATORS.filter((i) => i.stage === stage).map((i) => (
+                <li key={i.code} className="grid gap-2 border-b border-line px-4 py-4 last:border-b-0 sm:px-5">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="font-mono text-small font-bold text-link">{i.code}</span>
+                    <span className="text-body font-medium">{i.title}</span>
+                    <span
+                      className={cx(
+                        "ml-auto rounded-md border px-2.5 py-1 text-meta font-semibold whitespace-nowrap",
+                        STATE_CLASS[i.rules.length > 0 ? "live" : "needs-data"],
+                      )}
+                    >
+                      {STATE_LABEL[i.rules.length > 0 ? "live" : "needs-data"]}
+                    </span>
                   </div>
-                  <span className="text-amount tabular-nums sm:text-right">{CATEGORY_WEIGHTS[family]}%</span>
-                </div>
-                <p className="m-0 max-w-prose text-small text-fg-muted">{FAMILY_RATIONALE[family]}</p>
-                <p className="m-0 text-meta text-fg-muted">
-                  {liveHere} / {entries.length} индикатор тооцогдоно
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+                  <dl className="m-0 grid gap-1 text-small text-fg-muted sm:grid-cols-[8rem_1fr]">
+                    <dt className="m-0 font-medium">1 оноо</dt>
+                    <dd className="m-0">{i.high}</dd>
+                    {i.medium ? (
+                      <>
+                        <dt className="m-0 font-medium">0.5 оноо</dt>
+                        <dd className="m-0">{i.medium}</dd>
+                      </>
+                    ) : null}
+                    <dt className="m-0 font-medium">Хэзээ тооцох</dt>
+                    <dd className="m-0">{i.when}</dd>
+                    <dt className="m-0 font-medium">Жин</dt>
+                    <dd className="m-0">
+                      {i.weight}
+                      {i.critical ? " · Чухал дохио" : null} · {i.trail}
+                    </dd>
+                    {i.rules.length > 0 ? (
+                      <>
+                        <dt className="m-0 font-medium">Дүрэм</dt>
+                        <dd className="m-0">{i.rules.map((r) => RULE_TITLES[r.id] ?? r.id).join("; ")}</dd>
+                      </>
+                    ) : (
+                      <>
+                        <dt className="m-0 font-medium">Юу дутуу вэ</dt>
+                        <dd className="m-0">{i.needs}</dd>
+                      </>
+                    )}
+                    {i.note ? (
+                      <>
+                        <dt className="m-0 font-medium">Тайлбар</dt>
+                        <dd className="m-0">{i.note}</dd>
+                      </>
+                    ) : null}
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </section>
 
       <section className="grid gap-4" aria-labelledby="indicators">
         <div className="grid gap-2">
           <h2 id="indicators" className="m-0 text-h2">
-            Бүх индикатор
+            Дэлгэрэнгүй жагсаалт
           </h2>
           <p className="m-0 max-w-prose text-small text-fg-muted">
-            Багийн хүснэгтийн {INDICATOR_CATALOGUE.length} индикатор бүгд энд байна. Тооцогдохгүй байгаа нь юу
-            дутуугаас болж байгааг мөр бүрт бичсэн. Дүрэм бүрийн нарийн нөхцөлийг{" "}
+            Багийн хүснэгтийн бүрэн жагсаалтын {INDICATOR_CATALOGUE.length} индикатор. Индекс эдгээрийг тоолохгүй:
+            үндсэн индикаторт орсон нь аль кодод орсныг мөр бүрт заасан, бусад нь төслийн хуудсанд дохио хэлбэрээр
+            харагдана. Үндсэн индикаторт орсон кодын нөхцөлийг дээрх үндсэн жагсаалтын босгоор тооцно. Тооцогдохгүй
+            байгаа нь юу дутуугаас болж байгааг бичсэн. Дүрэм бүрийн нарийн нөхцөлийг{" "}
             <Link href="/argachlal">Аргачлал</Link> хуудаснаас үзнэ үү.
           </p>
         </div>
@@ -256,10 +330,10 @@ export function RiskIndexPage() {
                           <dd className="m-0">{e.medium}</dd>
                         </>
                       ) : null}
-                      <dt className="m-0 font-medium">Жин, төрөл</dt>
+                      <dt className="m-0 font-medium">Төрөл</dt>
                       <dd className="m-0">
-                        {e.weight} · {e.kind === "LEGAL" ? "Хуулийн зөрчил" : "Эрсдэлийн дохио"}
-                        {e.critical ? " · Чухал дохио" : null}
+                        {e.kind === "LEGAL" ? "Хуулийн зөрчил" : "Эрсдэлийн дохио"}
+                        {CORE_OF.has(e.code) ? ` · үндсэн индексийн ${CORE_OF.get(e.code)}` : null}
                       </dd>
                       <dt className="m-0 font-medium">Эх сурвалж</dt>
                       <dd className="m-0">{e.legalBasis}</dd>

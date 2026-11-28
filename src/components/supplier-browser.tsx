@@ -38,7 +38,7 @@ export type SupplierItem = {
   /** Percent of the scope's recorded contract total, and of the largest supplier's total. */
   share: number;
   barShare: number;
-  /** The status of its one signal (repeat-winner), computed city-wide. */
+  /** The status of its one signal (repeat-winner), computed country-wide. */
   signal: SignalStatus;
 };
 

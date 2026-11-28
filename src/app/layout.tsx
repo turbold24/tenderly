@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 import type { ReactNode } from "react";
 import { ChatLauncher } from "@/components/chat/chat-launcher";
+import { DemoNotice } from "@/components/demo-notice";
 import { NoticeBar } from "@/components/notice-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -43,12 +44,13 @@ const isStaging = process.env.VERCEL_ENV === "preview";
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [run, counts] = await Promise.all([getLatestImportRun(), getSiteCounts()]);
+  const [run, counts] = await Promise.all([getLatestImportRun(), getSiteCounts("all")]);
   return (
     // suppressHydrationWarning: the splash script sets data-splash on <html> before React hydrates.
     <html lang="mn" className={manrope.variable} suppressHydrationWarning>
       <body className="min-h-screen font-sans antialiased">
         <StartupSplash />
+        <DemoNotice />
         <NoticeBar />
         <SiteHeader />
         <main className="mx-auto max-w-page px-4 py-6 sm:px-6 sm:py-8">

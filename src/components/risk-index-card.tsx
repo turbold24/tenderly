@@ -1,10 +1,10 @@
 /**
  * The project's risk index: the number, its band, how much of the data it
- * rests on, and the score of each category. Computed when the page renders
- * from the signals shown below it (lib/signals/score.ts), so the two can
- * never disagree.
+ * rests on, and the score of each of the 14 core indicators. Computed when
+ * the page renders from the signals shown below it (lib/signals/score.ts),
+ * so the two can never disagree.
  *
- * Below the coverage floor there is no number, only the categories and a
+ * Below the coverage floor there is no number, only the indicators and a
  * line saying why. The card never says a project is corrupt: it says which
  * indicators asked to be checked.
  */
@@ -12,11 +12,11 @@ import { Link } from "@/components/link";
 import { card } from "@/components/card";
 import { cx } from "@/lib/cx";
 import { formatDate } from "@/lib/format";
-import { CATEGORY_WEIGHTS, FAMILY_NAMES, MIN_INDEX_COVERAGE, RISK_LEVELS } from "@/lib/signals/config";
+import { MIN_INDEX_COVERAGE, MIN_INDEX_INDICATORS, RISK_LEVELS } from "@/lib/signals/config";
 import { describeSignal } from "@/lib/signals/messages";
 import type { SignalStatus } from "@/generated/prisma/enums";
 import type { Json } from "@/lib/signals/types";
-import { type ScoredSignal, scoreProject } from "@/lib/signals/score";
+import { type ScoredIndicator, type ScoredSignal, scoreProject } from "@/lib/signals/score";
 
 const LEVEL_CLASS: Record<string, string> = {
   LOW: "bg-risk-low text-on-risk-low border-risk-low",
@@ -35,8 +35,12 @@ type IndexSignal = ScoredSignal & { status: SignalStatus; inputs: unknown };
  */
 function missingData(signals: IndexSignal[], index: ReturnType<typeof scoreProject>) {
   const reasons = new Map<string, string[]>();
-  for (const indicator of index.families.flatMap((f) => f.indicators)) {
-    if (indicator.entry.state !== "live" || indicator.score !== null) continue;
+  for (const indicator of index.indicators) {
+    if (indicator.score !== null || indicator.notApplicable) continue;
+    if (indicator.entry.needs !== null) {
+      reasons.set(indicator.entry.needs, [indicator.entry.code]);
+      continue;
+    }
     for (const signal of signals) {
       if (!indicator.ruleIds.includes(signal.ruleId)) continue;
       const reason = describeSignal({ ruleId: signal.ruleId, status: signal.status, inputs: signal.inputs as Json }).reason;
@@ -47,6 +51,26 @@ function missingData(signals: IndexSignal[], index: ReturnType<typeof scoreProje
     }
   }
   return [...reasons].map(([reason, codes]) => ({ reason, codes })).sort((a, b) => b.codes.length - a.codes.length);
+}
+
+/** An indicator's score as the workbook writes it: 1, 0.5, 0, Х, or blank. */
+function ScoreMark({ indicator }: { indicator: ScoredIndicator }) {
+  if (indicator.score === null) {
+    return indicator.notApplicable ? (
+      <span className="text-fg-muted" title="Энэ төсөлд хамаарахгүй">
+        Х
+      </span>
+    ) : (
+      <span className="text-fg-muted" title="Мэдээлэл алга">
+        —
+      </span>
+    );
+  }
+  return (
+    <span className={cx("tabular-nums", indicator.score > 0 ? "font-semibold text-fired-text" : "text-fg-muted")}>
+      {indicator.score}
+    </span>
+  );
 }
 
 /** One recorded entry of the index's past (ProjectRiskIndexHistory). */
@@ -68,7 +92,7 @@ export function RiskIndexCard({ signals, history = [] }: {
   const comparable = history.filter((h) => h.fingerprint === current);
   const olderRules = history.length - comparable.length;
   const index = scoreProject(signals);
-  const families = index.families.filter((f) => f.live > 0);
+  const notApplicable = index.indicatorCount - index.applicableCount;
   const missing = missingData(signals, index);
 
   return (
@@ -79,8 +103,8 @@ export function RiskIndexCard({ signals, history = [] }: {
             Эрсдэлийн индекс
           </h2>
           <p className="m-0 max-w-prose text-small text-fg-muted">
-            Багийн {index.workbookCount} индикаторын жагсаалтаас одоо тооцогдож чадах {index.liveCount}-г
-            шалгасан дүн. Шалгах дарааллыг тогтооход туслах хэмжүүр, зөрчлийн нотолгоо биш.{" "}
+            Багийн үндсэн {index.indicatorCount} индикатороор шалгасан дүн. Шалгах дарааллыг тогтооход туслах
+            хэмжүүр, зөрчлийн нотолгоо биш.{" "}
             <Link href="/ersdel">Индекс тооцох аргачлал →</Link>
           </p>
         </div>
@@ -101,15 +125,24 @@ export function RiskIndexCard({ signals, history = [] }: {
       <dl className="m-0 grid gap-1 text-small sm:grid-cols-[12rem_1fr]">
         <dt className="m-0 font-medium">Мэдээллийн хамрах хүрээ</dt>
         <dd className="m-0 text-fg-muted">
-          {index.coveredCount} / {index.liveCount} индикатор ({Math.round(index.coverage * 100)}%)
+          {index.coveredCount} / {index.applicableCount} индикатор, жингээр {Math.round(index.coverage * 100)}%
+          {notApplicable > 0 ? ` (${notApplicable} индикатор энэ төсөлд хамаарахгүй)` : null}
         </dd>
       </dl>
+
+      {index.suppressed === "too_few_indicators" ? (
+        <p className="m-0 max-w-prose rounded-lg border border-dashed border-not-computable-border bg-not-computable-bg p-3 text-small text-not-computable-text">
+          {MIN_INDEX_INDICATORS}-аас цөөн индикатор тооцогдсон тул нэгдсэн оноог харуулахгүй байна. Бусад индикатор энэ
+          төсөлд хамаарахгүй тул хамрах хүрээ хангалттай мэт харагдах боловч нэг хоёр индикатор дээр тулгуурласан тоо
+          нь хэмжилт биш. Доорх индикатор, дохио бүр хэвээр байна.
+        </p>
+      ) : null}
 
       {index.suppressed === "low_coverage" ? (
         <p className="m-0 max-w-prose rounded-lg border border-dashed border-not-computable-border bg-not-computable-bg p-3 text-small text-not-computable-text">
           Хамрах хүрээ {Math.round(MIN_INDEX_COVERAGE * 100)}%-иас бага тул нэгдсэн оноог харуулахгүй байна.
-          Цөөн индикатор дээр тулгуурласан тоо нь хэмжилт биш, дүгнэлт мэт уншигдана. Доорх ангиллын оноо, дохио
-          бүр хэвээр байна.
+          Цөөн индикатор дээр тулгуурласан тоо нь хэмжилт биш, дүгнэлт мэт уншигдана. Доорх индикатор, дохио бүр
+          хэвээр байна.
         </p>
       ) : null}
 
@@ -120,36 +153,33 @@ export function RiskIndexCard({ signals, history = [] }: {
         </p>
       ) : null}
 
-      <ul className="m-0 grid list-none gap-2 p-0">
-        {families.map((f) => (
-          <li key={f.family} className="grid gap-1">
-            <div className="flex items-baseline justify-between gap-3 text-small">
-              <span className="font-medium">
-                {f.family}. {FAMILY_NAMES[f.family]}
-                <span className="font-normal text-fg-muted"> · жин {CATEGORY_WEIGHTS[f.family]}%</span>
-              </span>
-              <span className="text-fg-muted tabular-nums">
-                {f.score === null ? "мэдээлэл алга" : f.score.toFixed(2)} · {f.covered}/{f.live}
-              </span>
-            </div>
-            {/* The marker is the category's score from 0 to 1, not its weight: a dashed track with no marker means nothing was computable. */}
-            <div
-              aria-hidden="true"
-              className={cx("relative mx-1.5 my-1.5 h-0.5 rounded-full", f.score === null ? "border-t border-dashed border-line-strong" : "bg-line-strong")}
-            >
-              {f.score === null ? null : (
-                <span
-                  className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-risk-high"
-                  style={{ left: `${Math.round(f.score * 100)}%` }}
-                />
-              )}
-            </div>
-          </li>
+      <div className="grid gap-4">
+        {index.stages.map((stage) => (
+          <div key={stage.stage} className="grid gap-1.5">
+            <h3 className="m-0 text-meta font-semibold text-fg-muted">
+              {stage.stage}. {stage.name}
+            </h3>
+            <ul className="m-0 grid list-none gap-1 p-0 text-small">
+              {stage.indicators.map((i) => (
+                <li key={i.entry.code} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline gap-x-3">
+                  <span className="text-fg-muted tabular-nums">{i.entry.code}</span>
+                  <span>
+                    {i.entry.title}
+                    <span className="text-fg-muted">
+                      {" "}
+                      · жин {i.entry.weight}
+                      {i.entry.critical ? " · чухал дохио" : null}
+                    </span>
+                  </span>
+                  <ScoreMark indicator={i} />
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
-      <p className="m-0 flex justify-between text-meta text-fg-muted" aria-hidden="true">
-        <span>0 · дохио илрээгүй</span>
-        <span>1 · бүх индикатор илэрсэн</span>
+      </div>
+      <p className="m-0 text-meta text-fg-muted">
+        1 · өндөр эрсдэлийн нөхцөл илэрсэн · 0.5 · дунд · 0 · илрээгүй · Х · энэ төсөлд хамаарахгүй · — · мэдээлэл алга
       </p>
 
       {missing.length > 0 ? (

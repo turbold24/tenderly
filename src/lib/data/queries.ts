@@ -4,33 +4,66 @@
  */
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
+import { isDemoProjectId, isDemoSourceDir } from "@/lib/demo/source";
+import { DISTRICT_CODES } from "@/lib/districts";
 import { getPrisma } from "@/lib/prisma";
 import { RULES } from "@/lib/signals/rules";
 
 const notRejected = { verificationStatus: { not: "REJECTED" } } as const;
 
 /**
- * Narrows the list, supplier and coverage reads to one district's projects
- * (a code from lib/districts.ts); with no code they cover the whole city.
+ * Whose rows a read covers. Every scoped read takes one and none has a
+ * default, so each caller says which it means:
+ * - "unit:BZD": one district or aimag (a code from lib/districts.ts);
+ * - "capital": Ulaanbaatar, that is the nine districts and nothing else;
+ * - "all": the whole country.
+ * "Ulaanbaatar" must never be written as "no filter": aimag projects are in
+ * the same tables.
  */
-const inDistrict = (districtCode?: string) => (districtCode ? { districtCode } : {});
+export type Scope = "all" | "capital" | `unit:${string}`;
+
+/** The scope of a page that is given a unit, or is one of the city's own pages when it is not. */
+export const scopeOf = (unit?: { code: string }): Scope => (unit ? `unit:${unit.code}` : "capital");
+
+/** The unit code of a one-unit scope, else null. */
+export const scopeUnit = (scope: Scope): string | null => (scope.startsWith("unit:") ? scope.slice(5) : null);
+
+/** The Project (or ImportChange) filter for a scope. */
+export function inScope(scope: Scope): { districtCode?: string | { in: string[] } } {
+  if (scope === "all") return {};
+  if (scope === "capital") return { districtCode: { in: [...DISTRICT_CODES] } };
+  return { districtCode: scope.slice(5) };
+}
 
 export const getLatestImportRun = cache(async () =>
   getPrisma().importRun.findFirst({ orderBy: { ranAt: "desc" } }),
 );
 
-/** The footer's data-status line: how much is recorded, rejected rows left out. */
-export const getSiteCounts = cache(async () => {
+/**
+ * On the demo site only (the latest import read a demo dataset): the
+ * districts and aimags whose projects are real, by code. Null everywhere else, so
+ * production never runs the query or shows the demo notice.
+ */
+export const getDemoRealDistricts = cache(async (): Promise<string[] | null> => {
+  const run = await getLatestImportRun();
+  if (!run || !isDemoSourceDir(run.sourceDir)) return null;
+  const projects = await getPrisma().project.findMany({ select: { id: true, districtCode: true } });
+  return [...new Set(projects.filter((p) => !isDemoProjectId(p.id)).map((p) => p.districtCode))];
+});
+
+/** How much is recorded in a scope, rejected rows left out: the footer's data-status line (all) and the city overview's (capital). */
+export const getSiteCounts = cache(async (scope: Scope) => {
   const prisma = getPrisma();
+  const project = inScope(scope);
   const [projects, tenders, contracts] = await Promise.all([
-    prisma.project.count(),
-    prisma.tender.count({ where: notRejected }),
-    prisma.contract.count({ where: notRejected }),
+    prisma.project.count({ where: project }),
+    prisma.tender.count({ where: { ...notRejected, project } }),
+    prisma.contract.count({ where: { ...notRejected, project } }),
   ]);
   return { projects, tenders, contracts };
 });
 
-/** How many projects each district has; a district with none has no pages yet. */
+/** How many projects each unit (district or aimag) has, by code; a unit with none has no pages yet. */
 export const getDistrictProjectCounts = cache(async () => {
   const rows = await getPrisma().project.groupBy({ by: ["districtCode"], _count: { _all: true } });
   return new Map(rows.map((r) => [r.districtCode, r._count._all]));
@@ -83,9 +116,9 @@ export const getProjectPage = cache(async (slug: string) => {
  * Each project's latest non-rejected funding report, with what
  * lib/funding.ts needs to read the paid amount from it.
  */
-export async function getLatestFundingReports(districtCode?: string) {
+export async function getLatestFundingReports(scope: Scope) {
   return getPrisma().progressReport.findMany({
-    where: { ...notRejected, project: inDistrict(districtCode) },
+    where: { ...notRejected, project: inScope(scope) },
     distinct: ["projectId"],
     orderBy: [{ projectId: "asc" }, { reportDate: "desc" }, { id: "asc" }],
     select: { projectId: true, reportDate: true, percent: true, note: true, paidAmountMnt: true, yearBudgetAmountMnt: true },
@@ -97,9 +130,9 @@ export const getRiskIndexHistory = cache(async (projectId: string) =>
   getPrisma().projectRiskIndexHistory.findMany({ where: { projectId }, orderBy: [{ computedAt: "asc" }, { id: "asc" }] }),
 );
 
-export async function getProjectList(districtCode?: string) {
+export async function getProjectList(scope: Scope) {
   return getPrisma().project.findMany({
-    where: inDistrict(districtCode),
+    where: inScope(scope),
     orderBy: { id: "asc" },
     include: {
       adminUnit: true,
@@ -131,10 +164,10 @@ export async function getSearchRows() {
  * the project each belongs to: the rows the supplier pages are built from
  * (lib/data/suppliers.ts).
  */
-export const getSupplierRows = cache(async (districtCode?: string) => {
+export const getSupplierRows = cache(async (scopeArg: Scope) => {
   const prisma = getPrisma();
   const project = { select: { id: true, slug: true, name: true, districtCode: true } } as const;
-  const scope = inDistrict(districtCode);
+  const scope = inScope(scopeArg);
   const [contracts, bids] = await Promise.all([
     prisma.contract.findMany({
       where: { ...notRejected, project: scope },
@@ -170,10 +203,80 @@ export const getNetworkRows = cache(async () => {
   return { tenders, blacklist };
 });
 
-/** The rows the data-coverage page counts (lib/data/coverage.ts). REJECTED rows are left out, as everywhere. */
-export const getCoverageRows = cache(async (districtCode?: string) => {
+/**
+ * Every project with its fired signals: the rows the signal clusters graph is
+ * built from (lib/data/signal-clusters.ts). A project with none still comes
+ * back, so the graph can say how many it leaves out.
+ */
+export const getSignalClusterRows = cache(async (scope: Scope) =>
+  getPrisma().project.findMany({
+    where: inScope(scope),
+    orderBy: { id: "asc" },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      signals: { where: { status: "FIRED" }, orderBy: { ruleId: "asc" }, select: { ruleId: true, category: true, status: true } },
+    },
+  }),
+);
+
+/**
+ * The rows the evidence network is built from (lib/data/evidence-network.ts):
+ * every source document, the projects in scope, and one fact per row of theirs
+ * that cites a document. REJECTED rows are left out, as everywhere.
+ *
+ * The rows are read for the whole country and divided here: a document that
+ * only a project outside the scope cites is in use, so it goes to `otherUse`
+ * and the city's page does not call it unused because an aimag cites it.
+ */
+export const getEvidenceRows = cache(async (scopeArg: Scope) => {
   const prisma = getPrisma();
-  const scope = inDistrict(districtCode);
+  const [documents, inside, allProjects, budgetLines, tenders, bids, contracts, reports, complaints, blacklist] = await Promise.all([
+    prisma.sourceDocument.findMany({ select: { id: true, title: true, url: true, publisher: true, docType: true }, orderBy: { id: "asc" } }),
+    prisma.project.findMany({ where: inScope(scopeArg), select: { id: true }, orderBy: { id: "asc" } }),
+    prisma.project.findMany({ select: { id: true, slug: true, name: true, sourceDocumentId: true }, orderBy: { id: "asc" } }),
+    prisma.budgetLine.findMany({ where: notRejected, select: { projectId: true, sourceDocumentId: true } }),
+    prisma.tender.findMany({ where: notRejected, select: { projectId: true, sourceDocumentId: true } }),
+    prisma.bid.findMany({ where: { tender: notRejected }, select: { sourceDocumentId: true, registerSourceDocumentId: true, tender: { select: { projectId: true } } } }),
+    prisma.contract.findMany({
+      where: notRejected,
+      select: { projectId: true, sourceDocumentId: true, registerSourceDocumentId: true, amendmentSourceDocumentId: true, handoverSourceDocumentId: true },
+    }),
+    prisma.progressReport.findMany({ where: notRejected, select: { projectId: true, sourceDocumentId: true } }),
+    prisma.complaint.findMany({ where: { tender: notRejected }, select: { sourceDocumentId: true, tender: { select: { projectId: true } } } }),
+    prisma.blacklistEntry.findMany({ select: { sourceDocumentId: true } }),
+  ]);
+  const inScopeIds = new Set(inside.map((p) => p.id));
+  const projects = allProjects.filter((p) => inScopeIds.has(p.id));
+  const facts: { documentId: string; projectId: string }[] = [];
+  const elsewhere = new Set<string>(blacklist.map((b) => b.sourceDocumentId));
+  const cite = (projectId: string, ...documentIds: (string | null)[]) => {
+    for (const documentId of documentIds) {
+      if (!documentId) continue;
+      if (inScopeIds.has(projectId)) facts.push({ documentId, projectId });
+      else elsewhere.add(documentId);
+    }
+  };
+  for (const p of allProjects) cite(p.id, p.sourceDocumentId);
+  for (const b of budgetLines) cite(b.projectId, b.sourceDocumentId);
+  for (const t of tenders) cite(t.projectId, t.sourceDocumentId);
+  for (const b of bids) cite(b.tender.projectId, b.sourceDocumentId, b.registerSourceDocumentId);
+  for (const c of contracts) cite(c.projectId, c.sourceDocumentId, c.registerSourceDocumentId, c.amendmentSourceDocumentId, c.handoverSourceDocumentId);
+  for (const r of reports) cite(r.projectId, r.sourceDocumentId);
+  for (const c of complaints) cite(c.tender.projectId, c.sourceDocumentId);
+  return {
+    documents,
+    projects: projects.map((p) => ({ id: p.id, slug: p.slug, name: p.name })),
+    facts,
+    otherUse: [...elsewhere],
+  };
+});
+
+/** The rows the data-coverage page counts (lib/data/coverage.ts). REJECTED rows are left out, as everywhere. */
+export const getCoverageRows = cache(async (scopeArg: Scope) => {
+  const prisma = getPrisma();
+  const scope = inScope(scopeArg);
   const [projects, tenders, contracts, bids, signals] = await Promise.all([
     prisma.project.findMany({
       where: scope,
@@ -228,9 +331,9 @@ export type CoverageRows = Awaited<ReturnType<typeof getCoverageRows>>;
  * its tenders, contracts and reports that say what is still missing.
  * REJECTED rows are left out, as everywhere.
  */
-export const getGapRows = cache(async (districtCode?: string) =>
+export const getGapRows = cache(async (scope: Scope) =>
   getPrisma().project.findMany({
-    where: inDistrict(districtCode),
+    where: inScope(scope),
     orderBy: { id: "asc" },
     select: {
       id: true,
@@ -264,9 +367,9 @@ const CHANGE_IMPORTS = 20;
  * The "what's new" entries of the latest imports that changed something
  * (lib/data/changes.ts groups them), and the projects that still have a page.
  */
-export const getImportChanges = cache(async (districtCode?: string) => {
+export const getImportChanges = cache(async (scopeArg: Scope) => {
   const prisma = getPrisma();
-  const scope = inDistrict(districtCode);
+  const scope = inScope(scopeArg);
   const imports = await prisma.importChange.findMany({
     where: scope,
     distinct: ["importedAt"],

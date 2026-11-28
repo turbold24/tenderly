@@ -1,4 +1,5 @@
 import { Amount } from "@/components/amount";
+import { Badge } from "@/components/badge";
 import { buttonLinkClass } from "@/components/button";
 import { card } from "@/components/card";
 import { KhorooMapLegend, KhorooMapSvg } from "@/components/khoroo-map";
@@ -7,14 +8,17 @@ import { STEP_PARAM } from "@/lib/steps";
 import type { SearchStatus } from "@/generated/prisma/enums";
 import { budgetTotals } from "@/lib/budget/effective";
 import { projectListItems } from "@/lib/data/project-items";
-import { getLatestFundingReports, getLatestImportRun, getProjectList, getSupplierRows } from "@/lib/data/queries";
+import { getLatestFundingReports, getLatestImportRun, getProjectList, getSupplierRows, scopeOf } from "@/lib/data/queries";
+import { SIGNAL_PARAM, signalSummary } from "@/lib/data/signal-summary";
 import { buildSuppliers } from "@/lib/data/suppliers";
-import { type District, districtPath } from "@/lib/districts";
+import { type District, districtPath, unitGenitive, unitLabel } from "@/lib/districts";
+import { soumLabel, soumsFromName } from "@/lib/soum";
 import { formatDate } from "@/lib/format";
 import { fundingAmounts } from "@/lib/funding";
 import { hasKhorooMap, khorooMap, khoroosFromName, outerKhoroos } from "@/lib/khoroo";
-import { AMOUNT_SCOPE, BUDGET_LEVEL, DISCLAIMER, STEP_LABELS } from "@/lib/labels";
+import { AMOUNT_SCOPE, BUDGET_LEVEL, DISCLAIMER, STEP_LABELS, UNVERIFIED_BASIS } from "@/lib/labels";
 import { CATEGORY_PARAM, PROJECT_CATEGORIES } from "@/lib/project-category";
+import { RULE_TITLES } from "@/lib/signals/messages";
 import { SEARCH_STATES, STATES } from "@/lib/states";
 import { NO_INFO, STEPS, type StepKey } from "@/lib/steps";
 import { cx } from "@/lib/cx";
@@ -31,12 +35,16 @@ const CARD_LINK =
 
 type Ranked = { href: string; name: string; meta: string; amountMnt: bigint };
 
-/** One district's overview: its totals, the four steps, the khoroo map and the largest projects and suppliers. */
+/**
+ * One unit's overview: its totals, the four steps, the fired signals, the
+ * largest projects and suppliers, and its projects by place: a district's on
+ * its khoroo map, an aimag's as a list of soums (there are no soum outlines).
+ */
 export async function OverviewPage({ district }: { district: District }) {
   const [projects, supplierRows, fundingReports, importRun] = await Promise.all([
-    getProjectList(district.code),
-    getSupplierRows(district.code),
-    getLatestFundingReports(district.code),
+    getProjectList(scopeOf(district)),
+    getSupplierRows(scopeOf(district)),
+    getLatestFundingReports(scopeOf(district)),
     getLatestImportRun(),
   ]);
   // What each project's latest report says was paid; a report whose amounts cannot be read is left out and counted.
@@ -45,6 +53,7 @@ export async function OverviewPage({ district }: { district: District }) {
   const paidYears = new Set(paid.map((a) => a.year));
   const asOf = formatDate(importRun?.asOfDate);
   const to = (path: string) => districtPath(district, path);
+  const aimag = district.kind === "aimag";
   const mapped = hasKhorooMap(district.code);
   const OUTER_KHOROOS = outerKhoroos(district.code);
   const { resolved, items } = projectListItems(projects);
@@ -52,6 +61,7 @@ export async function OverviewPage({ district }: { district: District }) {
   const totals = budgetTotals(resolved.map((r) => r.budgets), "TOTAL_COST");
   const withoutTotalCost = resolved.filter((r) => !r.budgets.some((b) => b.scope === "TOTAL_COST")).length;
   const withAttention = projects.filter((p) => p.signals.some((s) => s.category === "ATTENTION")).length;
+  const signals = signalSummary(projects);
   // Every non-rejected contract, as on the suppliers page.
   const contractTotal = supplierRows.contracts.reduce((sum, c) => sum + c.amountMnt, 0n);
 
@@ -76,6 +86,18 @@ export async function OverviewPage({ district }: { district: District }) {
     for (const n of numbers) khorooCounts.set(n, (khorooCounts.get(n) ?? 0) + 1);
   }
   const centre = new Set(Array.from({ length: district.khorooCount }, (_, i) => i + 1).filter((n) => !OUTER_KHOROOS.has(n)));
+
+  // An aimag's projects per soum, read from the names the same way, most first.
+  const soumCounts = new Map<string, number>();
+  let inSoum = 0;
+  if (aimag) {
+    for (const p of projects) {
+      const soums = soumsFromName(p.name);
+      if (soums.length > 0) inSoum += 1;
+      for (const soum of soums) soumCounts.set(soum, (soumCounts.get(soum) ?? 0) + 1);
+    }
+  }
+  const soums = [...soumCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "mn"));
 
   // Projects per kind of work, most first. Amounts are added only when the district has one budget level.
   const categories = PROJECT_CATEGORIES.map((c) => {
@@ -113,10 +135,10 @@ export async function OverviewPage({ district }: { district: District }) {
     <div className="grid gap-10 sm:gap-14">
       <div className="grid gap-6 sm:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center lg:gap-10">
         <div className="td-rise grid gap-4 sm:gap-5">
-          <h1 className="m-0 text-h1 sm:text-display">{district.name} дүүргийн төсвийн мөр</h1>
+          <h1 className="m-0 text-h1 sm:text-display">{unitGenitive(district)} төсвийн мөр</h1>
           {/* Counts of records found, step by step: never "tenders announced" or money paid per contract. */}
           <p className="m-0 max-w-prose text-fg-muted sm:text-lead">
-            {district.name} дүүрэгт {year === null ? null : <>{year} онд </>}
+            {unitLabel(district)}т {year === null ? null : <>{year} онд </>}
             <Figure>{projects.length}</Figure> төсөл бүртгэгдсэн
             {totals.length === 1 ? (
               <>
@@ -239,8 +261,74 @@ export async function OverviewPage({ district }: { district: District }) {
         </ol>
       </section>
 
+      <section aria-labelledby="signals" className="grid gap-4">
+        <SectionHead id="signals" title="Илэрсэн дохио">
+          Дор хаяж нэг дохио илэрсэн төсөл: {signals.projectCount} / {projects.length}. {DISCLAIMER} Дохио бүр хэдэн
+          төсөлд илэрснийг харуулав; дохион дээр дарж тэр төслүүдийг үзнэ үү.
+        </SectionHead>
+        <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
+          {signals.groups.map((group) => (
+            <div key={group.category} className="grid gap-3">
+              <h3 className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-h4">
+                <Badge state={group.category} />
+                <span className="text-small font-normal text-fg-muted tabular-nums">{group.projectCount} төсөлд илэрсэн</span>
+              </h3>
+              {group.rows.length === 0 ? (
+                <p className={card("m-0 text-small text-fg-muted")}>Энэ ангиллын дохио илрээгүй.</p>
+              ) : (
+                <ol className={card("m-0 grid list-none gap-4")}>
+                  {group.rows.map((row, i) => (
+                    <li key={row.ruleId} className="relative grid gap-1.5 border-t border-line pt-4 first:border-t-0 first:pt-0">
+                      <div className="flex items-baseline justify-between gap-4">
+                        <NextLink
+                          href={`${to("/tusul")}?${SIGNAL_PARAM}=${row.ruleId}`}
+                          className={cx(CARD_LINK, "min-w-0 break-words font-semibold after:rounded-none")}
+                        >
+                          {RULE_TITLES[row.ruleId] ?? row.ruleId}
+                        </NextLink>
+                        <span className="shrink-0 text-right tabular-nums">
+                          <span className="font-semibold">{row.projectCount}</span>{" "}
+                          <span className="text-small text-fg-muted">төсөл</span>
+                        </span>
+                      </div>
+                      <Bar share={(row.projectCount / projects.length) * 100} index={i} />
+                      {row.unverifiedCount > 0 ? (
+                        <span className="text-small text-fg-muted tabular-nums">
+                          {UNVERIFIED_BASIS}: {row.unverifiedCount}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          ))}
+        </div>
+        <MoreLink href={`${to("/burdel")}#coverage-signals`}>Дохио бүр хэдэн төсөлд тооцогдсоныг үзэх</MoreLink>
+      </section>
+
       {/* Four ways into the district's projects, two abreast from 1024px. */}
       <div className="grid gap-10 lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-12">
+        {aimag ? (
+          <section aria-labelledby="map" className="grid gap-4">
+            <SectionHead id="map" title="Сумаар">
+              Төслийн нэрээс уншсан сумаар нь ({inSoum} / {projects.length} төсөл). Нэрэнд нь сум бичигдээгүй төсөл энд ороогүй.
+            </SectionHead>
+            {soums.length > 0 ? (
+              <ul className={card("m-0 grid list-none gap-0 p-0")}>
+                {soums.map(([soum, count]) => (
+                  <li key={soum} className="flex items-baseline justify-between gap-4 border-t border-line px-4 py-2 first:border-t-0 sm:px-6">
+                    <span className="font-medium">{soumLabel(soum)}</span>
+                    <span className="text-small text-fg-muted tabular-nums">{count} төсөл</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={card("m-0 text-small text-fg-muted")}>Төслийн нэрэнд сум бичигдээгүй.</p>
+            )}
+            <MoreLink href={to("/tusul")}>Төслүүдийг сумаар шүүх</MoreLink>
+          </section>
+        ) : (
         <section aria-labelledby="map" className="grid gap-4">
           <SectionHead id="map" title="Хороогоор">
             Төслийн нэрээс уншсан хороогоор нь будсан ({placed} / {projects.length} төсөл). Хороон дээр дарж төслүүдийг
@@ -251,14 +339,16 @@ export async function OverviewPage({ district }: { district: District }) {
               <KhorooMapSvg
                 map={khorooMap(district.code, 1000, centre)}
                 counts={khorooCounts}
-                label={`${district.name} дүүргийн төвийн хороод, төслийн тоогоор будсан`}
-                fontSize={17}
+                label={`${unitGenitive(district)} ${OUTER_KHOROOS.size > 0 ? "төвийн хороод" : "хороод"}, төслийн тоогоор будсан`}
+                fontSize={OUTER_KHOROOS.size > 0 ? 17 : 28}
                 hrefBase={to("/gazriin-zurag")}
               />
               <figcaption className="grid gap-3">
                 <KhorooMapLegend />
                 <span className="text-small text-fg-muted">
-                  Төвийн {centre.size} хороо. Захын {OUTER_KHOROOS.size} том хороо бүтэн зурагт бий.
+                  {OUTER_KHOROOS.size > 0
+                    ? `Төвийн ${centre.size} хороо. Захын ${OUTER_KHOROOS.size} том хороо бүтэн зурагт бий.`
+                    : `Дүүргийн ${centre.size} хороо.`}
                 </span>
               </figcaption>
             </figure>
@@ -267,6 +357,7 @@ export async function OverviewPage({ district }: { district: District }) {
           )}
           <MoreLink href={to("/gazriin-zurag")}>Газрын зураг нээх</MoreLink>
         </section>
+        )}
 
         <section aria-labelledby="categories" className="grid gap-4">
           <SectionHead id="categories" title="Төслийн ангиллаар">

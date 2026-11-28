@@ -12,7 +12,7 @@ import { FILE_ORDER } from "./validate";
 
 export const EXIT = { ok: 0, invalidData: 1, usage: 2, refused: 3 } as const;
 
-export const USAGE = `Usage: pnpm run import <dir> [--as-of=YYYY-MM-DD] [--allow-production] [--allow-empty]
+export const USAGE = `Usage: pnpm run import <dir> [--as-of=YYYY-MM-DD] [--allow-production] [--allow-demo] [--allow-empty]
 
 Validates every CSV in <dir>, then replaces all data in the database in a
 single transaction. Nothing is changed if any file has an error. What the
@@ -21,6 +21,8 @@ new data changes is added to the site's "what's new" list.
   --as-of=YYYY-MM-DD   "Today" for this import and its signals
                        (default: today in Ulaanbaatar)
   --allow-production   required when NODE_ENV=production
+  --allow-demo         also required there for a dataset written by
+                       "pnpm run demo" (invented rows; staging database only)
   --allow-empty        allow an import with no projects (it empties the site)
 
 Note: run it as "pnpm run import", not "pnpm import" (a built-in pnpm command).`;
@@ -64,6 +66,7 @@ export async function runImportCli(
     nodeEnv: env.NODE_ENV,
     dir,
     allowProduction: args.values["allow-production"] === true,
+    allowDemo: args.values["allow-demo"] === true,
   });
   if (refusal) {
     io.err(refusal);
@@ -139,6 +142,7 @@ function parse(argv: string[]) {
     options: {
       "as-of": { type: "string" },
       "allow-production": { type: "boolean", default: false },
+      "allow-demo": { type: "boolean", default: false },
       "allow-empty": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },

@@ -25,7 +25,7 @@ import {
   TenderStatus,
   VerificationStatus,
 } from "@/generated/prisma/enums";
-import { DISTRICT_CODES, districtFromProjectId, getDistrict } from "@/lib/districts";
+import { AIMAGS, DISTRICT_CODES, getUnit, unitFromProjectId } from "@/lib/districts";
 import { type AmountText, toMnt } from "./amount";
 import {
   amountField,
@@ -57,6 +57,8 @@ import type { TableName } from "./tables";
 
 /** Generous box around Ulaanbaatar; catches swapped or mistyped coordinates. */
 export const ULAANBAATAR_BOUNDS = { minLat: 47.6, maxLat: 48.3, minLng: 106.5, maxLng: 107.6 };
+/** The same for an aimag's project: the country, with a little room. */
+export const MONGOLIA_BOUNDS = { minLat: 41.5, maxLat: 52.2, minLng: 87.7, maxLng: 120 };
 
 const MAX_BIDDERS = 1_000;
 /** No tender or contract is extended this often; catches a date typed into a count. */
@@ -154,7 +156,8 @@ export const projectColumns = z.object({
   project_name: requiredText(),
   // Blank until the PM has the official khoroo codes (AdminUnits is empty).
   admin_unit_code: optionalIdField(),
-  // May be missing from the sheet (OPTIONAL_COLUMNS) or blank: the ID's prefix is used then.
+  // A district's or an aimag's code (lib/districts.ts). May be missing from the
+  // sheet (OPTIONAL_COLUMNS) or blank: the ID's prefix is used then.
   district_code: optionalText(),
   fiscal_year: yearField(),
   latitude: optionalDecimalField(),
@@ -170,23 +173,28 @@ export const projectColumns = z.object({
 export const projectRow = projectColumns.transform((r, ctx): Prisma.ProjectCreateManyInput => {
   const lat = r.latitude;
   const lng = r.longitude;
+  // A district's project by its code or its ID's prefix; an aimag's the same way.
+  const unit = r.district_code === null ? unitFromProjectId(r.project_id) : getUnit(r.district_code);
   if ((lat === null) !== (lng === null)) {
     issue(ctx, lat === null ? "latitude" : "longitude", "latitude and longitude must be filled in together");
   } else if (lat !== null && lng !== null) {
-    const b = ULAANBAATAR_BOUNDS;
+    const inAimag = unit?.kind === "aimag";
+    const b = inAimag ? MONGOLIA_BOUNDS : ULAANBAATAR_BOUNDS;
     if (lat < b.minLat || lat > b.maxLat || lng < b.minLng || lng > b.maxLng) {
       issue(
         ctx,
         "latitude",
-        `point ${lat}, ${lng} is outside Ulaanbaatar; check the numbers and that latitude (≈47.9) and longitude (≈106.9) are not swapped`,
+        inAimag
+          ? `point ${lat}, ${lng} is outside Mongolia; check the numbers and that latitude (41–52) and longitude (87–120) are not swapped`
+          : `point ${lat}, ${lng} is outside Ulaanbaatar; check the numbers and that latitude (≈47.9) and longitude (≈106.9) are not swapped`,
       );
     }
     if (r.location_note === null) {
       issue(ctx, "location_note", "is required when latitude/longitude are filled in: say how the point was found");
     }
   }
-  const codes = DISTRICT_CODES.join(", ");
-  const district = r.district_code === null ? districtFromProjectId(r.project_id) : getDistrict(r.district_code);
+  const codes = `${DISTRICT_CODES.join(", ")} (a district of Ulaanbaatar) or ${AIMAGS.map((a) => a.code).join(", ")} (an aimag)`;
+  const district = unit;
   if (!district) {
     if (r.district_code !== null) {
       issue(ctx, "district_code", `must be one of: ${codes} (got "${r.district_code}")`);
@@ -194,7 +202,7 @@ export const projectRow = projectColumns.transform((r, ctx): Prisma.ProjectCreat
       issue(
         ctx,
         "district_code",
-        `is blank and project_id does not start with a district code (e.g. BZD-2026-001); fill in one of: ${codes}`,
+        `is blank and project_id does not start with a district or aimag code (e.g. BZD-2026-001, ARK-2026-001); fill in one of: ${codes}`,
       );
     }
   }
@@ -504,6 +512,7 @@ export const contractColumns = z.object({
   handed_over_at: optionalDateField(),
   handover_source_document_id: optionalIdField(),
   handover_source_page: pageField(),
+  handover_search_status: enumFieldOr(SearchStatus, "NOT_SEARCHED"),
   source_document_id: idField(),
   source_page: pageField(),
   verification_status: enumFieldOr(VerificationStatus, "UNVERIFIED"),
@@ -534,6 +543,13 @@ export const contractRow = contractColumns.transform((r, ctx): Prisma.ContractCr
     "handover",
   );
   registerSource(ctx, r.supplier_register, r.register_source_document_id, r.source_document_id);
+  // "Looked for, not found" and a handover date cannot both be true.
+  if (r.handover_search_status === "SEARCHED_NOT_FOUND" && r.handed_over_at !== null) {
+    issue(ctx, "handover_search_status", "is SEARCHED_NOT_FOUND but handed_over_at is filled in");
+  }
+  if (r.handover_search_status === "FOUND" && r.handed_over_at === null) {
+    issue(ctx, "handed_over_at", "is required when handover_search_status is FOUND: the date on the handover act");
+  }
   // The count and the extended end date are two halves of one fact.
   if (r.extension_count === 0 && r.extended_end_date !== null) {
     issue(ctx, "extension_count", "is 0 but extended_end_date is filled in");
@@ -571,6 +587,7 @@ export const contractRow = contractColumns.transform((r, ctx): Prisma.ContractCr
     amendmentSourceDocumentId: r.amendment_source_document_id,
     amendmentSourcePage: r.amendment_source_page,
     handedOverAt: r.handed_over_at,
+    handoverSearchStatus: r.handover_search_status,
     handoverSourceDocumentId: r.handover_source_document_id,
     handoverSourcePage: r.handover_source_page,
     sourceDocumentId: r.source_document_id,
@@ -724,7 +741,7 @@ export const COLUMNS: Record<TableName, readonly string[]> = {
 export const OPTIONAL_COLUMNS: Partial<Record<TableName, readonly string[]>> = {
   projects: ["district_code"],
   bids: ["register_source_document_id"],
-  contracts: ["register_source_document_id", "extension_count", "supplier_changed", "supplier_founded_at"],
+  contracts: ["register_source_document_id", "extension_count", "supplier_changed", "supplier_founded_at", "handover_search_status"],
   tenders: [
     "awarded_at",
     "award_notice_published_at",

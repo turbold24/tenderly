@@ -36,6 +36,8 @@ export const BUDGET_LEVEL: Record<BudgetLevel, string> = {
   DISTRICT: "Дүүргийн төсөв",
   CAPITAL: "Нийслэлийн төсөв",
   STATE: "Улсын төсөв",
+  AIMAG: "Аймгийн төсөв",
+  SOUM: "Сумын төсөв",
 };
 
 export const TENDER_STATUS: Record<TenderStatus, string> = {
@@ -71,12 +73,30 @@ export const EVALUATION_STATUS: Record<EvaluationStatus, string> = {
 export const NETWORK_ORGANIZER_NOTE =
   "«РД …» гэж нэрлэсэн компани болон хуудасгүй тендер нь tender.gov.mn-ийн урилгын нэгдсэн жагсаалтаас (хакатоны зохион байгуулагчийн өгсөн файл) орсон. Тэнд оролцогчийн нэр байхгүй, зөвхөн регистрийн дугаар бий. Tenderly эдгээрийг эх баримтаар нь шалгаагүй бөгөөд дохио, нийт дүн, жагсаалтад оруулаагүй.";
 
+/** What kind of document a source is, as the evidence graph names it. */
+export const DOC_TYPE_LABELS = {
+  BUDGET_RESOLUTION: "Төсвийн тогтоол",
+  TENDER_NOTICE: "Тендерийн урилга",
+  TENDER_RESULT: "Тендерийн үр дүн",
+  CONTRACT: "Гэрээ",
+  PROGRESS_REPORT: "Явцын тайлан",
+  OTHER: "Бусад баримт",
+} as const;
+
 export const DISCLAIMER = "Энэ нь зөрчлийн нотолгоо биш, шалгах шаардлагатай үзүүлэлт.";
 export const UNVERIFIED_BASIS = "Эх баримттай тулгаж шалгаагүй өгөгдөлд тулгуурласан";
 
 export const TAGLINE = "Төсвөөс санхүүжилт хүртэлх мөнгөний мөр";
 /** The footer's notice line. */
 export const NOTICE = ["Туршилтын хувилбар.", "Өгөгдөл баталгаажаагүй."] as const;
+
+/** The demo site's line above every page (components/demo-notice.tsx). */
+export const DEMO_NOTICE = {
+  title: "Үзүүлэнгийн сайт.",
+  /** `real`: the units whose data is real, each with its kind ("Баянзүрх дүүрэг"). */
+  partly: (real: string) => `Бодит өгөгдөл: ${real}. Бусад дүүрэг, аймгийн өгөгдөл зохиомол бөгөөд бодит худалдан авалтын бүртгэл биш.`,
+  all: "Энд байгаа өгөгдөл зохиомол бөгөөд бодит худалдан авалтын бүртгэл биш.",
+} as const;
 /** Shown for a fact the data does not have; never zero, never "none". */
 export const MISSING = "Мэдээлэл алга";
 export const UNKNOWN_AMOUNT = "дүн тодорхойгүй";
@@ -147,15 +167,10 @@ export const CHAT = {
   },
 } as const;
 
-/**
- * The gap queue (components/pages/gaps-page.tsx) and the "send a document"
- * link. A gap is data the site does not have, never a finding: the wording
- * says "not recorded" or "not searched", never that something was not done.
- * Still to be reviewed by the team, like the rest of this file.
- */
 /** The project page's complaints section (components/project-complaints.tsx). */
 export const COMPLAINTS = {
   title: "Иргэний санал, гомдол",
+  officialTitle: "Тендерийн талаар албан ёсоор гаргасан гомдол",
   intro:
     "Энэ төслийн тендерийн талаар албан ёсоор гаргасан гомдлын бүртгэл. Гомдол гаргагчийн нэрийг бүртгэдэггүй; гомдол гарсан нь зөрчил байсан гэсэн нотолгоо биш.",
   noTender: "Энэ төсөлд тендер бүртгэгдээгүй тул гомдлын бүртгэлийг шалгах тендер алга.",
@@ -168,14 +183,55 @@ export const COMPLAINTS = {
     WITHDRAWN: "гомдлоо татсан",
     UNKNOWN: "шийдвэр нь бүртгэлд тодорхойгүй",
   },
-  sendTitle: "Танд хэлэх зүйл байна уу?",
-  sendText:
-    "Сайт сэтгэгдэл хадгалдаггүй, нийтэлдэггүй. Энэ төслийн талаарх мэдээлэл, баримтаа багт илгээвэл шалгаж, эх сурвалжтай нь бүртгэсний дараа л сайтад гарна.",
-  send: "Санал, мэдээлэл илгээх",
-  /** What the form's "item" field is prefilled with. */
-  formItem: "Санал, гомдол",
 } as const;
 
+/** What readers send about a project (components/report-form.tsx, lib/reports). */
+export const REPORTS = {
+  title: "Танд хэлэх зүйл байна уу?",
+  intro:
+    "Энэ төслийн талаар анзаарсан зүйлээ багт илгээнэ үү. Нэр, холбоо барих мэдээлэл асуухгүй. Таны бичсэн зүйл сайтад нийтлэгдэхгүй; баг шалгасны дараа зөвхөн асуудлын төрөл, тоо нь харагдана.",
+  open: "Гомдол, мэдээлэл илгээх",
+  issueLegend: "Ямар асуудал вэ?",
+  suggestedHint: "Энэ төслийн одоогийн байдалд тохирох сонголтыг эхэнд тавьсан.",
+  textLabel: "Дэлгэрэнгүй (заавал биш)",
+  textLabelOther: "Юу болсныг бичнэ үү",
+  textHint: "Хэзээ, хаана, юу харснаа бичвэл шалгахад тустай. Хүний нэр, утас, гэрийн хаяг бүү бичээрэй.",
+  send: "Илгээх",
+  sending: "Илгээж байна…",
+  cancel: "Болих",
+  sentTitle: "Баярлалаа, хүлээн авлаа.",
+  sentText: "Баг шалгасны дараа энэ асуудлын тоонд нэмэгдэнэ. Таны бичсэн зүйл нийтлэгдэхгүй.",
+  again: "Өөр асуудал илгээх",
+  errors: {
+    issue: "Асуудлын төрлөө сонгоно уу.",
+    "text-required": "«Бусад» сонгосон бол юу болсныг товч бичнэ үү.",
+    "text-long": "Бичвэр хэт урт байна. Товчилно уу.",
+    invalid: "Хуудсыг дахин ачаалаад илгээнэ үү.",
+    limit: "Өнөөдөр илгээх хязгаарт хүрлээ. Маргааш дахин илгээнэ үү.",
+    failed: "Илгээж чадсангүй. Түр хүлээгээд дахин оролдоно уу.",
+  },
+  countsTitle: "Иргэдийн мэдээлсэн асуудал",
+  countsNote: "Багийн хянасан мэдээллийн тоо. Иргэний мэдээлэл нь зөрчил байсан гэсэн нотолгоо биш.",
+  /** The page of every project's reviewed reports (components/pages/reports-page.tsx). */
+  page: {
+    title: "Иргэдийн мэдээлэл",
+    intro: "Иргэд төслийн хуудаснаас илгээсэн мэдээллийг төсөл тус бүрээр, хамгийн олон мэдээлэл ирснээс нь эхлэн жагсаав.",
+    caution:
+      "Зөвхөн багийн хянасан мэдээллийн төрөл, тоог харуулна; бичвэр нийтлэгдэхгүй. Иргэний мэдээлэл нь зөрчил байсан гэсэн нотолгоо биш.",
+    how: "Мэдээлэл илгээх бол тухайн төслийн хуудасны «Иргэний санал, гомдол» хэсгийг нээнэ үү.",
+    tiles: { projects: "Мэдээлэл ирсэн төсөл", reports: "Хянасан мэдээлэл", topIssue: "Хамгийн олон дурдсан асуудал" },
+    total: "мэдээлэл",
+    empty: "Одоогоор багийн хянасан мэдээлэл алга. Төслийн хуудаснаас мэдээлэл илгээж болно.",
+    allProjects: "Бүх төслийг үзэх",
+  },
+} as const;
+
+/**
+ * The gap queue (components/pages/gaps-page.tsx) and the "send a document"
+ * link. A gap is data the site does not have, never a finding: the wording
+ * says "not recorded" or "not searched", never that something was not done.
+ * Still to be reviewed by the team, like the rest of this file.
+ */
 export const GAPS = {
   title: "Дутуу баримт",
   intro: "Төсөл бүрийн мөнгөний мөрөөс ямар баримт, мэдээлэл дутуу байгааг төсөвт өртөг ихтэйгээс нь эхлэн жагсаав.",

@@ -36,6 +36,11 @@ import {
   tenderUnverified,
   weakCompetitionNearBudget,
   winnerNotLowestBid,
+  awardWithoutContract,
+  bidPricesClustered,
+  budgetWithoutTender,
+  contractNearTenderBudget,
+  handoverNotFound,
 } from "@/lib/signals/rules";
 import type {
   BidFact,
@@ -135,6 +140,7 @@ function contract(over: Partial<ContractFact> = {}): ContractFact {
     supplierChanged: null,
     supplierFoundedAt: null,
     handedOverAt: null,
+    handoverSearchStatus: "NOT_SEARCHED",
     sourceDocumentId: "SRC-CONTRACT",
     sourcePage: "1",
     verificationStatus: "VERIFIED",
@@ -495,16 +501,17 @@ describe("short-bidding-window", () => {
   it("FIRED: fewer working days than the method's minimum", () => {
     const r = run(shortBiddingWindow, window("2026-04-01", "2026-04-20"));
     expect(r).toMatchObject({ status: "FIRED", category: "ATTENTION", basedOnUnverified: false });
-    expect(r.inputs).toMatchObject({ tenders: [{ days: 19, workingDays: 13, minWorkingDays: 15 }] });
+    expect(r.inputs).toMatchObject({ tenders: [{ days: 19, workingDays: 13, minWorkingDays: 14 }] });
     expect(describeSignal(r).lines).toEqual([
-      "2026-04-01 → 2026-04-20: ажлын 13 өдөр < ажлын 15 өдөр (Нээлттэй тендер шалгаруулалтын арга)",
+      "2026-04-01 → 2026-04-20: ажлын 13 өдөр < ажлын 14 өдөр (Нээлттэй тендер шалгаруулалтын арга)",
     ]);
   });
 
   it("NOT_FIRED: exactly the minimum, or more", () => {
-    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-22")).status).toBe("NOT_FIRED"); // 15 working days
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-21")).status).toBe("NOT_FIRED"); // 14 working days
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-22")).status).toBe("NOT_FIRED"); // the usual 15
     expect(run(shortBiddingWindow, window("2026-04-01", "2026-05-04")).status).toBe("NOT_FIRED");
-    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-21")).status).toBe("FIRED"); // 14 < 15
+    expect(run(shortBiddingWindow, window("2026-04-01", "2026-04-20")).status).toBe("FIRED"); // 13 < 14
   });
 
   it("each method has its own minimum, matched without regard to case and spacing", () => {
@@ -550,8 +557,8 @@ describe("signal engine", () => {
       progressStaleDays: 90,
       nearBudgetPercent: 98,
       minBiddingWorkingDays: {
-        "Нээлттэй тендер шалгаруулалтын арга": 15,
-        "Нээлттэй тендер шалгаруулалтын журам": 21,
+        "Нээлттэй тендер шалгаруулалтын арга": 14,
+        "Нээлттэй тендер шалгаруулалтын журам": 20,
         "Харьцуулалтын арга": 5,
       },
       repeatWinnerMinProjects: 2,
@@ -561,18 +568,20 @@ describe("signal engine", () => {
       yearEndMonths: { high: [12], medium: [11] },
       closedMethods: { high: ["шууд гэрээ", "хязгаарлагдмал"], medium: ["харьцуулалт"] },
       bidderCount: { high: 1, medium: 2 },
-      winnerPremiumPercent: { high: 5 },
       eliminatedSharePercent: { high: 75, medium: 50, minBidders: 3 },
-      bidSpreadPercent: { high: 2, medium: 5, minBids: 3 },
+      bidSpreadPercent: { high: 1, medium: 2, minBids: 2 },
       contractJump: { high: 5, medium: 3 },
       contractToBudgetPercent: { high: 98, medium: 95 },
-      tenderDelayMonths: 6,
+      tenderDelayMonths: { high: 6, medium: 3 },
+      contractDelayDays: { high: 60, medium: 30 },
+      handoverDelayDays: { high: 90, medium: 30 },
       maxEvaluationWorkingDays: 30,
       shortEvaluation: { high: 1, medium: 2, minBidders: 3 },
       minDaysNoticeToContract: 6,
       maxDaysAwardToNotice: 5,
-      categorySharePercent: { high: 50, medium: 30, minContracts: 3 },
+      categorySharePercent: { high: 50, medium: 30 },
       repeatInCategory: { high: 3, medium: 2 },
+      categoryMinContracts: 10,
       complaintCount: { high: 2, medium: 1 },
       lateAmendmentWorkingDays: { high: 3, medium: 5 },
       deadlineExtensions: { high: 3, medium: 2 },
@@ -620,14 +629,14 @@ describe("signal engine", () => {
       "SAMPLE-P001 short-bidding-window NOT_FIRED",
       "SAMPLE-P001 contract-above-tender-budget NOT_FIRED",
       "SAMPLE-P001 contract-before-tender-opening NOT_FIRED",
-      "SAMPLE-P001 winner-not-lowest-bid NOT_FIRED",
+      "SAMPLE-P001 winner-not-lowest-bid FIRED",
       "SAMPLE-P001 long-bidding-window NOT_COMPUTABLE (too_few_same_method)",
       "SAMPLE-P001 funding-before-contract NOT_FIRED",
       "SAMPLE-P001 year-end-tender NOT_FIRED",
       "SAMPLE-P001 non-open-method NOT_FIRED",
       "SAMPLE-P001 single-bidder NOT_FIRED",
       "SAMPLE-P001 most-bidders-eliminated FIRED",
-      "SAMPLE-P001 bid-prices-clustered FIRED",
+      "SAMPLE-P001 bid-prices-clustered NOT_FIRED",
       "SAMPLE-P001 contract-near-tender-budget FIRED",
       "SAMPLE-P001 contract-far-above-supplier-history NOT_COMPUTABLE (no_earlier_contract)",
       "SAMPLE-P001 supplier-earlier-contract-unfinished NOT_COMPUTABLE (no_earlier_contract)",
@@ -640,7 +649,7 @@ describe("signal engine", () => {
       "SAMPLE-P001 contract-soon-after-notice NOT_FIRED",
       "SAMPLE-P001 award-notice-late NOT_FIRED",
       "SAMPLE-P001 supplier-category-share NOT_COMPUTABLE (too_few_in_category)",
-      "SAMPLE-P001 supplier-repeat-in-category NOT_FIRED",
+      "SAMPLE-P001 supplier-repeat-in-category NOT_COMPUTABLE (too_few_in_category)",
       "SAMPLE-P001 funding-above-contract FIRED",
       "SAMPLE-P001 supplier-blacklisted NOT_FIRED",
       "SAMPLE-P001 contract-during-complaint NOT_FIRED",
@@ -655,6 +664,8 @@ describe("signal engine", () => {
       "SAMPLE-P001 contract-extended-repeatedly NOT_FIRED",
       "SAMPLE-P001 late-opening NOT_FIRED",
       "SAMPLE-P001 cancellation-reason-not-found NOT_FIRED",
+      "SAMPLE-P001 award-without-contract NOT_FIRED",
+      "SAMPLE-P001 handover-not-found NOT_FIRED",
       "SAMPLE-P002 tender-unverified FIRED",
       "SAMPLE-P002 progress-stale NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 weak-competition-near-budget NOT_COMPUTABLE (no_tender)",
@@ -697,6 +708,8 @@ describe("signal engine", () => {
       "SAMPLE-P002 contract-extended-repeatedly NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P002 late-opening NOT_COMPUTABLE (no_tender)",
       "SAMPLE-P002 cancellation-reason-not-found NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 award-without-contract NOT_COMPUTABLE (no_tender)",
+      "SAMPLE-P002 handover-not-found NOT_COMPUTABLE (no_contract)",
       "SAMPLE-P003 tender-unverified FIRED",
       "SAMPLE-P003 progress-stale NOT_FIRED unverified:SAMPLE-SRC-015",
       "SAMPLE-P003 weak-competition-near-budget NOT_COMPUTABLE (bid_list_not_complete)",
@@ -711,7 +724,7 @@ describe("signal engine", () => {
       "SAMPLE-P003 non-open-method NOT_FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 single-bidder NOT_FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 most-bidders-eliminated NOT_COMPUTABLE (bid_list_not_complete)",
-      "SAMPLE-P003 bid-prices-clustered NOT_COMPUTABLE (too_few_bids)",
+      "SAMPLE-P003 bid-prices-clustered FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 contract-near-tender-budget FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 contract-far-above-supplier-history NOT_COMPUTABLE (no_earlier_contract)",
       "SAMPLE-P003 supplier-earlier-contract-unfinished NOT_COMPUTABLE (no_earlier_contract)",
@@ -724,7 +737,7 @@ describe("signal engine", () => {
       "SAMPLE-P003 contract-soon-after-notice FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 award-notice-late FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 supplier-category-share NOT_COMPUTABLE (too_few_in_category)",
-      "SAMPLE-P003 supplier-repeat-in-category NOT_FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 supplier-repeat-in-category NOT_COMPUTABLE (too_few_in_category)",
       "SAMPLE-P003 funding-above-contract NOT_COMPUTABLE (no_paid_amount)",
       "SAMPLE-P003 supplier-blacklisted FIRED",
       "SAMPLE-P003 contract-during-complaint FIRED unverified:SAMPLE-SRC-010",
@@ -739,6 +752,8 @@ describe("signal engine", () => {
       "SAMPLE-P003 contract-extended-repeatedly FIRED",
       "SAMPLE-P003 late-opening FIRED unverified:SAMPLE-SRC-010",
       "SAMPLE-P003 cancellation-reason-not-found NOT_FIRED unverified:SAMPLE-SRC-010",
+      "SAMPLE-P003 award-without-contract NOT_FIRED",
+      "SAMPLE-P003 handover-not-found NOT_COMPUTABLE (handover_not_searched)",
     ]);
   });
 });
@@ -874,20 +889,26 @@ describe("award-notice-late", () => {
 });
 
 describe("supplier-category-share", () => {
-  /** n projects of one category and year, each one contract of `amounts[i]`. */
-  const market = (amounts: [string, bigint][], category: string | null = "замын ажил") =>
-    amounts.map(([supplier, amountMnt], i) =>
-      project({
-        projectId: `P-${i}`,
-        tenders: [tender({ id: `T-${i}`, category })],
-        contracts: [contract({ tenderId: `T-${i}`, supplierName: supplier, supplierKey: `n:${supplier}`, amountMnt })],
-      }),
+  /**
+   * Projects of one category and year, each one contract of `amounts[i]`,
+   * padded to `size` with contracts of nothing by other suppliers: the rule
+   * needs ten contracts in the category, and a zero amount leaves the shares
+   * as the test wrote them.
+   */
+  const market = (amounts: [string, bigint][], category: string | null = "замын ажил", size = 10) =>
+    [...amounts, ...Array.from({ length: Math.max(0, size - amounts.length) }, (_, i): [string, bigint] => [`Z${i}`, 0n])].map(
+      ([supplier, amountMnt], i) =>
+        project({
+          projectId: `P-${i}`,
+          tenders: [tender({ id: `T-${i}`, category })],
+          contracts: [contract({ tenderId: `T-${i}`, supplierName: supplier, supplierKey: `n:${supplier}`, amountMnt })],
+        }),
     );
 
   it("FIRED: half the category's spend scores 1, a third scores 0.5", () => {
     const big = runAll(supplierCategoryShare, market([["A", 600n], ["B", 200n], ["C", 200n]]));
     expect(big[0]).toMatchObject({ status: "FIRED", indicatorScore: 1 });
-    expect(big[0]!.inputs).toMatchObject({ contracts: [{ sharePercent: 60, categoryContractCount: 3 }] });
+    expect(big[0]!.inputs).toMatchObject({ contracts: [{ sharePercent: 60, categoryContractCount: 10 }] });
     expect(describeSignal(big[0]!).lines[0]).toContain("= 60%");
 
     const middling = runAll(supplierCategoryShare, market([["A", 350n], ["B", 350n], ["C", 300n]]));
@@ -902,7 +923,7 @@ describe("supplier-category-share", () => {
   it("NOT_COMPUTABLE: no category, or too few contracts for a share to mean anything", () => {
     const uncategorised = runAll(supplierCategoryShare, market([["A", 600n], ["B", 200n], ["C", 200n]], null));
     expect(uncategorised[0]!.reason).toBe("no_category");
-    const thin = runAll(supplierCategoryShare, market([["A", 600n], ["B", 200n]]));
+    const thin = runAll(supplierCategoryShare, market([["A", 600n], ["B", 200n], ["C", 200n]], "замын ажил", 9));
     expect(thin[0]!.reason).toBe("too_few_in_category");
     expect(describeSignal(thin[0]!).reason).toBe("Энэ ангилалд бүртгэгдсэн гэрээ цөөн тул эзлэх хувийг тооцоогүй.");
   });
@@ -919,20 +940,31 @@ describe("supplier-category-share", () => {
       }),
     ];
     expect(runAll(supplierCategoryShare, projects)[0]!.inputs).toMatchObject({
-      contracts: [{ sharePercent: 60, categoryContractCount: 3 }],
+      contracts: [{ sharePercent: 60, categoryContractCount: 10 }],
     });
   });
 });
 
 describe("supplier-repeat-in-category", () => {
-  const awards = (count: number, buyer = "Захиалагч A") =>
+  /** Other suppliers' contracts in the category, so it reaches the ten the rule needs. */
+  const others = (count: number) =>
     Array.from({ length: count }, (_, i) =>
+      project({
+        projectId: `P-Z${i}`,
+        tenders: [tender({ id: `T-Z${i}`, category: "замын ажил", procuringEntity: "Захиалагч A" })],
+        contracts: [contract({ tenderId: `T-Z${i}`, supplierName: `Z${i}`, supplierKey: `n:Z${i}` })],
+      }),
+    );
+  const awards = (count: number, buyer = "Захиалагч A", padding = 10) => [
+    ...Array.from({ length: count }, (_, i) =>
       project({
         projectId: `P-${i}`,
         tenders: [tender({ id: `T-${i}`, category: "замын ажил", procuringEntity: buyer })],
         contracts: [contract({ tenderId: `T-${i}`, supplierName: "A", supplierKey: "n:A" })],
       }),
-    );
+    ),
+    ...others(padding),
+  ];
 
   it("FIRED: three contracts in a year score 1, two score 0.5", () => {
     expect(runAll(supplierRepeatInCategory, awards(3))[0]).toMatchObject({ status: "FIRED", indicatorScore: 1 });
@@ -944,7 +976,8 @@ describe("supplier-repeat-in-category", () => {
 
   it("NOT_FIRED: one contract, or the same supplier under a different buyer", () => {
     expect(runAll(supplierRepeatInCategory, awards(1))[0]!.status).toBe("NOT_FIRED");
-    const split = [...awards(1, "Захиалагч A"), ...awards(1, "Захиалагч B").map((p) => ({ ...p, projectId: "P-B" }))];
+    const split = [...awards(1, "Захиалагч A"), ...awards(1, "Захиалагч B", 0).map((p) => ({ ...p, projectId: "P-B" }))];
+    expect(runAll(supplierRepeatInCategory, awards(3, "Захиалагч A", 0))[0]!.reason).toBe("too_few_in_category");
     expect(runAll(supplierRepeatInCategory, split)[0]!.status).toBe("NOT_FIRED");
   });
 
@@ -1468,5 +1501,200 @@ describe("cancellation-reason-not-found (C1.2)", () => {
     });
     expect(run(cancellationReasonNotFound, ended({ status: "UNKNOWN" })).reason).toBe("tender_status_unknown");
     expect(run(cancellationReasonNotFound, project()).reason).toBe("no_tender");
+  });
+});
+
+// ============================================================ the core index
+
+/** A bid of a given price; the builder above prices nothing. */
+function priced(evaluationStatus: BidFact["evaluationStatus"], priceMnt: bigint, isWinner = false, name?: string): BidFact {
+  return { ...bid(evaluationStatus, isWinner), priceMnt, ...(name ? { supplierName: name } : {}) };
+}
+
+describe("winner-not-lowest-bid (Ү7)", () => {
+  const withBids = (bids: BidFact[], over: Partial<TenderFact> = {}) =>
+    project({ tenders: [tender({ bidListStatus: "COMPLETE", bids, ...over })] });
+
+  it("scores 1 when a cheaper VALID bid lost", () => {
+    const r = run(winnerNotLowestBid, withBids([priced("VALID", 100n, true), priced("VALID", 90n)]));
+    expect(r).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+  });
+
+  it("scores 0.5 when the only cheaper bid was eliminated", () => {
+    // The workbook's BZD-2026-008: the eliminated bid was a shade cheaper.
+    const r = run(winnerNotLowestBid, withBids([priced("ELIMINATED", 4_049_177_047n, false, "ЗГБ"), priced("VALID", 4_053_250_000n, true, "Херо")]));
+    expect(r).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+    expect(r.inputs).toMatchObject({ tenders: [{ cheaperEliminatedName: "ЗГБ", cheaperEliminatedPriceMnt: "4049177047" }] });
+    expect(describeSignal(r).lines[0]).toContain("хасагдсан бага үнэтэй санал: ЗГБ");
+  });
+
+  it("does not fire when every other bid is dearer, valid or not", () => {
+    const r = run(winnerNotLowestBid, withBids([priced("VALID", 100n, true), priced("ELIMINATED", 120n), priced("VALID", 110n)]));
+    expect(r).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+  });
+
+  it("is not applicable with fewer than two priced bids", () => {
+    const one = run(winnerNotLowestBid, withBids([priced("VALID", 100n, true)]));
+    expect(one).toMatchObject({ status: "NOT_COMPUTABLE", reason: "single_bid", notApplicable: true, indicatorScore: null });
+    // An incomplete list is unknown, not "not applicable".
+    const partial = run(winnerNotLowestBid, withBids([priced("VALID", 100n, true)], { bidListStatus: "PARTIAL" }));
+    expect(partial).toMatchObject({ reason: "bid_list_not_complete", notApplicable: false });
+  });
+
+  it("stays unknown, not Х, while another tender of the project lacks data", () => {
+    const facts = project({
+      tenders: [
+        tender({ id: "T-1", bidListStatus: "COMPLETE", bids: [priced("VALID", 100n, true)] }),
+        tender({ id: "T-2", bidListStatus: "UNKNOWN", bids: [] }),
+      ],
+    });
+    expect(run(winnerNotLowestBid, facts)).toMatchObject({ reason: "bid_list_not_complete", notApplicable: false });
+  });
+});
+
+describe("bid-prices-clustered (Ү8)", () => {
+  const two = (a: bigint, b: bigint, over: Partial<TenderFact> = {}) =>
+    project({ tenders: [tender({ bidListStatus: "COMPLETE", bids: [priced("VALID", a, true), priced("ELIMINATED", b)], ...over })] });
+
+  it("scores the workbook's examples from two priced bids", () => {
+    // BZD-2026-006: 1.76% scores 0.5. BZD-2026-008: 0.05% scores 1.
+    const six = run(bidPricesClustered, two(4_246_070_930n, 4_398_612_300n));
+    expect(six).toMatchObject({ status: "FIRED", indicatorScore: 0.5 });
+    expect(six.inputs).toMatchObject({ tenders: [{ spreadPercent: 1.76 }] });
+    const eight = run(bidPricesClustered, two(4_053_250_000n, 4_049_177_047n));
+    expect(eight).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(eight.inputs).toMatchObject({ tenders: [{ spreadPercent: 0.05 }] });
+  });
+
+  it("does not fire from 2% up", () => {
+    expect(run(bidPricesClustered, two(100n, 105n)).status).toBe("NOT_FIRED"); // 2.44%
+  });
+
+  it("is not applicable for a complete list of one bid, unknown for a partial one", () => {
+    const one = (status: TenderFact["bidListStatus"]) =>
+      project({ tenders: [tender({ bidListStatus: status, bids: [priced("VALID", 100n, true)] })] });
+    expect(run(bidPricesClustered, one("COMPLETE"))).toMatchObject({ reason: "single_bid", notApplicable: true });
+    expect(run(bidPricesClustered, one("PARTIAL"))).toMatchObject({ reason: "too_few_bids", notApplicable: false });
+  });
+});
+
+describe("contract-near-tender-budget (Ү6)", () => {
+  const awarded = (budget: bigint, price: bigint, over: Partial<TenderFact> = {}) =>
+    tender({ budgetAmountMnt: budget, bids: [priced("VALID", price, true)], ...over });
+
+  it("uses the winning bid where the project has no contract", () => {
+    // BZD-2026-069: one bid of 3.70 billion, 99.27% of the tender's budget.
+    const r = run(contractNearTenderBudget, project({ tenders: [awarded(3_730_000_000n, 3_702_729_761n)] }));
+    expect(r).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(r.inputs).toMatchObject({ contracts: [{ basis: "winning_bid", percentOfBudget: 99.26 }] });
+    expect(describeSignal(r).lines[0]).toContain("шалгарсан саналын үнэ");
+  });
+
+  it("prefers the contract when there is one", () => {
+    const facts = project({ tenders: [awarded(1000n, 990n)], contracts: [contract({ amountMnt: 900n })] });
+    const r = run(contractNearTenderBudget, facts);
+    expect(r).toMatchObject({ status: "NOT_FIRED" });
+    expect(r.inputs).toMatchObject({ contracts: [{ basis: "contract", percentOfBudget: 90 }] });
+  });
+
+  it("leaves anything above 100% to the amount-exceeded indicator", () => {
+    const facts = project({ tenders: [awarded(1000n, 990n)], contracts: [contract({ amountMnt: 1001n })] });
+    expect(run(contractNearTenderBudget, facts).status).toBe("NOT_FIRED");
+    expect(run(contractAboveTenderBudget, facts).status).toBe("FIRED");
+  });
+
+  it("has nothing to compare without a contract or a priced winner", () => {
+    const cancelled = project({ search: { tender: "FOUND", contract: "NOT_SEARCHED", progress: "NOT_SEARCHED" }, tenders: [awarded(1000n, 990n, { status: "CANCELLED" })] });
+    expect(run(contractNearTenderBudget, cancelled)).toMatchObject({ reason: "no_contract", notApplicable: true });
+    const unsearched = project({ search: { tender: "FOUND", contract: "NOT_SEARCHED", progress: "NOT_SEARCHED" }, tenders: [tender({ bids: [] })] });
+    expect(run(contractNearTenderBudget, unsearched)).toMatchObject({ reason: "no_contract", notApplicable: false });
+  });
+});
+
+describe("budget-without-tender (Ү1)", () => {
+  const decided = (date: string, tender: ProjectFacts["search"]["tender"] = "SEARCHED_NOT_FOUND") =>
+    project({ budgetLines: [budgetLine({ decidedAt: d(date) })], search: { tender, contract: "NOT_SEARCHED", progress: "NOT_SEARCHED" } });
+
+  it("scores 1 from six months, 0.5 from three", () => {
+    expect(run(budgetWithoutTender, decided("2026-05-01"))).toMatchObject({ status: "FIRED", indicatorScore: 1 }); // 6+ months
+    expect(run(budgetWithoutTender, decided("2026-07-20"))).toMatchObject({ status: "FIRED", indicatorScore: 0.5 }); // 3 to 6
+    expect(run(budgetWithoutTender, decided("2026-10-01"))).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+  });
+
+  it("decides nothing about a tender nobody looked for", () => {
+    expect(run(budgetWithoutTender, decided("2024-01-01", "NOT_SEARCHED"))).toMatchObject({ reason: "tender_not_searched", indicatorScore: null });
+  });
+});
+
+describe("award-without-contract (Ү1)", () => {
+  const awardedOn = (date: string | null, contractSearch: ProjectFacts["search"]["contract"] = "SEARCHED_NOT_FOUND", over: Partial<TenderFact> = {}) =>
+    project({
+      search: { tender: "FOUND", contract: contractSearch, progress: "NOT_SEARCHED" },
+      tenders: [tender({ awardedAt: date ? d(date) : null, ...over })],
+    });
+
+  it("scores 1 from 60 days after the award, 0.5 from 30", () => {
+    const late = run(awardWithoutContract, awardedOn("2026-09-01")); // 74 days
+    expect(late).toMatchObject({ status: "FIRED", category: "DATA_GAP", indicatorScore: 1 });
+    expect(describeSignal(late).lines).toEqual(["Шалгаруулсан 2026-09-01, түүнээс хойш 74 хоног, гэрээг хайсан, олдоогүй"]);
+    expect(run(awardWithoutContract, awardedOn("2026-10-05"))).toMatchObject({ status: "FIRED", indicatorScore: 0.5 }); // 40 days
+    expect(run(awardWithoutContract, awardedOn("2026-11-01"))).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+  });
+
+  it("never fires on a contract nobody looked for, however old the award", () => {
+    // The workbook scored BZD-2026-069 here with the search still NOT_SEARCHED.
+    const r = run(awardWithoutContract, awardedOn("2023-06-01", "NOT_SEARCHED"));
+    expect(r).toMatchObject({ status: "NOT_COMPUTABLE", reason: "contract_not_searched", indicatorScore: null });
+    expect(describeSignal(r).reason).toBe("Гэрээг хайгаагүй тул олдоогүй гэж үзэх боломжгүй.");
+  });
+
+  it("falls back to the award notice's date, and cannot time a tender with neither", () => {
+    const notice = awardedOn(null, "SEARCHED_NOT_FOUND", { awardNoticePublishedAt: d("2026-09-01") });
+    expect(run(awardWithoutContract, notice)).toMatchObject({ status: "FIRED", indicatorScore: 1 });
+    expect(run(awardWithoutContract, awardedOn(null)).reason).toBe("no_award_date");
+  });
+
+  it("does not fire once a contract is recorded, and needs an awarded tender", () => {
+    const signed = { ...awardedOn("2026-01-01"), contracts: [contract()] };
+    expect(run(awardWithoutContract, signed)).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+    expect(run(awardWithoutContract, awardedOn("2026-01-01", "SEARCHED_NOT_FOUND", { status: "CANCELLED" })).reason).toBe("no_awarded_tender");
+    expect(run(awardWithoutContract, project()).reason).toBe("no_tender");
+  });
+});
+
+describe("handover-not-found (Ү14)", () => {
+  const ended = (endDate: string, over: Partial<ContractFact> = {}) =>
+    project({ tenders: [tender()], contracts: [contract({ endDate: d(endDate), handoverSearchStatus: "SEARCHED_NOT_FOUND", ...over })] });
+
+  it("scores 1 from 90 days past the end, 0.5 from 30", () => {
+    const long = run(handoverNotFound, ended("2026-07-01")); // 136 days
+    expect(long).toMatchObject({ status: "FIRED", category: "DATA_GAP", indicatorScore: 1 });
+    expect(describeSignal(long).lines).toEqual(["дуусах огноо 2026-07-01, түүнээс хойш 136 хоног, хүлээлцсэн актыг хайсан, олдоогүй"]);
+    expect(run(handoverNotFound, ended("2026-10-01"))).toMatchObject({ status: "FIRED", indicatorScore: 0.5 }); // 44 days
+    expect(run(handoverNotFound, ended("2026-11-01"))).toMatchObject({ status: "NOT_FIRED", indicatorScore: 0 });
+  });
+
+  it("counts from the extended end date", () => {
+    expect(run(handoverNotFound, ended("2026-01-01", { extendedEndDate: d("2026-11-01") })).status).toBe("NOT_FIRED");
+  });
+
+  it("does not score an act nobody looked for", () => {
+    // Every contract in the live sheet is here today: ended, no act, not searched.
+    const r = run(handoverNotFound, ended("2025-08-20", { handoverSearchStatus: "NOT_SEARCHED" }));
+    expect(r).toMatchObject({ status: "NOT_COMPUTABLE", reason: "handover_not_searched", indicatorScore: null, notApplicable: false });
+    // possibly-overdue still reports the gap, as a note that scores nothing.
+    expect(run(possiblyOverdue, ended("2025-08-20", { handoverSearchStatus: "NOT_SEARCHED" }))).toMatchObject({ status: "FIRED", indicatorScore: null });
+  });
+
+  it("does not fire on a handed-over contract, and needs an end date", () => {
+    expect(run(handoverNotFound, ended("2026-01-01", { handedOverAt: d("2026-02-01") })).status).toBe("NOT_FIRED");
+    expect(run(handoverNotFound, project({ contracts: [contract({ endDate: null })] })).reason).toBe("no_end_date");
+  });
+
+  it("marks the contract stage not applicable only where the contract was looked for", () => {
+    const none = (contractSearch: ProjectFacts["search"]["contract"]) =>
+      project({ tenders: [tender()], search: { tender: "FOUND", contract: contractSearch, progress: "NOT_SEARCHED" } });
+    expect(run(handoverNotFound, none("SEARCHED_NOT_FOUND"))).toMatchObject({ reason: "no_contract", notApplicable: true });
+    expect(run(handoverNotFound, none("NOT_SEARCHED"))).toMatchObject({ reason: "no_contract", notApplicable: false });
   });
 });
