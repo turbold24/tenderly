@@ -19,8 +19,13 @@ an end-to-end check (`pnpm e2e`) and deployment notes (below). Static
 generation is still off, pending approval. Added since: supplier pages, a
 khoroo map, methodology and data-coverage pages, a per-project JSON download,
 an inquiry letter on fired signals, five more signals, an assistant that
-answers questions from the data (SPEC.md), articles, and the national home
-with the map of the aimags.
+answers questions from the data (SPEC.md), articles, the national home with
+the map of the aimags, the 14-indicator risk index, citizen reports, a way
+from the home page to the reader's own khoroo, and the project index and
+supplier pages rebuilt to the v2 design.
+
+[docs/features.mn.md](docs/features.mn.md) lists what the site does, in
+Mongolian, for the team rather than for a developer.
 
 ## Scope
 
@@ -87,14 +92,26 @@ for it; until then its address is a 404 and the city pages show it as
 "Өгөгдөл ороогүй". The header's links follow the scope.
 
 - `/` — the national home: what the site is, four figures (total budgeted
-  cost, projects, suppliers, projects with a step missing), the map of the
-  21 aimags and the capital, the largest projects, the three newest articles
-  and how to use the site. The map (`src/components/province-map.tsx`) has a
-  panel for the aimag under the pointer, in focus or chosen from the list:
+  cost, projects, suppliers, projects with a step missing), the way to the
+  reader's own khoroo, the map of the 21 aimags and the capital, the largest
+  projects, the three newest articles and how to use the site. The map
+  (`src/components/province-map.tsx`) has a panel for the aimag under the
+  pointer, in focus or chosen from the list:
   one with data shows its project count, total budgeted cost per budget level
   and its districts with data, and links to its overview; one without says
   so. The outlines are Natural Earth's, simplified
   (`src/lib/geo/README.md`): good for choosing an aimag, not a boundary.
+
+  "Миний ойролцоо юу баригдаж байна вэ?" (`src/components/near-me.tsx`)
+  opens the reader's khoroo on its district's khoroo map, with that khoroo's
+  projects and money. Two ways in: the device's location, or choosing the
+  district and the khoroo. The location is asked for only when the button is
+  clicked, and the outlines and the point-in-polygon test
+  (`src/lib/khoroo-locate.ts`) are loaded then and run in the browser, so the
+  coordinates never leave the device and nothing is stored. The outlines are
+  unofficial, so the khoroo is approximate near a boundary and the page it
+  opens says so. A free-text address is not offered: Ulaanbaatar addresses
+  geocode poorly, and it would send the address to a third party.
 - `/aimag/ulaanbaatar` — the capital's overview, one level under the home:
   the nine districts on a map or as cards (those with data link to their
   overview, with project count and total budgeted cost), the largest
@@ -105,15 +122,49 @@ for it; until then its address is a 404 and the city pages show it as
   with a fired "Анхаарал шаардсан" signal), how many projects have data at each of the four steps,
   the fired signals counted per rule, a preview of the khoroo map, and the
   largest projects and suppliers.
-- `/tusul`, `/duureg/<slug>/tusul` — the project list with search, filters (district city-wide, khoroo inside a district; signal category,
-  fired signal, search status, step with data) and a sort by number or total cost. Until
-  the sheet has khoroo codes, the khoroo filter uses the numbers read from
-  project names, as the map does. Three tiles count the listed projects and
-  how many of them have a tender and a contract; budgets are not summed
-  here, because projects can be budgeted at different levels. `?alkham=<budget|tender|contract|funding>`
-  preselects the step filter; the district overview's step cards link this way.
-  `?dokhio=<rule id>` preselects the fired-signal filter; the overview's
-  "Илэрсэн дохио" rows (`src/lib/data/signal-summary.ts`) link this way.
+- `/tusul`, `/duureg/<slug>/tusul` — the project index. A band at the top
+  counts the scope's projects and how many of them have a tender and a
+  contract found, each with its share and a link that narrows the list to
+  the ones still missing that step. Below it a toolbar keeps the three
+  controls a reader reaches for first — a search over name, number and
+  khoroo, the administrative unit (district city-wide, khoroo or soum inside
+  a unit) and the sort order (budgeted cost either way, risk index, contract
+  total, project number) — and a "Шүүлтүүр" button opens the rest in a sheet
+  (`src/components/project-filter-drawer.tsx`): risk band (its four, plus
+  "Тооцох боломжгүй" for the projects the coverage floor holds a number back
+  from), fired signal, kind of work, step with a document, and search status. Every filter
+  narrows and within one filter the choices widen, except the steps, where
+  checking two asks for a project that has a document at both
+  (`src/lib/project-filters.ts`, tests in `tests/project-filters.test.ts`);
+  chips above the list show what is on.
+
+  A row carries the money trail with its four steps named, the recorded
+  contract total and the latest financing percent, the risk index with its
+  band, and the budgeted cost. The three facts beside the project are read
+  apart from it (`getProjectRowFacts`, `src/lib/data/project-rows.ts`), so
+  the pages that show a project without them read none of it, and the index
+  is computed from the project's own signals by the same function the
+  project page's card uses — a number in the list and the number on the
+  project can never disagree, and below the coverage floor neither shows one.
+
+  Filtering, sorting and paging all happen in the browser, so the page reads
+  nothing request-specific and every project of the scope is in the
+  server-rendered HTML; the rows after the first page carry `hidden`, and
+  without JavaScript a `noscript` rule puts every row back. Four query
+  parameters preselect a control: `?alkham=<budget|tender|contract|funding>`
+  the step filter (the district overview's step cards link this way),
+  `?dokhio=<rule id>` the fired-signal filter (the overview's "Илэрсэн дохио"
+  rows, `src/lib/data/signal-summary.ts`), `?angilal=<category key>` the kind
+  of work and `?erembe=<sort value>` the sort order.
+
+  Budgets are not summed on this page, because projects can be budgeted at
+  different levels. Until the sheet has khoroo codes, the khoroo filter uses
+  the numbers read from project names, as the map does. The kind of work is
+  read from the name too (`src/lib/project-category.ts`): seven categories,
+  the first matching rule wins, and a name none of them matches is "Бусад",
+  so the counts add up to the number of projects. Like the khoroo, it is a
+  way to browse the list only — no signal, index or total uses it, and the
+  pages say it was read from names.
 - `/tusul/<project_id in lower case>` — one project: budget, tender,
   contract and financing ("Санхүүжилтийн гүйцэтгэл") with every source,
   then its signals. From 1024px a summary card with jump links stays beside
@@ -122,15 +173,24 @@ for it; until then its address is a 404 and the city pages show it as
   under one line per category and stay in the HTML.
 
 - `/niiluulegch`, `/duureg/<slug>/niiluulegch` — every supplier named in a
-  contract or a bid, as two tabs with a name search over both
-  (`src/components/supplier-browser.tsx`): those with a contract ranked by
-  contract total, each with its share of the scope's recorded total, and
-  those named only in bids. Both lists are in the HTML whichever tab is
-  open. Inside a district the amounts and shares are the district's; the
-  signal is always the city-wide one, as on the supplier's own page.
-- `/niiluulegch/<slug>` — one supplier: its contracts and bids with their
-  sources, and the **repeat-winner** signal. Supplier names on a project page
-  link here.
+  contract or a bid, in one table with a search over name and register
+  number and three filters (with a contract, named only in bids, with a
+  fired signal), and a second view of the same companies as the bidding
+  network (`src/components/supplier-browser.tsx`). A supplier with a fired
+  signal is tinted, carries the «Анхаарах» mark and leads the list; those
+  with a contract are ranked by contract total, each with its share of the
+  scope's recorded total. The list opens on its first rows and one button
+  shows the rest; every row is in the HTML whichever view is open. Inside a
+  district the amounts and shares are the district's; the signal is always
+  the city-wide one, as on the supplier's own page.
+- `/niiluulegch/<slug>` — one supplier. Its signals lead the page, as a
+  panel that takes the colour of what fired, with the three counts and the
+  figures each rule compared (`src/components/supplier-signals.tsx`);
+  nothing is folded there, because a supplier has few signals and the reader
+  should see what was checked even when nothing fired. Then its contracts,
+  the tenders it bid in, its corner of the bidding network and the sources,
+  with a row of jump links to each (`src/components/section-nav.tsx`).
+  Supplier names on a project page link here.
 
   A supplier is the rows sharing a register number (`rd-<register>`), or,
   where no row gives one, the rows spelling the name the same way, case and
@@ -388,7 +448,21 @@ tabs at the top (`src/components/data-tabs.tsx`).
 - `/burdel` — data coverage: how many projects have each step of the money
   trail, how many tenders, contracts and bids have the fields the signals
   need, and per rule how many projects fired, did not fire or could not be
-  computed (`src/lib/data/coverage.ts`). REJECTED rows are not counted.
+  computed (`src/lib/data/coverage.ts`). REJECTED rows are not counted. It
+  also draws the **evidence network** (`src/lib/data/evidence-network.ts`):
+  the source documents and the projects whose facts cite them, which answers
+  which documents much of the data leans on and which projects lean on one
+  document only.
+
+  Three graphs are drawn from the same pure-builder-plus-component pattern,
+  each on its own page and none of them feeding a signal or a total:
+
+  | Graph | Built by | Drawn on |
+  | ----- | -------- | -------- |
+  | Bidding network — companies and the projects or tenders they bid on or hold a contract for, with the district offices' invitation lists (`data/organizer/`) as a second layer that only adds what the curated rows lack | `src/lib/data/bid-network.ts`, `network.ts` | the supplier list's second view, a supplier's own page (its corner of it), the khoroo map (who builds where) |
+  | Evidence network — documents and the projects citing them | `src/lib/data/evidence-network.ts` | `/burdel` |
+  | Signal clusters — projects and the rules that fired on them, so projects with the same pattern sit side by side; a rule that fires on most projects is marked a hub so it does not turn the graph into a star | `src/lib/data/signal-clusters.ts` | `/ersdel` |
+
 - `/dutuu`, `/duureg/<slug>/dutuu` — the gap queue ("Дутуу баримт"): one row
   per project with what its money trail is still missing, largest total cost
   first (`src/lib/data/gaps.ts`). A row lists the steps with no data (tender,
@@ -446,6 +520,15 @@ tabs at the top (`src/components/data-tabs.tsx`).
   several khoroos counts in each. The outlines are unofficial
   (`src/lib/geo/README.md`). The map is a display aid only: no signal or
   total uses it.
+
+  Beside each khoroo's projects is its money: the total cost of the projects
+  naming it, one line per budget level, never added across levels
+  (`src/components/khoroo-money.tsx`). A project naming several khoroos is
+  counted in each one's total in full rather than split between them, so the
+  khoroo totals must not be added together either; the page says so.
+  `?khoroo=<number>` opens the page on one khoroo, and `&bairshil=1` says it
+  was found from the reader's location, which is what the home page's
+  "Миний хороо" links to.
 
 - `/posts` and `/posts/<slug>` — articles: overviews and explanations
   written from the site's data. The three newest also appear on the national
@@ -816,13 +899,21 @@ import shows up on the next page load.
   `DATABASE_URL` pointing at a closed port.
 - At run time a page that cannot reach the database shows a Mongolian error
   page; an unknown project slug gives a 404.
-- Static generation and ISR are **not** enabled. The pages are ready for it:
-  data is read only in server components, nothing reads cookies, headers or
-  search params (the khoroo filter runs in the browser), and the page
-  content depends only on the database. The assistant's `POST /asuult` is
-  the one request-specific route, and the root layout reads whether
-  `ANTHROPIC_API_KEY` is set to decide if its button is rendered. Switching means replacing the
-  `dynamic` line and adding `generateStaticParams` for `/tusul/[slug]`.
+- Static generation and ISR are **not** enabled. Most of the site is ready
+  for it: data is read only in server components, nothing reads cookies, and
+  a page's content depends only on the database — the project list's
+  filters, its sort and its paging all run in the browser, so `/tusul` reads
+  nothing request-specific however many query parameters link to it. What
+  would have to be dealt with first:
+
+  | Reads | Where | What it would take |
+  | ----- | ----- | ------------------ |
+  | `searchParams` | `/posts` (`?khuudas=<n>`, nine articles to a page) and `/duureg/<slug>/gazriin-zurag` (`?khoroo=`, `?bairshil=`, from the home page's "Миний хороо") | render each page of articles as its own route, and open the khoroo picker from the fragment or in the browser instead |
+  | `headers` | the citizen report's server action (`src/lib/reports/action.ts`), for the rate-limit hash | nothing: a server action is not part of a page's render |
+  | the environment | the root layout, to decide whether the assistant's button is rendered; `POST /asuult` is the one request-specific route | nothing, as long as the key is set at build time too |
+
+  Beyond that, switching means replacing the `dynamic` line and adding
+  `generateStaticParams` for `/tusul/[slug]`.
 
 ## Shared links
 
@@ -1063,7 +1154,9 @@ different `DATABASE_URL` for each).
 The spec plans to switch to static generation before the demo, after
 approval. What it takes: remove `dynamic = "force-dynamic"` from
 `src/app/layout.tsx`, add `generateStaticParams` returning every project
-slug to `src/app/tusul/[slug]/page.tsx`, and optionally `revalidate`.
+slug to `src/app/tusul/[slug]/page.tsx`, and optionally `revalidate`; the
+two pages that read `searchParams` have to be dealt with first (see
+"Rendering behaviour").
 Consequences to weigh: `pnpm build` would then need the database (pages are
 rendered at build time), and a new import would show only after a rebuild
 (or after the revalidate period). In return, pages are served without
