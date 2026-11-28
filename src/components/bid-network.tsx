@@ -15,7 +15,7 @@
  */
 import { type Simulation, type SimulationLinkDatum, type SimulationNodeDatum, forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from "d3-force";
 import { useRouter } from "next/navigation";
-import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cx } from "@/lib/cx";
 import type { BidNetwork as BidNetworkData, NetworkProject, NetworkSupplier } from "@/lib/data/bid-network";
 import { formatMntCompact } from "@/lib/format";
@@ -60,8 +60,9 @@ export function BidNetwork({ network, focus, heading, children }: { network: Bid
   const sim = useRef<Simulation<Node, Link> | null>(null);
   const drag = useRef<{ node: Node; x: number; y: number; moved: boolean; wasActive: boolean } | null>(null);
   const centre = useRef<{ x: number; y: number } | null>(null);
+  // The drawn elements by id. The simulation moves them directly (see `paint`): a re-render per tick is too slow for a large graph.
+  const els = useRef({ nodes: new Map<string, SVGGElement>(), lines: new Map<string, SVGLineElement>(), labels: new Map<string, SVGTextElement>() });
   const [width, setWidth] = useState(0);
-  const [, setFrame] = useState(0);
   const [active, setActive] = useState<string | null>(null);
 
   // Every node and link, built once per network. The simulation moves these objects.
@@ -109,7 +110,8 @@ export function BidNetwork({ network, focus, heading, children }: { network: Bid
 
   const narrow = width < 640;
   const crowd = graph.nodes.length;
-  const height = focus ? (narrow ? 440 : 420) : crowd > 300 ? (narrow ? 760 : 680) : narrow ? 600 : 540;
+  // A neighbourhood gets a box its size: a handful of nodes would be lost in a tall one.
+  const height = focus ? (crowd <= 8 ? 280 : crowd <= 30 ? 360 : narrow ? 460 : 440) : crowd > 450 ? (narrow ? 860 : 780) : crowd > 300 ? (narrow ? 760 : 680) : narrow ? 600 : 540;
 
   useEffect(() => {
     const el = wrap.current;
@@ -143,10 +145,10 @@ export function BidNetwork({ network, focus, heading, children }: { network: Bid
         n.fy = n.y = cy0;
       }
     });
-    // More nodes in the same box: shorter links and a weaker push, so the graph still fits.
-    const tight = Math.max(0.5, Math.min(1, Math.sqrt(110 / crowd))) * (narrow ? 0.72 : 1);
+    // More nodes in the same box: shorter links and a weaker push, so the graph still fits. Fewer: longer links, so it fills it.
+    const tight = Math.max(0.5, Math.min(1.5, Math.sqrt(110 / crowd))) * (narrow ? 0.72 : 1);
     // A weaker pull along the longer side lets the graph spread to fill the box.
-    const pull = 0.09;
+    const pull = narrow ? 0.15 : 0.09;
     const simulation = forceSimulation<Node, Link>(graph.nodes)
       .force("link", forceLink<Node, Link>(graph.links).distance(42 * tight).strength(0.8))
       .force("charge", forceManyBody<Node>().strength(-110 * tight * tight).distanceMax(240))
@@ -157,12 +159,11 @@ export function BidNetwork({ network, focus, heading, children }: { network: Bid
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       simulation.stop();
       simulation.tick(300);
-      setFrame((f) => f + 1);
     } else {
-      simulation.on("tick", () => setFrame((f) => f + 1));
-      // Draw the starting layout now: the first tick waits for an animation frame.
-      setFrame((f) => f + 1);
+      simulation.on("tick", () => paint.current());
     }
+    // Draw the layout as it stands: the first tick waits for an animation frame.
+    paint.current();
     return () => {
       simulation.stop();
       sim.current = null;
@@ -176,6 +177,32 @@ export function BidNetwork({ network, focus, heading, children }: { network: Bid
     const half = Math.min(short(n.data.name).length * 3.2 + 4, width / 2);
     return Math.max(half, Math.min(width - half, clampX(n)));
   };
+
+  const labelY = (n: Node) => (n.data.kind === "supplier" ? clampY(n) - n.r - 6 : clampY(n) + n.r + 15);
+
+  /** Puts every drawn element where its node now is. Kept in a ref so the simulation always calls the latest one. */
+  const paint = useRef(() => {});
+  paint.current = () => {
+    if (width === 0) return;
+    for (const n of graph.nodes) {
+      els.current.nodes.get(n.id)?.setAttribute("transform", `translate(${clampX(n)} ${clampY(n)})`);
+      const label = els.current.labels.get(n.id);
+      if (label) {
+        label.setAttribute("x", String(labelX(n)));
+        label.setAttribute("y", String(labelY(n)));
+      }
+    }
+    for (const l of graph.links) {
+      const line = els.current.lines.get(`${l.source.id}|${l.target.id}`);
+      if (!line) continue;
+      line.setAttribute("x1", String(clampX(l.source)));
+      line.setAttribute("y1", String(clampY(l.source)));
+      line.setAttribute("x2", String(clampX(l.target)));
+      line.setAttribute("y2", String(clampY(l.target)));
+    }
+  };
+  // After every render: elements that have just appeared (a name on hover, the other view) get their place.
+  useLayoutEffect(() => paint.current());
 
   const point = (e: ReactPointerEvent) => {
     const box = svg.current!.getBoundingClientRect();
@@ -199,7 +226,7 @@ export function BidNetwork({ network, focus, heading, children }: { network: Bid
     // With motion reduced the simulation has no tick listener: move the node directly.
     d.node.x = p.x;
     d.node.y = p.y;
-    setFrame((f) => f + 1);
+    paint.current();
   };
   const onUp = (e: ReactPointerEvent<Element>) => {
     const d = drag.current;
@@ -285,10 +312,7 @@ export function BidNetwork({ network, focus, heading, children }: { network: Bid
                 return (
                   <line
                     key={`${l.source.id}|${l.target.id}`}
-                    x1={clampX(l.source)}
-                    y1={clampY(l.source)}
-                    x2={clampX(l.target)}
-                    y2={clampY(l.target)}
+                    ref={(el) => void (el ? els.current.lines.set(`${l.source.id}|${l.target.id}`, el) : els.current.lines.delete(`${l.source.id}|${l.target.id}`))}
                     className={cx("transition-opacity duration-150", l.won ? "stroke-brand" : "stroke-line-strong", !lit && "opacity-15")}
                     strokeWidth={l.won ? 2 : 1}
                   />
@@ -326,7 +350,7 @@ export function BidNetwork({ network, focus, heading, children }: { network: Bid
               return (
                 <g
                   key={n.id}
-                  transform={`translate(${clampX(n)} ${clampY(n)})`}
+                  ref={(el) => void (el ? els.current.nodes.set(n.id, el) : els.current.nodes.delete(n.id))}
                   className={cx("transition-opacity duration-150", href !== null ? "cursor-pointer" : "cursor-grab", !lit && "opacity-15")}
                   onPointerEnter={() => (drag.current ? undefined : setActive(n.id))}
                   onPointerDown={(e) => onDown(e, n)}
@@ -350,9 +374,7 @@ export function BidNetwork({ network, focus, heading, children }: { network: Bid
             {graph.nodes.filter(labelled).map((n) => (
               <text
                 key={n.id}
-                x={labelX(n)}
-                // A project is named under its square, clear of the company above it.
-                y={n.data.kind === "supplier" ? clampY(n) - n.r - 6 : clampY(n) + n.r + 15}
+                ref={(el) => void (el ? els.current.labels.set(n.id, el) : els.current.labels.delete(n.id))}
                 textAnchor="middle"
                 className={cx("pointer-events-none fill-fg stroke-surface-muted text-[11px]", (n.id === active || n.id === focus) && "font-semibold")}
                 strokeWidth={3}
