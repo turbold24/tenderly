@@ -251,14 +251,16 @@ export async function OverviewPage({ district }: { district: District }) {
               <KhorooMapSvg
                 map={khorooMap(district.code, 1000, centre)}
                 counts={khorooCounts}
-                label={`${district.name} дүүргийн төвийн хороод, төслийн тоогоор будсан`}
-                fontSize={17}
+                label={`${district.name} дүүргийн ${OUTER_KHOROOS.size > 0 ? "төвийн хороод" : "хороод"}, төслийн тоогоор будсан`}
+                fontSize={OUTER_KHOROOS.size > 0 ? 17 : 28}
                 hrefBase={to("/gazriin-zurag")}
               />
               <figcaption className="grid gap-3">
                 <KhorooMapLegend />
                 <span className="text-small text-fg-muted">
-                  Төвийн {centre.size} хороо. Захын {OUTER_KHOROOS.size} том хороо бүтэн зурагт бий.
+                  {OUTER_KHOROOS.size > 0
+                    ? `Төвийн ${centre.size} хороо. Захын ${OUTER_KHOROOS.size} том хороо бүтэн зурагт бий.`
+                    : `Дүүргийн ${centre.size} хороо.`}
                 </span>
               </figcaption>
             </figure>

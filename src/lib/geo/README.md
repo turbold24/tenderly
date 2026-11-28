@@ -20,16 +20,16 @@ rounded to 4 decimals (about 10 m). The home page's district map draws it.
 
 ## Khoroos
 
-`bayanzurkh-khoroos.json` and `sukhbaatar-khoroos.json` hold the outlines
-of Bayanzurkh district's 43 khoroos and Sukhbaatar district's 20, as
-`{ number, polygons }` with `[longitude, latitude]` points rounded to 5
-decimals. `lib/khoroo.ts` lists the districts that have a file.
+`<district>-khoroos.json`, one file per district, holds the outlines of
+that district's khoroos as `{ number, polygons }` with `[longitude,
+latitude]` points rounded to 5 decimals: all nine districts, 204 khoroos.
+`lib/khoroo.ts` lists the files by district code.
 
 - Source: `khoroos.json` from https://github.com/Tuvshin-Level/khoroo-map
-  (commit `821ba8379d`, 2026-05-06), filtered to district "Баянзүрх" and
-  "Сүхбаатар". The file has all nine districts; another is added by the
-  same recipe: keep that district's entries, sorted by `khoroo_number`,
-  take each `geometry.coordinates` as `polygons`, round to 5 decimals.
+  (commit `821ba8379d`, 2026-05-06), split by district. The recipe: keep
+  one district's entries, sorted by `khoroo_number`, take each
+  `geometry.coordinates` as `polygons`, round to 5 decimals. The khoroo
+  counts match `lib/districts.ts` for every district.
 - Licence: 0BSD.
 - **Unofficial.** The source does not say where its boundaries come from.
   They are good enough to show roughly where a khoroo is; they are not a

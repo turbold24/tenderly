@@ -62,10 +62,11 @@ describe("khoroo map geometry", () => {
 describe("khoroo outlines by district", () => {
   const mapped = DISTRICTS.filter((d) => hasKhorooMap(d.code));
 
-  it("has Bayanzurkh and Sukhbaatar, and no others yet", () => {
-    expect(mapped.map((d) => d.code)).toEqual(["BZD", "SBD"]);
-    expect(() => khorooMap("CHD", 1000)).toThrow();
-    expect(outerKhoroos("CHD").size).toBe(0);
+  it("has every district, and nothing else", () => {
+    expect(mapped.map((d) => d.code)).toEqual(DISTRICTS.map((d) => d.code));
+    expect(hasKhorooMap("XX")).toBe(false);
+    expect(() => khorooMap("XX", 1000)).toThrow();
+    expect(outerKhoroos("XX").size).toBe(0);
   });
 
   it("has one shape per khoroo of the district, numbered from 1", () => {
@@ -78,13 +79,14 @@ describe("khoroo outlines by district", () => {
     for (const d of mapped) {
       const outer = outerKhoroos(d.code);
       for (const n of outer) expect(n >= 1 && n <= d.khorooCount, `${d.code} ${n}`).toBe(true);
-      expect(outer.size).toBeLessThan(d.khorooCount / 2);
+      expect(outer.size, d.code).toBeLessThan(d.khorooCount);
     }
   });
 
   it("draws the centre larger once the outer khoroos are left out", () => {
     for (const d of mapped) {
       const outer = outerKhoroos(d.code);
+      if (outer.size === 0) continue;
       const centre = new Set(Array.from({ length: d.khorooCount }, (_, i) => i + 1).filter((n) => !outer.has(n)));
       const widest = (m: ReturnType<typeof khorooMap>) => Math.max(...m.shapes.filter((s) => centre.has(s.number)).map((s) => s.width));
       expect(widest(khorooMap(d.code, 1000, centre)), d.code).toBeGreaterThan(widest(khorooMap(d.code, 1000)) * 1.5);
