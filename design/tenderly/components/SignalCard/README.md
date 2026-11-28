@@ -9,7 +9,7 @@ One signal: its category and status, what was observed, what it rests on, and th
 **Do**
 - Lead with the badges, category first.
 - Write the message as an observation from the documents: "3 үнийн саналаас 2 нь хасагдаж, нэг санал үлдсэн."
-- Add the marker "Баталгаажаагүй өгөгдөл дээр суурилсан" whenever any input is unverified.
+- Add the marker "Эх баримттай тулгаж шалгаагүй өгөгдөлд тулгуурласан" whenever any input is unverified.
 - Give a NOT_COMPUTABLE card a dashed border and say which information is missing.
 
 **Don't**

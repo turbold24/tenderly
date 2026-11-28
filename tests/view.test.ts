@@ -139,8 +139,8 @@ describe("signal wording", () => {
       "Сүүлийн тайлангийн огноо: 2026-10-31",
       "Босго огноо: 2026-08-16 (90 хоногийн өмнө)",
     ]);
-    expect(text("SAMPLE-P002", "tender-unverified").lines).toEqual(["Төсвийн мөр: 4", "Тендер холбогдоогүй"]);
-    expect(text("SAMPLE-P001", "tender-unverified").lines).toEqual(["Баталгаажсан тендер: SAMPLE-T001"]);
+    expect(text("SAMPLE-P002", "tender-unverified").lines).toEqual(["Төсөвт тусгагдсан мөр: 4", "Энэ төсөлд хамаарах тендер олдоогүй"]);
+    expect(text("SAMPLE-P001", "tender-unverified").lines).toEqual(["Эх баримтаар шалгасан тендер: SAMPLE-T001"]);
     expect(text("SAMPLE-P001", "possibly-overdue").lines).toEqual(["Хүлээлгэн өгсөн огноо: 2026-10-28"]);
   });
 

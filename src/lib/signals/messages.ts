@@ -21,7 +21,7 @@ export const POSSIBLY_OVERDUE_TEXT = {
 } as const;
 
 export const RULE_TITLES: Record<string, string> = {
-  "tender-unverified": "Баталгаажсан тендер холбогдоогүй",
+  "tender-unverified": "Энэ төслийн тендер эх баримтаар нотлогдоогүй",
   "progress-stale": "Санхүүжилтийн гүйцэтгэлийн сүүлийн тайлан хуучирсан эсвэл байхгүй",
   "weak-competition-near-budget": "Ганц хүчинтэй санал, гэрээний дүн тендерийн төсөвт ойр",
   "possibly-overdue": POSSIBLY_OVERDUE_TEXT.fired,
@@ -158,12 +158,12 @@ const LINES: Record<string, (inputs: Json, status: SignalStatus) => string[]> = 
     const verified = tenders
       .filter((t) => stringField(t, "verificationStatus") === "VERIFIED")
       .map((t) => stringField(t, "tenderId"));
-    if (status === "NOT_FIRED") return [`Баталгаажсан тендер: ${verified.join(", ")}`];
+    if (status === "NOT_FIRED") return [`Эх баримтаар шалгасан тендер: ${verified.join(", ")}`];
     return [
-      `Төсвийн мөр: ${numberField(inputs, "budgetLineCount") ?? 0}`,
+      `Төсөвт тусгагдсан мөр: ${numberField(inputs, "budgetLineCount") ?? 0}`,
       tenders.length === 0
-        ? "Тендер холбогдоогүй"
-        : `Баталгаажсан тендер: 0 (баталгаажаагүй тендер: ${tenders.length})`,
+        ? "Энэ төсөлд хамаарах тендер олдоогүй"
+        : `Олдсон тендер: ${tenders.length}. Эх баримттай нь тулгаж шалгаагүй байна`,
     ];
   },
 

@@ -116,6 +116,9 @@ function SignalBody({ signal, sources, context }: { signal: Signal; sources: Map
   const inputs = signal.inputs as Json;
   const text = describeSignal({ ruleId: signal.ruleId, status: signal.status, inputs });
   const sourceIds = signalSourceIds(inputs);
+  // A document already linked in the unverified note is not listed again.
+  const noted = new Set(signal.basedOnUnverified ? signal.unverifiedSourceIds : []);
+  const listedSourceIds = sourceIds.filter((id) => !noted.has(id));
   const isFired = signal.status === "FIRED";
   const figures = signal.status === "NOT_COMPUTABLE" ? null : repeatWinnerFigures(signal);
   // The figures say what the first lines say; what is left is the denominator and the notes on identity.
@@ -177,9 +180,9 @@ function SignalBody({ signal, sources, context }: { signal: Signal; sources: Map
           </span>
         </p>
       ) : null}
-      {sourceIds.length > 0 ? (
+      {listedSourceIds.length > 0 ? (
         <p className="m-0 text-small text-fg-muted">
-          Эх сурвалж: <DocumentLinks ids={sourceIds} sources={sources} />
+          Эх сурвалж: <DocumentLinks ids={listedSourceIds} sources={sources} />
         </p>
       ) : null}
       {inquiry ? <InquiryBox text={inquiry} /> : null}
