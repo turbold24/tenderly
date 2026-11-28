@@ -41,7 +41,7 @@ export const getLatestImportRun = cache(async () =>
 
 /**
  * On the demo site only (the latest import read a demo dataset): the
- * districts whose projects are real, by code. Null everywhere else, so
+ * districts and aimags whose projects are real, by code. Null everywhere else, so
  * production never runs the query or shows the demo notice.
  */
 export const getDemoRealDistricts = cache(async (): Promise<string[] | null> => {

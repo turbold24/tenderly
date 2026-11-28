@@ -340,20 +340,17 @@ the PM. Changing a threshold needs a re-import for stored rules.
 
 ## Pages (Step 3)
 
-Scope: three levels. The country (`/`), an aimag or the capital
-(`/aimag/[slug]`), and a district (`/duureg/[slug]`). Only the capital has
-data, so only `/aimag/ulaanbaatar` exists, and the list pages are the
-capital's: city-wide and per district under `/duureg/[slug]/…`; a district
-has pages once it has projects.
+Scope: the country (`/`), the capital (`/aimag/ulaanbaatar` and the bare
+list pages), an aimag (`/aimag/[slug]/…`) and a district (`/duureg/[slug]/…`).
+A district or an aimag has pages once it has projects; an aimag's are the
+district pages' components, with soums (read from project names) in place of
+the khoroo map.
 
 An aimag without data follows the rule for every blank: nothing is filled in
 or inferred. The map names it, says "Өгөгдөл ороогүй" and links nowhere, its
 project count is 0, and its address is a 404.
 
-Not built yet, and needed before an aimag can have data: an aimag page (the
-capital's is its own page, not a `[slug]` route), a soum level in AdminUnit
-and in the addresses, and project IDs and `district_code` values beyond the
-nine district codes the import accepts.
+Not built: a soum level in AdminUnit and in the addresses, and soum maps.
 
 - `/` : national home. One-sentence explanation; headline figures (total
   budgeted cost of one budget level, never levels added together; projects;
