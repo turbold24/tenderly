@@ -12,7 +12,7 @@ import { buildSuppliers } from "@/lib/data/suppliers";
 import { type District, districtPath } from "@/lib/districts";
 import { formatDate } from "@/lib/format";
 import { fundingAmounts } from "@/lib/funding";
-import { MAPPED_DISTRICT, OUTER_KHOROOS, khorooMap, khoroosFromName } from "@/lib/khoroo";
+import { hasKhorooMap, khorooMap, khoroosFromName, outerKhoroos } from "@/lib/khoroo";
 import { AMOUNT_SCOPE, BUDGET_LEVEL, DISCLAIMER, STEP_LABELS } from "@/lib/labels";
 import { CATEGORY_PARAM, PROJECT_CATEGORIES } from "@/lib/project-category";
 import { SEARCH_STATES, STATES } from "@/lib/states";
@@ -45,7 +45,8 @@ export async function OverviewPage({ district }: { district: District }) {
   const paidYears = new Set(paid.map((a) => a.year));
   const asOf = formatDate(importRun?.asOfDate);
   const to = (path: string) => districtPath(district, path);
-  const mapped = district.code === MAPPED_DISTRICT;
+  const mapped = hasKhorooMap(district.code);
+  const OUTER_KHOROOS = outerKhoroos(district.code);
   const { resolved, items } = projectListItems(projects);
 
   const totals = budgetTotals(resolved.map((r) => r.budgets), "TOTAL_COST");
@@ -248,7 +249,7 @@ export async function OverviewPage({ district }: { district: District }) {
           {mapped ? (
             <figure className={card("m-0 grid gap-4")}>
               <KhorooMapSvg
-                map={khorooMap(1000, centre)}
+                map={khorooMap(district.code, 1000, centre)}
                 counts={khorooCounts}
                 label={`${district.name} дүүргийн төвийн хороод, төслийн тоогоор будсан`}
                 fontSize={17}

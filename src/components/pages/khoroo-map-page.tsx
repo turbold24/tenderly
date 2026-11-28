@@ -8,7 +8,7 @@ import { khorooBuilders } from "@/lib/data/khoroo-builders";
 import { getBidNetwork } from "@/lib/data/network";
 import { getProjectList } from "@/lib/data/queries";
 import type { District } from "@/lib/districts";
-import { MAPPED_DISTRICT, OUTER_KHOROOS as OUTER, khorooMap, khoroosFromName } from "@/lib/khoroo";
+import { hasKhorooMap, khorooMap, khoroosFromName, outerKhoroos } from "@/lib/khoroo";
 import { NETWORK_ORGANIZER_NOTE } from "@/lib/labels";
 import { SIGNAL_CATEGORIES } from "@/lib/states";
 
@@ -16,7 +16,8 @@ type Row = Awaited<ReturnType<typeof getProjectList>>[number];
 
 /** One district's projects by khoroo: a picker (map or grid of tiles), then a list per khoroo. */
 export async function KhorooMapPage({ district }: { district: District }) {
-  const mapped = district.code === MAPPED_DISTRICT;
+  const mapped = hasKhorooMap(district.code);
+  const OUTER = outerKhoroos(district.code);
   // Who builds where is drawn over the outlines, so only where the district has them.
   const [projects, builders] = await Promise.all([
     getProjectList(district.code),
@@ -68,11 +69,11 @@ export async function KhorooMapPage({ district }: { district: District }) {
         districtName={district.name}
         numbers={numbers}
         projects={Object.fromEntries([...byKhoroo].map(([n, rows]) => [n, rows.map((p) => ({ slug: p.slug, id: p.id, name: p.name }))]))}
-        maps={mapped ? { centre: khorooMap(1000, centre), all: khorooMap(1000), outer: [...OUTER] } : null}
+        maps={mapped ? { centre: khorooMap(district.code, 1000, centre), all: khorooMap(district.code, 1000), outer: [...OUTER] } : null}
       />
 
       {builders && builders.companies.length > 0 ? (
-        <KhorooBuilders map={khorooMap(1000)} outer={[...OUTER]} data={builders} heading="Хэн хаана барьдаг вэ">
+        <KhorooBuilders map={khorooMap(district.code, 1000)} outer={[...OUTER]} data={builders} heading="Хэн хаана барьдаг вэ">
           <p className="m-0">
             Хороодод шалгарсан буюу гэрээ байгуулсан компаниудыг газрын зураг дээр харуулав. Компани шалгарсан хороо бүртэйгээ шугамаар
             холбогдоно: олон хороонд ажилласан компани тэдгээрийн дунд, нэг хороонд ажилласан нь тухайн хороон дээрээ байрлана.
