@@ -1,17 +1,23 @@
 import { card } from "@/components/card";
 import { DataTabs } from "@/components/data-tabs";
+import { EvidenceNetwork } from "@/components/evidence-network";
 import { Link } from "@/components/link";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { type CoverageItem, computeCoverage, coveragePercent } from "@/lib/data/coverage";
-import { getCoverageRows, scopeOf } from "@/lib/data/queries";
+import { buildEvidenceNetwork, thinlySourced } from "@/lib/data/evidence-network";
+import { getCoverageRows, getEvidenceRows, scopeOf } from "@/lib/data/queries";
 import { type District, scopeLabel } from "@/lib/districts";
 import { RULE_TITLES } from "@/lib/signals/messages";
 import { STATES } from "@/lib/states";
 
 /** What is recorded and what is missing, for one district or the whole city. */
 export async function CoveragePage({ district }: { district?: District }) {
-  const rows = await getCoverageRows(scopeOf(district));
+  const scope = scopeOf(district);
+  const [rows, evidenceRows] = await Promise.all([getCoverageRows(scope), getEvidenceRows(scope)]);
   const { groups, signals } = computeCoverage(rows);
+  const evidence = buildEvidenceNetwork(evidenceRows, { scoped: district !== undefined });
+  const thin = thinlySourced(evidence);
+  const unused = evidence.documents.filter((d) => d.unused).length;
 
   return (
     <div className="grid gap-8">
@@ -92,6 +98,39 @@ export async function CoveragePage({ district }: { district?: District }) {
           </table>
         </div>
       </section>
+
+      {evidence.documents.length > 0 ? (
+        <section aria-labelledby="evidence" className="grid gap-4">
+          <EvidenceNetwork network={evidence} heading="Эх баримтын сүлжээ">
+            <p className="m-0">
+              Tenderly-ийн мөр бүр эх баримт иш татдаг. Энд эх баримт бүрийг түүнд тулгуурласан төслүүдтэй нь холбож харуулав: аль баримтад олон
+              төсөл тулгуурласан, аль төсөл ганц баримтад тулгуурласныг эндээс харна.
+            </p>
+            <p className="m-0">
+              Тендер, үнийн санал, гэрээ, явцын тайлангийн эх баримтыг төсөлд нь тооцсон. Төслүүдийн талаас илүү нь иш татсан баримтыг дээд талд
+              тусад нь байрлуулсан бөгөөд шугамыг нь заахад л зурна. «Татгалзсан» мөрийг тоолоогүй.
+            </p>
+            <p className="m-0">
+              Ганц эх баримттай төсөл: {thin.length} / {evidence.projects.length}.{unused > 0 ? ` Юу ч иш татаагүй баримт: ${unused}.` : ""} Ганц эх
+              баримттай гэдэг нь алдаатай гэсэн үг биш: тухайн төслийн талаар өөр баримт хараахан бүртгэгдээгүй байна.
+            </p>
+          </EvidenceNetwork>
+          {thin.length > 0 ? (
+            <details className={card("grid gap-3")}>
+              <summary className="cursor-pointer text-h4">Ганц эх баримттай төсөл ({thin.length})</summary>
+              <ul className="m-0 mt-3 grid list-none gap-2 p-0 md:grid-cols-2">
+                {thin.map((p) => (
+                  <li key={p.id} className="border-t border-line pt-2">
+                    <Link href={`/tusul/${p.slug}`} className="break-words">
+                      {p.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }

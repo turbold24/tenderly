@@ -73,6 +73,16 @@ export const EVALUATION_STATUS: Record<EvaluationStatus, string> = {
 export const NETWORK_ORGANIZER_NOTE =
   "«РД …» гэж нэрлэсэн компани болон хуудасгүй тендер нь tender.gov.mn-ийн урилгын нэгдсэн жагсаалтаас (хакатоны зохион байгуулагчийн өгсөн файл) орсон. Тэнд оролцогчийн нэр байхгүй, зөвхөн регистрийн дугаар бий. Tenderly эдгээрийг эх баримтаар нь шалгаагүй бөгөөд дохио, нийт дүн, жагсаалтад оруулаагүй.";
 
+/** What kind of document a source is, as the evidence graph names it. */
+export const DOC_TYPE_LABELS = {
+  BUDGET_RESOLUTION: "Төсвийн тогтоол",
+  TENDER_NOTICE: "Тендерийн урилга",
+  TENDER_RESULT: "Тендерийн үр дүн",
+  CONTRACT: "Гэрээ",
+  PROGRESS_REPORT: "Явцын тайлан",
+  OTHER: "Бусад баримт",
+} as const;
+
 export const DISCLAIMER = "Энэ нь зөрчлийн нотолгоо биш, шалгах шаардлагатай үзүүлэлт.";
 export const UNVERIFIED_BASIS = "Баталгаажаагүй өгөгдөл дээр суурилсан";
 
