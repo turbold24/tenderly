@@ -11,3 +11,4 @@ src/generated/
 *.tsbuildinfo
 .idea/
 next-env.d.ts
+.vercel
