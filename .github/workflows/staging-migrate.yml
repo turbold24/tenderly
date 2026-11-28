@@ -1,0 +1,45 @@
+# Staging database migrations. Every push to `develop` applies
+# prisma/migrations/ to the staging database, so the staging site (Vercel's
+# deployment of `develop`) never runs code ahead of its schema.
+#
+# Production is not touched here: its migrations are still applied by hand
+# before `develop` is merged into `main` (README, "Staging").
+#
+# Secret it needs (Settings → Secrets and variables → Actions):
+#   STAGING_DATABASE_URL   the staging database's direct (non-pooled) string
+name: Migrate the staging database
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+# Shared with the sync workflow: a migration must not run during an import.
+concurrency:
+  group: sync-data
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+    steps:
+      - name: Require the staging database
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The STAGING_DATABASE_URL secret is not set."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:deploy

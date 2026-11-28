@@ -5,6 +5,7 @@
 #   GOOGLE_SHEET_ID               the id in the sheet's URL
 #   GOOGLE_SERVICE_ACCOUNT_JSON   the service account's JSON key (or its base64)
 #   DATABASE_URL                  the production database
+#   STAGING_DATABASE_URL          the staging database (target: staging)
 name: Sync data from Google Sheet
 
 on:
@@ -15,6 +16,11 @@ on:
         type: choice
         options: [publish, check]
         default: publish
+      target:
+        description: "which site's database: production (main) or staging (develop)"
+        type: choice
+        options: [production, staging]
+        default: production
 
 # Two imports must never run at once: each replaces all data.
 concurrency:
@@ -32,8 +38,26 @@ jobs:
       NODE_ENV: production
       GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
       GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
+      # The database is chosen by name and never falls back: a staging run
+      # with no staging secret must fail, not write to production.
+      - name: Choose the database
+        env:
+          TARGET: ${{ inputs.target }}
+          PRODUCTION_URL: ${{ secrets.DATABASE_URL }}
+          STAGING_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          case "$TARGET" in
+            production) url="$PRODUCTION_URL"; secret=DATABASE_URL ;;
+            staging) url="$STAGING_URL"; secret=STAGING_DATABASE_URL ;;
+            *) echo "::error::Unknown target '$TARGET'."; exit 1 ;;
+          esac
+          if [ -z "$url" ]; then
+            echo "::error::The $secret secret is not set."
+            exit 1
+          fi
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "Target: $TARGET"
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
