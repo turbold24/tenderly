@@ -183,6 +183,24 @@ export const getNetworkRows = cache(async () => {
   return { tenders, blacklist };
 });
 
+/**
+ * Every project with its fired signals: the rows the signal clusters graph is
+ * built from (lib/data/signal-clusters.ts). A project with none still comes
+ * back, so the graph can say how many it leaves out.
+ */
+export const getSignalClusterRows = cache(async (districtCode?: string) =>
+  getPrisma().project.findMany({
+    where: inDistrict(districtCode),
+    orderBy: { id: "asc" },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      signals: { where: { status: "FIRED" }, orderBy: { ruleId: "asc" }, select: { ruleId: true, category: true, status: true } },
+    },
+  }),
+);
+
 /** The rows the data-coverage page counts (lib/data/coverage.ts). REJECTED rows are left out, as everywhere. */
 export const getCoverageRows = cache(async (districtCode?: string) => {
   const prisma = getPrisma();

@@ -5,12 +5,18 @@
  *
  * Every number on the page is read from config.ts and catalogue.ts, so the
  * page cannot drift from the rules the import actually runs.
+ *
+ * Under the principles, the signal clusters graph shows which signals fired
+ * together, on every project of the city: the page has no district version.
  */
 import { DataTabs } from "@/components/data-tabs";
 import { Link } from "@/components/link";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { card } from "@/components/card";
+import { SignalClusters } from "@/components/signal-clusters";
 import { cx } from "@/lib/cx";
+import { getSignalClusterRows } from "@/lib/data/queries";
+import { buildSignalClusters } from "@/lib/data/signal-clusters";
 import { DISCLAIMER } from "@/lib/labels";
 import { INDICATOR_CATALOGUE, type IndicatorState } from "@/lib/signals/catalogue";
 import {
@@ -59,7 +65,9 @@ function percent(n: number): string {
   return `${Math.round(n * 100)}%`;
 }
 
-export function RiskIndexPage() {
+export async function RiskIndexPage() {
+  const clusters = buildSignalClusters(await getSignalClusterRows());
+  const hubs = clusters.rules.filter((r) => r.hub);
   const live = INDICATOR_CATALOGUE.filter((e) => e.state === "live");
   const critical = INDICATOR_CATALOGUE.filter((e) => e.critical);
   const criticalLive = critical.filter((e) => e.state === "live");
@@ -94,6 +102,27 @@ export function RiskIndexPage() {
           ))}
         </ul>
       </section>
+
+      {clusters.projects.length > 0 ? (
+        <SignalClusters data={clusters} heading="Хамт илэрдэг дохио">
+          <p className="m-0">
+            Дугуй бүр нэг төсөл, ромб бүр дохионы нэг дүрэм. Төслийг түүнд илэрсэн дохио бүртэй шугамаар холбосон тул
+            ижил дохионууд илэрсэн төслүүд нэг дор бөөгнөрнө. {DISCLAIMER}
+          </p>
+          <p className="m-0">
+            Зөвхөн «Илэрсэн» дохиог зурсан.{" "}
+            {clusters.withoutFired > 0 ? `Нэг ч дохио илрээгүй ${clusters.withoutFired} төсөл зурагт ороогүй. ` : ""}
+            {clusters.sharing > 0 ? `${clusters.sharing} төсөл өөр нэг төсөлтэй хоёр ба түүнээс олон ижил дохиотой.` : ""}
+          </p>
+          {hubs.length > 0 ? (
+            <p className="m-0">
+              {hubs.map((r) => `«${r.name}» дохио ${r.projectCount} төсөлд илэрсэн`).join("; ")}. Шугамыг нь зурвал бусад
+              холбоог дарах тул зураагүй: ромб дээр нь заахад төслүүд нь тодорно. Өөр дохиогүй төслүүд түүний эргэн тойронд
+              байна.
+            </p>
+          ) : null}
+        </SignalClusters>
+      ) : null}
 
       <section className={card("grid gap-4")} aria-labelledby="formula">
         <h2 id="formula" className="m-0 text-h2">
