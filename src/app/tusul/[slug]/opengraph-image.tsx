@@ -13,7 +13,7 @@ import { LOGO_NAME_PATH, LOGO_STOP_PATH, LOGO_VIEW_BOX } from "@/components/logo
 import { projectTrailSteps } from "@/components/timeline";
 import type { SearchStatus } from "@/generated/prisma/enums";
 import { getProjectPage } from "@/lib/data/queries";
-import { getDistrict } from "@/lib/districts";
+import { getUnit, unitLabel } from "@/lib/districts";
 import { AMOUNT_SCOPE } from "@/lib/labels";
 import { TRAIL_FOUND_LABEL, shareFacts } from "@/lib/share";
 import { STATES } from "@/lib/states";
@@ -98,7 +98,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const { project } = data;
   const steps = projectTrailSteps(project).map((s) => s.state);
   const facts = shareFacts(project.budgetLines, steps);
-  const district = getDistrict(project.districtCode);
+  const district = getUnit(project.districtCode);
   const [medium, bold] = await fonts;
   // Up to three lines; a long name is set smaller so it still fits them.
   const name = project.name.length > 90 ? { fontSize: 44, lineHeight: "56px" } : { fontSize: 54, lineHeight: "66px" };
@@ -124,7 +124,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             <path d={LOGO_STOP_PATH} fill={C.brand} />
           </svg>
           <div style={{ fontSize: 26, lineHeight: "34px", color: C.muted }}>
-            {`${district ? `${district.name} дүүрэг · ` : ""}${project.fiscalYear} он`}
+            {`${district ? `${unitLabel(district)} · ` : ""}${project.fiscalYear} он`}
           </div>
         </div>
 

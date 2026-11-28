@@ -18,10 +18,11 @@ import { cx } from "@/lib/cx";
 import { formatMnt, formatMntCompactParts } from "@/lib/format";
 import { CITY_PATH } from "@/lib/provinces";
 
-export function HomeHeroPhoto({ aimagCount, districtNames, projectCount, supplierCount, incompleteCount, listedCount, total }: HomeHeroProps) {
+export function HomeHeroPhoto({ aimagCount, districtNames, aimagsWithData, projectCount, supplierCount, incompleteCount, listedCount, total }: HomeHeroProps) {
   const figure = total ? formatMntCompactParts(total.amountMnt) : null;
   // Where the total comes from: the one district by name, otherwise how many districts.
-  const scope = districtNames.length === 1 ? `${districtNames[0]} дүүрэг` : districtNames.length > 1 ? `${districtNames.length} дүүрэг` : null;
+  const districtScope = districtNames.length === 1 ? `${districtNames[0]} дүүрэг` : districtNames.length > 1 ? `${districtNames.length} дүүрэг` : null;
+  const scope = [districtScope, aimagsWithData > 0 ? `${aimagsWithData} аймаг` : null].filter(Boolean).join(", ") || null;
 
   return (
     <>
@@ -34,10 +35,13 @@ export function HomeHeroPhoto({ aimagCount, districtNames, projectCount, supplie
             <h1 className="m-0 text-h1 text-balance sm:text-display lg:text-display-lg xl:text-display-xl">
               Төсвийн мөнгө <span className="text-brand">хаана хүрч</span> байна вэ?
             </h1>
-            {/* The site holds district projects of the capital only: the text promises no national breakdown. */}
+            {/* Says what is in the data: the capital's districts, and aimags once any has projects. */}
             <p className="m-0 max-w-prose text-fg-muted sm:text-lead">
               Таны амьдарч буй дүүрэгт ямар төсөл хэрэгжиж, төсвийн мөнгө хэрхэн зарцуулагдаж буйг Tenderly эх баримттай
-              нь нэг дороос харуулна. Одоогоор Улаанбаатарын дүүргийн төслүүд орсон; бусад орон нутгийг шат дараатай нэмнэ.
+              нь нэг дороос харуулна.{" "}
+              {aimagsWithData > 0
+                ? `Одоогоор Улаанбаатарын дүүргүүд, ${aimagsWithData} аймгийн төслүүд орсон.`
+                : "Одоогоор Улаанбаатарын дүүргийн төслүүд орсон; бусад орон нутгийг шат дараатай нэмнэ."}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

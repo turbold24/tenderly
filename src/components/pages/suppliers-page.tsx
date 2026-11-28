@@ -6,7 +6,7 @@ import { type SupplierItem, SupplierBrowser } from "@/components/supplier-browse
 import { getBidNetwork } from "@/lib/data/network";
 import { getSupplierRows, scopeOf } from "@/lib/data/queries";
 import { type Supplier, buildSuppliers } from "@/lib/data/suppliers";
-import { type District, scopeLabel } from "@/lib/districts";
+import { type District, scopeLabel, unitGenitive } from "@/lib/districts";
 import { DISCLAIMER, NETWORK_ORGANIZER_NOTE } from "@/lib/labels";
 
 /** Tenths of a percent of `whole`, from whole tögrög. */
@@ -51,7 +51,7 @@ export async function SuppliersPage({ district }: { district?: District }) {
     <div className="grid gap-6">
       <PageHead scope={scopeLabel(district)} title="Нийлүүлэгчид">
         <p className="m-0 max-w-prose">
-          {district ? `${district.name} дүүргийн төслүүдийн` : "Tenderly-д бүртгэгдсэн"} гэрээ, үнийн саналд нэр нь гарсан компаниуд. Компани бүрийн хуудсанд авсан гэрээ, оролцсон
+          {district ? `${unitGenitive(district)} төслүүдийн` : "Tenderly-д бүртгэгдсэн"} гэрээ, үнийн саналд нэр нь гарсан компаниуд. Компани бүрийн хуудсанд авсан гэрээ, оролцсон
           тендерийг эх сурвалжтай нь харуулна.
         </p>
         <p className="m-0 text-small text-fg-muted">

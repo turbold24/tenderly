@@ -14,7 +14,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DISTRICT_PARAM } from "@/lib/article-list";
 import { cx } from "@/lib/cx";
-import { type District, districtFromPath, districtPath, scopePath } from "@/lib/districts";
+import { type District, districtFromPath, districtPath, scopePath, unitLabel } from "@/lib/districts";
 import { Button } from "./button";
 import { SiteSearch } from "./site-search";
 
@@ -38,7 +38,7 @@ function navItems(district: District | undefined): { projects: NavItem; items: N
   return {
     projects: { href: to("/tusul"), label: "Төслүүд" },
     items: [
-      ...(district ? [{ href: districtPath(district), label: `${district.name} дүүрэг`, exact: true }] : []),
+      ...(district ? [{ href: districtPath(district), label: unitLabel(district), exact: true }] : []),
       { href: to("/niiluulegch"), label: "Нийлүүлэгчид" },
       { href: district ? `/posts?${DISTRICT_PARAM}=${district.slug}` : "/posts", label: "Нийтлэл" },
       district

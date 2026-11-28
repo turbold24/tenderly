@@ -13,7 +13,7 @@ import { egoNetwork, supplierNodeId } from "@/lib/data/bid-network";
 import { getBidNetwork } from "@/lib/data/network";
 import { getLatestImportRun, getSupplierRows } from "@/lib/data/queries";
 import { type Supplier, type SupplierBid, buildSuppliers, supplierSources } from "@/lib/data/suppliers";
-import { getDistrict } from "@/lib/districts";
+import { getUnit, unitLabel } from "@/lib/districts";
 import { formatDate, formatPercent } from "@/lib/format";
 import { EVALUATION_STATUS, MISSING, NO_REGISTER, NETWORK_ORGANIZER_NOTE, NO_REGISTER_SHORT, REGISTER_BY_NAME, REGISTER_BY_NAME_SHORT } from "@/lib/labels";
 
@@ -52,7 +52,7 @@ export default async function SupplierPage({ params }: Props) {
   const share = totalMnt === 0n ? 0 : Number((supplier.contractAmountMnt * 1000n) / totalMnt) / 10;
   const districts = [
     ...new Set([...supplier.contracts.map((c) => c.project.districtCode), ...supplier.bids.map((b) => b.tender.project.districtCode)]),
-  ].flatMap((code) => getDistrict(code) ?? []);
+  ].flatMap((code) => getUnit(code) ?? []);
   const CHIP = "rounded-md bg-surface-muted px-2 py-1";
   // Its neighbourhood in the country-wide network; drawn only when there is someone or something beside it.
   const focus = supplierNodeId(supplier);
@@ -71,7 +71,7 @@ export default async function SupplierPage({ params }: Props) {
           <li className="rounded-md bg-brand-soft px-2 py-1 text-link">{hasContract ? "Гэрээтэй" : "Зөвхөн үнийн санал"}</li>
           {districts.map((d) => (
             <li key={d.code} className={CHIP}>
-              {d.name} дүүрэг
+              {unitLabel(d)}
             </li>
           ))}
           <li className={CHIP}>
