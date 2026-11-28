@@ -1,0 +1,62 @@
+# Database migrations. A push applies prisma/migrations/ to the database of
+# the site that branch deploys to:
+#   develop → the staging database      (STAGING_DATABASE_URL)
+#   main    → the production database   (DATABASE_URL)
+#
+# Vercel builds the same push at the same time and does not wait for this, so
+# for a minute or so the new code can run against the old schema. Migrations
+# must therefore only add (columns, tables); for one that does not, run
+# `pnpm db:deploy` against production by hand before merging (README,
+# "Staging").
+#
+# Secrets it needs (Settings → Secrets and variables → Actions), each the
+# database's direct (non-pooled) string:
+#   STAGING_DATABASE_URL, DATABASE_URL
+name: Migrate the database
+
+on:
+  push:
+    branches: [develop, main]
+  # Run by hand from `develop` or `main`; any other branch is refused.
+  workflow_dispatch:
+
+# Shared with the sync workflow: a migration must not run during an import.
+concurrency:
+  group: sync-data
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The database is chosen by branch and never falls back: a run with its
+      # secret missing must fail, not migrate the other database.
+      - name: Choose the database
+        env:
+          BRANCH: ${{ github.ref_name }}
+          PRODUCTION_URL: ${{ secrets.DATABASE_URL }}
+          STAGING_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          case "$BRANCH" in
+            main) url="$PRODUCTION_URL"; secret=DATABASE_URL; target=production ;;
+            develop) url="$STAGING_URL"; secret=STAGING_DATABASE_URL; target=staging ;;
+            *) echo "::error::Branch '$BRANCH' has no database to migrate."; exit 1 ;;
+          esac
+          if [ -z "$url" ]; then
+            echo "::error::The $secret secret is not set."
+            exit 1
+          fi
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "Target: $target"
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:deploy

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { KHOROO_COUNT, khorooMap, khoroosFromName } from "@/lib/khoroo";
+import { DISTRICTS } from "@/lib/districts";
+import { KHOROO_COUNT, hasKhorooMap, khorooMap, khoroosFromName, outerKhoroos } from "@/lib/khoroo";
 
 describe("khoroo numbers in a project name", () => {
   it("reads the number written before хороо, in every ordinal spelling the annex uses", () => {
@@ -30,7 +31,7 @@ describe("khoroo numbers in a project name", () => {
 });
 
 describe("khoroo map geometry", () => {
-  const map = khorooMap(1000);
+  const map = khorooMap("BZD", 1000);
 
   it("has one closed shape per khoroo, numbered 1 to 43, inside the map", () => {
     expect(KHOROO_COUNT).toBe(43);
@@ -52,8 +53,41 @@ describe("khoroo map geometry", () => {
   });
 
   it("can draw a subset, scaled to the same width", () => {
-    const part = khorooMap(1000, new Set([1, 2, 3]));
+    const part = khorooMap("BZD", 1000, new Set([1, 2, 3]));
     expect(part.shapes.map((s) => s.number)).toEqual([1, 2, 3]);
     expect(Math.max(...part.shapes.map((s) => s.width))).toBeGreaterThan(Math.max(...map.shapes.filter((s) => s.number <= 3).map((s) => s.width)));
+  });
+});
+
+describe("khoroo outlines by district", () => {
+  const mapped = DISTRICTS.filter((d) => hasKhorooMap(d.code));
+
+  it("has Bayanzurkh and Sukhbaatar, and no others yet", () => {
+    expect(mapped.map((d) => d.code)).toEqual(["BZD", "SBD"]);
+    expect(() => khorooMap("CHD", 1000)).toThrow();
+    expect(outerKhoroos("CHD").size).toBe(0);
+  });
+
+  it("has one shape per khoroo of the district, numbered from 1", () => {
+    for (const d of mapped) {
+      expect(khorooMap(d.code, 1000).shapes.map((s) => s.number), d.code).toEqual(Array.from({ length: d.khorooCount }, (_, i) => i + 1));
+    }
+  });
+
+  it("names outer khoroos that exist, and leaves a centre", () => {
+    for (const d of mapped) {
+      const outer = outerKhoroos(d.code);
+      for (const n of outer) expect(n >= 1 && n <= d.khorooCount, `${d.code} ${n}`).toBe(true);
+      expect(outer.size).toBeLessThan(d.khorooCount / 2);
+    }
+  });
+
+  it("draws the centre larger once the outer khoroos are left out", () => {
+    for (const d of mapped) {
+      const outer = outerKhoroos(d.code);
+      const centre = new Set(Array.from({ length: d.khorooCount }, (_, i) => i + 1).filter((n) => !outer.has(n)));
+      const widest = (m: ReturnType<typeof khorooMap>) => Math.max(...m.shapes.filter((s) => centre.has(s.number)).map((s) => s.width));
+      expect(widest(khorooMap(d.code, 1000, centre)), d.code).toBeGreaterThan(widest(khorooMap(d.code, 1000)) * 1.5);
+    }
   });
 });

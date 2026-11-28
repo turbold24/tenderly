@@ -39,7 +39,7 @@ export function KhorooMapSvg({ map, counts, label, fontSize = 15, labelOnly, hre
   onSelect?: (khoroo: number) => void;
 }) {
   return (
-    <svg viewBox={`-4 -4 ${map.width + 8} ${map.height + 8}`} role="img" aria-label={label} className="block h-auto w-full">
+    <svg viewBox={`-4 -4 ${map.width + 8} ${map.height + 8}`} role="img" aria-label={label} className="block h-auto max-h-[640px] w-full">
       {map.shapes.map((s) => {
         const count = counts.get(s.number) ?? 0;
         const step = mapStep(count);

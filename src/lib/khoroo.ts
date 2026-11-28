@@ -9,15 +9,30 @@
  * display aid for the map and the project list's khoroo filter only; no
  * signal or total uses it.
  */
-import boundaries from "./geo/bayanzurkh-khoroos.json";
+import bayanzurkh from "./geo/bayanzurkh-khoroos.json";
+import sukhbaatar from "./geo/sukhbaatar-khoroos.json";
 
-export const KHOROO_COUNT = boundaries.khoroos.length;
+type Boundaries = { khoroos: { number: number; polygons: number[][][][] }[] };
 
-/** The only district whose khoroo outlines are in lib/geo so far. */
-export const MAPPED_DISTRICT = "BZD";
+/**
+ * The districts whose khoroo outlines are in lib/geo, by district code. `outer`
+ * are the khoroos far larger than the rest: leaving them out lets the dense
+ * centre be drawn large. To add a district: its file (lib/geo/README.md says
+ * how it is made) and a line here.
+ */
+const OUTLINES: Record<string, { boundaries: Boundaries; outer: ReadonlySet<number> }> = {
+  BZD: { boundaries: bayanzurkh, outer: new Set([11, 20, 33, 35]) },
+  SBD: { boundaries: sukhbaatar, outer: new Set([15, 16, 17, 18, 19, 20]) },
+};
 
-/** Khoroos far larger than the rest; leaving them out lets the dense centre be drawn large. */
-export const OUTER_KHOROOS: ReadonlySet<number> = new Set([11, 20, 33, 35]);
+/** Bayanzurkh's: what khoroosFromName assumes when it is not told the district's own count. */
+export const KHOROO_COUNT = bayanzurkh.khoroos.length;
+
+/** True when the district's khoroo outlines are in lib/geo. */
+export const hasKhorooMap = (districtCode: string): boolean => districtCode in OUTLINES;
+
+/** The district's khoroos left out of the enlarged centre; empty for a district without outlines. */
+export const outerKhoroos = (districtCode: string): ReadonlySet<number> => OUTLINES[districtCode]?.outer ?? new Set();
 
 /** The khoroo numbers written before "хороо" in a name, ascending, without duplicates. */
 export function khoroosFromName(name: string, khorooCount: number = KHOROO_COUNT): number[] {
@@ -53,10 +68,13 @@ type Point = readonly number[];
  * Projects the outlines to a flat map `width` units wide. Longitude is
  * scaled by cos(latitude) so shapes keep their proportions; at the size of
  * one district that is all the projection needed. `only` limits the map to
- * some khoroos (the enlarged centre).
+ * some khoroos (the enlarged centre). Throws for a district without outlines:
+ * ask hasKhorooMap first.
  */
-export function khorooMap(width: number, only?: ReadonlySet<number>): KhorooMap {
-  const khoroos = boundaries.khoroos.filter((k) => !only || only.has(k.number));
+export function khorooMap(districtCode: string, width: number, only?: ReadonlySet<number>): KhorooMap {
+  const outlines = OUTLINES[districtCode];
+  if (!outlines) throw new Error(`No khoroo outlines for district ${districtCode}`);
+  const khoroos = outlines.boundaries.khoroos.filter((k) => !only || only.has(k.number));
   const points = khoroos.flatMap((k) => k.polygons.flat(2) as unknown as Point[]);
   const lons = points.map((p) => p[0]!);
   const lats = points.map((p) => p[1]!);

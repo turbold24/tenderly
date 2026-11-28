@@ -584,8 +584,9 @@ enabled, share the sheet with its email as **Editor**, and set
 `GOOGLE_SHEET_ID` and `GOOGLE_SERVICE_ACCOUNT_JSON` (see `.env.example`).
 `.github/workflows/sync.yml` runs the same command from the repository's
 Actions tab ("Sync data from Google Sheet" → Run workflow, mode `check` or
-`publish`); it needs those two values and `DATABASE_URL` as repository
-secrets. Exit codes are the import's, plus `4`: the sheet could not be read.
+`publish`; target `production` or `staging`, see "Staging"); it needs those
+two values and `DATABASE_URL` as repository secrets, plus
+`STAGING_DATABASE_URL` for the staging target. Exit codes are the import's, plus `4`: the sheet could not be read.
 `tests/sync.test.ts` covers it against a stand-in for Google; no test calls
 the real API.
 
@@ -885,14 +886,60 @@ and an import with no projects (unless `--allow-empty`).
 `prisma/migrations/` changed, then restart `pnpm start`. Apply migrations
 before starting the new code.
 
-On a host that deploys on every push to `main` (Vercel), nothing applies the
-migrations for you: the build only runs `prisma generate`, and the sync
-workflow only imports. A pull request that adds a migration therefore needs
-`pnpm db:deploy` run against production **before it is merged**, or every
-data page shows "Өгөгдөл ачаалахад алдаа гарлаа" until it is (this happened
-on 2026-11-27). The migrations here only add columns and tables, so applying
-them ahead of the code is safe. Follow with a publish run of the sync so the
-signals are recomputed by the new rules.
+On Vercel the build only runs `prisma generate`; the migrations are applied
+by `.github/workflows/migrate.yml`, on every push to `main` (production) and
+to `develop` (staging). Vercel does not wait for it: the new code can be live
+a minute or so before its migration has finished, and data pages that need
+the new schema show "Өгөгдөл ачаалахад алдаа гарлаа" until it has (a whole
+day of that, with no workflow, on 2026-11-27). The migrations here only add
+columns and tables, so the old code is unaffected. A migration that does more
+than add needs `pnpm db:deploy` run against production by hand **before** the
+release is merged. If the run fails, the Actions tab shows it; fix and re-run
+it there. Follow a release with a publish run of the sync so the signals are
+recomputed by the new rules.
+
+### Staging
+
+Two environments, one Vercel project:
+
+| | Production | Staging |
+| --- | --- | --- |
+| Branch | `main` | `develop` |
+| Vercel | the production deployment | the preview deployment of `develop` (a fixed address, `…-git-develop-….vercel.app`) |
+| Database | `DATABASE_URL` | `STAGING_DATABASE_URL`, a separate database (a Neon branch of production) |
+| Migrations | `.github/workflows/migrate.yml`, on every push to `main` | the same workflow, on every push to `develop` |
+| Data | sync workflow, target `production` | sync workflow, target `staging` |
+
+Work goes feature branch → pull request into `develop` → staging → pull
+request from `develop` into `main`. `develop` is the repository's default
+branch, so new pull requests target it; nothing enforces the flow (branch
+protection needs a paid plan for a private repository).
+
+Setup, once:
+
+1. A staging database: in Neon, a branch of the production database.
+2. In Vercel (Project → Settings → Environment Variables), `DATABASE_URL`
+   for the **Preview** environment set to the staging database's pooled
+   string, and the production value scoped to **Production** only. The
+   other variables (`SANITY_*`, `SUBMIT_FORM_*`) for both; `SITE_URL` for
+   Production only. Give Preview its own `ANTHROPIC_API_KEY` with a low
+   spend limit, or none.
+3. The repository secret `STAGING_DATABASE_URL`: the staging database's
+   direct (non-pooled) string.
+
+Every preview deployment, pull requests included, reads the staging
+database; none reads production. They show a "STAGING" mark in the corner
+(`VERCEL_ENV=preview`, `src/app/layout.tsx`), and Vercel keeps them out of
+search engines. Articles come from the same Sanity dataset on both.
+
+The sync workflow never falls back from one database to the other: a
+staging run without `STAGING_DATABASE_URL` fails. A staging run still
+rewrites the sheet's `Импортын алдаа` tab, since there is one sheet.
+
+Releasing: check the change on staging, merge `develop` into `main` (the
+migrate workflow then updates the production database; see "Updating the
+code" for the minute it takes), check that its run passed, then run the sync
+with target `production` so the signals are recomputed.
 
 ### Backups and access
 
