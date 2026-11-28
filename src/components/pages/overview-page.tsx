@@ -8,7 +8,7 @@ import { STEP_PARAM } from "@/lib/steps";
 import type { SearchStatus } from "@/generated/prisma/enums";
 import { budgetTotals } from "@/lib/budget/effective";
 import { projectListItems } from "@/lib/data/project-items";
-import { getLatestFundingReports, getLatestImportRun, getProjectList, getSupplierRows } from "@/lib/data/queries";
+import { getLatestFundingReports, getLatestImportRun, getProjectList, getSupplierRows, scopeOf } from "@/lib/data/queries";
 import { SIGNAL_PARAM, signalSummary } from "@/lib/data/signal-summary";
 import { buildSuppliers } from "@/lib/data/suppliers";
 import { type District, districtPath } from "@/lib/districts";
@@ -37,9 +37,9 @@ type Ranked = { href: string; name: string; meta: string; amountMnt: bigint };
 /** One district's overview: its totals, the four steps, the fired signals, the khoroo map and the largest projects and suppliers. */
 export async function OverviewPage({ district }: { district: District }) {
   const [projects, supplierRows, fundingReports, importRun] = await Promise.all([
-    getProjectList(district.code),
-    getSupplierRows(district.code),
-    getLatestFundingReports(district.code),
+    getProjectList(scopeOf(district)),
+    getSupplierRows(scopeOf(district)),
+    getLatestFundingReports(scopeOf(district)),
     getLatestImportRun(),
   ]);
   // What each project's latest report says was paid; a report whose amounts cannot be read is left out and counted.
