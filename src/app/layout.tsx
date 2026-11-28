@@ -44,7 +44,7 @@ const isStaging = process.env.VERCEL_ENV === "preview";
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [run, counts] = await Promise.all([getLatestImportRun(), getSiteCounts()]);
+  const [run, counts] = await Promise.all([getLatestImportRun(), getSiteCounts("all")]);
   return (
     // suppressHydrationWarning: the splash script sets data-splash on <html> before React hydrates.
     <html lang="mn" className={manrope.variable} suppressHydrationWarning>

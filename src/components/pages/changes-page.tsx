@@ -3,8 +3,8 @@ import { Badge } from "@/components/badge";
 import { DataTabs } from "@/components/data-tabs";
 import { PageHead } from "@/components/page-head";
 import { type ChangeLine, groupChanges } from "@/lib/data/changes";
-import { getImportChanges, getLatestImportRun } from "@/lib/data/queries";
-import { type District, getDistrict, scopeLabel } from "@/lib/districts";
+import { getImportChanges, getLatestImportRun, scopeOf } from "@/lib/data/queries";
+import { type District, getUnit, scopeLabel } from "@/lib/districts";
 import { formatDate, formatMnt } from "@/lib/format";
 import { DISCLAIMER, WHATS_NEW } from "@/lib/labels";
 import { NO_LEVEL } from "@/lib/import/changes";
@@ -39,7 +39,7 @@ function detail(line: ChangeLine): string | null {
  * rows and signals each import added to what the site showed before it.
  */
 export async function ChangesPage({ district }: { district?: District }) {
-  const [rows, run] = await Promise.all([getImportChanges(district?.code), getLatestImportRun()]);
+  const [rows, run] = await Promise.all([getImportChanges(scopeOf(district)), getLatestImportRun()]);
   const groups = groupChanges(rows);
   const latestUnchanged = run && groups[0]?.importedAt.getTime() !== run.ranAt.getTime();
   const hasSignal = rows.changes.some((c) => c.kind === "SIGNAL_FIRED" || c.kind === "RISK_LEVEL_CHANGED");
@@ -88,7 +88,7 @@ export async function ChangesPage({ district }: { district?: District }) {
                     </h3>
                     <p className="m-0 text-small text-fg-muted">
                       {project.id}
-                      {district ? "" : ` · ${getDistrict(project.districtCode)?.name ?? project.districtCode}`}
+                      {district ? "" : ` · ${getUnit(project.districtCode)?.name ?? project.districtCode}`}
                     </p>
                   </div>
                   <ul className="m-0 grid list-none gap-2 p-0">

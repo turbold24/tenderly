@@ -6,14 +6,15 @@
 import participation from "../../../data/organizer/participation.json";
 import { type BidNetwork, buildBidNetwork } from "./bid-network";
 import { type OrganizerInvitation, invitationOf } from "./organizer";
-import { getNetworkRows, getSupplierRows } from "./queries";
+import { type Scope, getNetworkRows, getSupplierRows, scopeUnit } from "./queries";
 import { buildSuppliers } from "./suppliers";
 
 const INVITATIONS = participation.invitations as OrganizerInvitation[];
 
-export async function getBidNetwork(districtCode?: string): Promise<BidNetwork> {
-  const [all, scoped, rows] = await Promise.all([getSupplierRows(), getSupplierRows(districtCode), getNetworkRows()]);
-  // Signals are city-wide, as on the lists: a supplier carries the same one in every scope.
+export async function getBidNetwork(scope: Scope): Promise<BidNetwork> {
+  const [all, scoped, rows] = await Promise.all([getSupplierRows("all"), getSupplierRows(scope), getNetworkRows()]);
+  const districtCode = scopeUnit(scope);
+  // Signals are country-wide, as on the lists: a supplier carries the same one in every scope.
   const signalOf = new Map(buildSuppliers(all).map((s) => [s.identity.key, s.signal]));
   const suppliers = buildSuppliers(scoped).map((s) => ({ ...s, signal: signalOf.get(s.identity.key) ?? s.signal }));
   return buildBidNetwork(suppliers, {

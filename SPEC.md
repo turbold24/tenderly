@@ -77,7 +77,7 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   REJECTED.
 - **BudgetLine**: projectId, kind (APPROVED | AMENDED),
   amountScope (TOTAL_COST | YEAR_ALLOCATION),
-  budgetLevel (DISTRICT | CAPITAL | STATE), amountMnt, amountUnit, amountText,
+  budgetLevel (DISTRICT | CAPITAL | STATE | AIMAG | SOUM), amountMnt, amountUnit, amountText,
   originalAmountText? (the document's own wording), resolutionNo, decidedAt,
   sourceDocumentId, sourcePage?,
   verificationStatus (VERIFIED | UNVERIFIED | REJECTED)

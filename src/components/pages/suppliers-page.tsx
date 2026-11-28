@@ -4,7 +4,7 @@ import { BidNetwork } from "@/components/bid-network";
 import { PageHead, StatTile, StatTiles } from "@/components/page-head";
 import { type SupplierItem, SupplierBrowser } from "@/components/supplier-browser";
 import { getBidNetwork } from "@/lib/data/network";
-import { getSupplierRows } from "@/lib/data/queries";
+import { getSupplierRows, scopeOf } from "@/lib/data/queries";
 import { type Supplier, buildSuppliers } from "@/lib/data/suppliers";
 import { type District, scopeLabel } from "@/lib/districts";
 import { DISCLAIMER, NETWORK_ORGANIZER_NOTE } from "@/lib/labels";
@@ -16,17 +16,15 @@ function shareOf(part: bigint, whole: bigint): number {
 
 /**
  * The suppliers of one district, or of the whole city. Amounts, counts and
- * shares are those of the scope. The signal is always the city-wide one, so
+ * shares are those of the scope. The signal is always the country-wide one, so
  * a supplier carries the same signal here as on its own page.
  */
 export async function SuppliersPage({ district }: { district?: District }) {
   // Largest contract total first (buildSuppliers), so the contracted ones lead.
-  const all = buildSuppliers(await getSupplierRows());
-  const signalOf = new Map(all.map((s) => [s.identity.key, s.signal]));
-  const suppliers = district
-    ? buildSuppliers(await getSupplierRows(district.code)).map((s) => ({ ...s, signal: signalOf.get(s.identity.key) ?? s.signal }))
-    : all;
-  const network = await getBidNetwork(district?.code);
+  const scope = scopeOf(district);
+  const signalOf = new Map(buildSuppliers(await getSupplierRows("all")).map((s) => [s.identity.key, s.signal]));
+  const suppliers = buildSuppliers(await getSupplierRows(scope)).map((s) => ({ ...s, signal: signalOf.get(s.identity.key) ?? s.signal }));
+  const network = await getBidNetwork(scope);
   const contracted = suppliers.filter((s) => s.contracts.length > 0);
   const biddersOnly = suppliers.filter((s) => s.contracts.length === 0);
   const fired = suppliers.filter((s) => s.signal.status === "FIRED").length;

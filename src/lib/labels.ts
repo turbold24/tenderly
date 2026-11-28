@@ -36,6 +36,8 @@ export const BUDGET_LEVEL: Record<BudgetLevel, string> = {
   DISTRICT: "Дүүргийн төсөв",
   CAPITAL: "Нийслэлийн төсөв",
   STATE: "Улсын төсөв",
+  AIMAG: "Аймгийн төсөв",
+  SOUM: "Сумын төсөв",
 };
 
 export const TENDER_STATUS: Record<TenderStatus, string> = {

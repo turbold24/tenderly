@@ -26,7 +26,7 @@ const CHIP =
 
 /** The capital's overview, one level under the national home: the nine districts, the largest projects, how a project's money is followed and the latest articles. */
 export default async function UlaanbaatarPage() {
-  const [projects, counts, articles] = await Promise.all([getProjectList(), getSiteCounts(), getLatestArticles(3)]);
+  const [projects, counts, articles] = await Promise.all([getProjectList("capital"), getSiteCounts("capital"), getLatestArticles(3)]);
   const summaries = districtSummaries(projects);
   const { items } = projectListItems(projects);
   const active = summaries.filter((s) => s.projectCount > 0);

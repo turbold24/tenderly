@@ -5,7 +5,7 @@
 import type { KhorooOption, ProjectListItem } from "@/components/project-list";
 import type { SignalCategory } from "@/generated/prisma/enums";
 import { resolveBudgets } from "@/lib/budget/effective";
-import { getDistrict } from "@/lib/districts";
+import { getUnit } from "@/lib/districts";
 import { khoroosFromName } from "@/lib/khoroo";
 import { categoryFromName } from "@/lib/project-category";
 import { AMOUNT_SCOPE, BUDGET_LEVEL, UNKNOWN_ADMIN_UNIT } from "@/lib/labels";
@@ -20,7 +20,7 @@ export function projectListItems(projects: ProjectRows) {
   const items: ProjectListItem[] = resolved.map(({ project: p, budgets }) => {
     const totalCost = budgets.filter((b) => b.scope === "TOTAL_COST");
     const headline = totalCost[0];
-    const district = getDistrict(p.districtCode);
+    const district = getUnit(p.districtCode);
     const fired = new Set<SignalCategory>(p.signals.map((s) => s.category));
     return {
       slug: p.slug,

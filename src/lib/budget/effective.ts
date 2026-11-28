@@ -34,7 +34,8 @@ export type BudgetResolution<T extends BudgetLineInput> = {
 };
 
 const SCOPES: AmountScope[] = ["TOTAL_COST", "YEAR_ALLOCATION"];
-const LEVELS: BudgetLevel[] = ["DISTRICT", "CAPITAL", "STATE"];
+/** In the order the totals are listed: the local budgets first, the state's last. */
+const LEVELS: BudgetLevel[] = ["DISTRICT", "CAPITAL", "SOUM", "AIMAG", "STATE"];
 
 export function resolveBudgets<T extends BudgetLineInput>(allLines: T[]): BudgetResolution<T>[] {
   const lines = allLines

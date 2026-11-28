@@ -10,9 +10,9 @@
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { projectExport } from "@/lib/data/export";
-import { getCoverageRows, getLatestImportRun, getProjectList, getProjectPage, getSearchRows, getSupplierRows } from "@/lib/data/queries";
+import { type Scope, getCoverageRows, getLatestImportRun, getProjectList, getProjectPage, getSearchRows, getSupplierRows } from "@/lib/data/queries";
 import { buildSuppliers } from "@/lib/data/suppliers";
-import { DISTRICT_CODES, getDistrict } from "@/lib/districts";
+import { DISTRICT_CODES, getDistrict, getUnit } from "@/lib/districts";
 import { formatDate } from "@/lib/format";
 import { buildSearchIndex } from "@/lib/search";
 import { RULES } from "@/lib/signals/rules";
@@ -55,12 +55,13 @@ export function chatTools({ onStatus, onSources }: ToolHooks) {
     }
   };
 
-  /** Suppliers of a scope, each carrying the city-wide signal, as on the supplier pages. */
+  /** No code is the whole city, as the tools' descriptions say. */
+  const scopeFor = (code?: string): Scope => (code ? `unit:${code}` : "capital");
+
+  /** Suppliers of a scope, each carrying the country-wide signal, as on the supplier pages. */
   const suppliersOf = async (code?: string) => {
-    const all = buildSuppliers(await getSupplierRows());
-    if (!code) return all;
-    const signalOf = new Map(all.map((s) => [s.identity.key, s.signal]));
-    return buildSuppliers(await getSupplierRows(code)).map((s) => ({ ...s, signal: signalOf.get(s.identity.key) ?? s.signal }));
+    const signalOf = new Map(buildSuppliers(await getSupplierRows("all")).map((s) => [s.identity.key, s.signal]));
+    return buildSuppliers(await getSupplierRows(scopeFor(code))).map((s) => ({ ...s, signal: signalOf.get(s.identity.key) ?? s.signal }));
   };
 
   return [
@@ -71,9 +72,9 @@ export function chatTools({ onStatus, onSources }: ToolHooks) {
       inputSchema: z.object({ query: z.string().min(2).max(100).describe("Words of the name, or the ID or code, in Mongolian Cyrillic as written on the site.") }),
       run: ({ query }) =>
         lookup("Нэрээр хайж байна", async () => {
-          const [rows, supplierRows] = await Promise.all([getSearchRows(), getSupplierRows()]);
+          const [rows, supplierRows] = await Promise.all([getSearchRows(), getSupplierRows("all")]);
           const entries = buildSearchIndex({
-            projects: rows.projects.map((p) => ({ slug: p.slug, id: p.id, name: p.name, districtName: getDistrict(p.districtCode)?.name ?? null })),
+            projects: rows.projects.map((p) => ({ slug: p.slug, id: p.id, name: p.name, districtName: getUnit(p.districtCode)?.name ?? null })),
             suppliers: buildSuppliers(supplierRows).map((s) => ({ slug: s.identity.slug, names: s.names, register: s.identity.register })),
             tenders: rows.tenders,
           });
@@ -108,7 +109,7 @@ export function chatTools({ onStatus, onSources }: ToolHooks) {
         limit,
       }),
       run: ({ districtCode: code, ...args }) =>
-        lookup("Төслүүдийг шүүж байна", async () => projectsAnswer(await getProjectList(code), args, code ? getDistrict(code) : undefined)),
+        lookup("Төслүүдийг шүүж байна", async () => projectsAnswer(await getProjectList(scopeFor(code)), args, code ? getDistrict(code) : undefined)),
     }),
 
     betaZodTool({
@@ -159,7 +160,7 @@ export function chatTools({ onStatus, onSources }: ToolHooks) {
       inputSchema: z.object({ districtCode }),
       run: ({ districtCode: code }) =>
         lookup("Нэгдсэн тоог гаргаж байна", async () => {
-          const [rows, coverageRows] = await Promise.all([getProjectList(code), getCoverageRows(code)]);
+          const [rows, coverageRows] = await Promise.all([getProjectList(scopeFor(code)), getCoverageRows(scopeFor(code))]);
           return overviewAnswer(rows, coverageRows, code ? getDistrict(code) : undefined);
         }),
     }),

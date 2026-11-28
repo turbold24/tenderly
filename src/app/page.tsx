@@ -25,7 +25,7 @@ const HOW = [
 
 /** The national home: what the site is, the map of the 21 aimags and the capital, the largest projects and the latest articles. */
 export default async function HomePage() {
-  const [projects, supplierRows, articles] = await Promise.all([getProjectList(), getSupplierRows(), getLatestArticles(3)]);
+  const [projects, supplierRows, articles] = await Promise.all([getProjectList("capital"), getSupplierRows("all"), getLatestArticles(3)]);
   const { resolved, items } = projectListItems(projects);
   const activeDistricts = districtSummaries(projects).filter((s) => s.projectCount > 0);
   // Every district on the site is in the capital, so every project is the capital's.
