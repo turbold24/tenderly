@@ -886,15 +886,17 @@ and an import with no projects (unless `--allow-empty`).
 `prisma/migrations/` changed, then restart `pnpm start`. Apply migrations
 before starting the new code.
 
-On a host that deploys on every push to `main` (Vercel), nothing applies the
-migrations to production for you: the build only runs `prisma generate`, and
-the sync workflow only imports. A release (a pull request from `develop` into
-`main`, see "Staging") that adds a migration therefore needs
-`pnpm db:deploy` run against production **before it is merged**, or every
-data page shows "Өгөгдөл ачаалахад алдаа гарлаа" until it is (this happened
-on 2026-11-27). The migrations here only add columns and tables, so applying
-them ahead of the code is safe. Follow with a publish run of the sync so the
-signals are recomputed by the new rules.
+On Vercel the build only runs `prisma generate`; the migrations are applied
+by `.github/workflows/migrate.yml`, on every push to `main` (production) and
+to `develop` (staging). Vercel does not wait for it: the new code can be live
+a minute or so before its migration has finished, and data pages that need
+the new schema show "Өгөгдөл ачаалахад алдаа гарлаа" until it has (a whole
+day of that, with no workflow, on 2026-11-27). The migrations here only add
+columns and tables, so the old code is unaffected. A migration that does more
+than add needs `pnpm db:deploy` run against production by hand **before** the
+release is merged. If the run fails, the Actions tab shows it; fix and re-run
+it there. Follow a release with a publish run of the sync so the signals are
+recomputed by the new rules.
 
 ### Staging
 
@@ -905,7 +907,7 @@ Two environments, one Vercel project:
 | Branch | `main` | `develop` |
 | Vercel | the production deployment | the preview deployment of `develop` (a fixed address, `…-git-develop-….vercel.app`) |
 | Database | `DATABASE_URL` | `STAGING_DATABASE_URL`, a separate database (a Neon branch of production) |
-| Migrations | by hand, before the release is merged | `.github/workflows/staging-migrate.yml`, on every push to `develop` |
+| Migrations | `.github/workflows/migrate.yml`, on every push to `main` | the same workflow, on every push to `develop` |
 | Data | sync workflow, target `production` | sync workflow, target `staging` |
 
 Work goes feature branch → pull request into `develop` → staging → pull
@@ -934,9 +936,10 @@ The sync workflow never falls back from one database to the other: a
 staging run without `STAGING_DATABASE_URL` fails. A staging run still
 rewrites the sheet's `Импортын алдаа` tab, since there is one sheet.
 
-Releasing: check the change on staging, run `pnpm db:deploy` against
-production if `prisma/migrations/` changed, merge `develop` into `main`,
-then run the sync with target `production` so the signals are recomputed.
+Releasing: check the change on staging, merge `develop` into `main` (the
+migrate workflow then updates the production database; see "Updating the
+code" for the minute it takes), check that its run passed, then run the sync
+with target `production` so the signals are recomputed.
 
 ### Backups and access
 
