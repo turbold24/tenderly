@@ -11,8 +11,8 @@ import { type InquirySubject, buildInquiry } from "@/lib/signals/inquiry";
 import { describeSignal, signalSourceIds } from "@/lib/signals/messages";
 import type { Json } from "@/lib/signals/types";
 import { Badge, BadgeList } from "./badge";
+import { DocumentLinks } from "./document-links";
 import { InquiryBox } from "./inquiry-box";
-import { Link } from "./link";
 import { card } from "./card";
 
 /** A stored project signal, or one computed for a page (the supplier's repeat-winner). */
@@ -44,6 +44,9 @@ export function SignalCard({ signal, sources, context }: { signal: Signal; sourc
           asOf: context.asOf,
         })
       : null;
+  // A document already linked in the unverified note is not listed again.
+  const noted = new Set(signal.basedOnUnverified ? signal.unverifiedSourceIds : []);
+  const listedSourceIds = sourceIds.filter((id) => !noted.has(id));
   const badges = signal.status === "FIRED" ? [signal.category, signal.status] : [signal.status];
   return (
     <article
@@ -69,32 +72,14 @@ export function SignalCard({ signal, sources, context }: { signal: Signal; sourc
           </span>
         </p>
       ) : null}
-      {sourceIds.length > 0 ? (
+      {listedSourceIds.length > 0 ? (
         <ul className="m-0 flex list-none flex-wrap gap-x-4 p-0 text-small">
           <li>
-            Эх сурвалж: <DocumentLinks ids={sourceIds} sources={sources} />
+            Эх сурвалж: <DocumentLinks ids={listedSourceIds} sources={sources} />
           </li>
         </ul>
       ) : null}
       {inquiry ? <InquiryBox text={inquiry} /> : null}
     </article>
   );
-}
-
-function DocumentLinks({ ids, sources }: { ids: string[]; sources: Sources }) {
-  return ids.map((id, i) => {
-    const doc = sources.get(id);
-    return (
-      <span key={id}>
-        {i > 0 ? "; " : null}
-        {doc ? (
-          <Link href={doc.url} external>
-            {doc.title}
-          </Link>
-        ) : (
-          id
-        )}
-      </span>
-    );
-  });
 }
