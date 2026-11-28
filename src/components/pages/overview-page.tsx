@@ -1,4 +1,5 @@
 import { Amount } from "@/components/amount";
+import { Badge } from "@/components/badge";
 import { buttonLinkClass } from "@/components/button";
 import { card } from "@/components/card";
 import { KhorooMapLegend, KhorooMapSvg } from "@/components/khoroo-map";
@@ -8,13 +9,15 @@ import type { SearchStatus } from "@/generated/prisma/enums";
 import { budgetTotals } from "@/lib/budget/effective";
 import { projectListItems } from "@/lib/data/project-items";
 import { getLatestFundingReports, getLatestImportRun, getProjectList, getSupplierRows } from "@/lib/data/queries";
+import { SIGNAL_PARAM, signalSummary } from "@/lib/data/signal-summary";
 import { buildSuppliers } from "@/lib/data/suppliers";
 import { type District, districtPath } from "@/lib/districts";
 import { formatDate } from "@/lib/format";
 import { fundingAmounts } from "@/lib/funding";
 import { hasKhorooMap, khorooMap, khoroosFromName, outerKhoroos } from "@/lib/khoroo";
-import { AMOUNT_SCOPE, BUDGET_LEVEL, DISCLAIMER, STEP_LABELS } from "@/lib/labels";
+import { AMOUNT_SCOPE, BUDGET_LEVEL, DISCLAIMER, STEP_LABELS, UNVERIFIED_BASIS } from "@/lib/labels";
 import { CATEGORY_PARAM, PROJECT_CATEGORIES } from "@/lib/project-category";
+import { RULE_TITLES } from "@/lib/signals/messages";
 import { SEARCH_STATES, STATES } from "@/lib/states";
 import { NO_INFO, STEPS, type StepKey } from "@/lib/steps";
 import { cx } from "@/lib/cx";
@@ -31,7 +34,7 @@ const CARD_LINK =
 
 type Ranked = { href: string; name: string; meta: string; amountMnt: bigint };
 
-/** One district's overview: its totals, the four steps, the khoroo map and the largest projects and suppliers. */
+/** One district's overview: its totals, the four steps, the fired signals, the khoroo map and the largest projects and suppliers. */
 export async function OverviewPage({ district }: { district: District }) {
   const [projects, supplierRows, fundingReports, importRun] = await Promise.all([
     getProjectList(district.code),
@@ -52,6 +55,7 @@ export async function OverviewPage({ district }: { district: District }) {
   const totals = budgetTotals(resolved.map((r) => r.budgets), "TOTAL_COST");
   const withoutTotalCost = resolved.filter((r) => !r.budgets.some((b) => b.scope === "TOTAL_COST")).length;
   const withAttention = projects.filter((p) => p.signals.some((s) => s.category === "ATTENTION")).length;
+  const signals = signalSummary(projects);
   // Every non-rejected contract, as on the suppliers page.
   const contractTotal = supplierRows.contracts.reduce((sum, c) => sum + c.amountMnt, 0n);
 
@@ -237,6 +241,52 @@ export async function OverviewPage({ district }: { district: District }) {
             );
           })}
         </ol>
+      </section>
+
+      <section aria-labelledby="signals" className="grid gap-4">
+        <SectionHead id="signals" title="Илэрсэн дохио">
+          Дор хаяж нэг дохио илэрсэн төсөл: {signals.projectCount} / {projects.length}. {DISCLAIMER} Дохио бүр хэдэн
+          төсөлд илэрснийг харуулав; дохион дээр дарж тэр төслүүдийг үзнэ үү.
+        </SectionHead>
+        <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
+          {signals.groups.map((group) => (
+            <div key={group.category} className="grid gap-3">
+              <h3 className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-h4">
+                <Badge state={group.category} />
+                <span className="text-small font-normal text-fg-muted tabular-nums">{group.projectCount} төсөлд илэрсэн</span>
+              </h3>
+              {group.rows.length === 0 ? (
+                <p className={card("m-0 text-small text-fg-muted")}>Энэ ангиллын дохио илрээгүй.</p>
+              ) : (
+                <ol className={card("m-0 grid list-none gap-4")}>
+                  {group.rows.map((row, i) => (
+                    <li key={row.ruleId} className="relative grid gap-1.5 border-t border-line pt-4 first:border-t-0 first:pt-0">
+                      <div className="flex items-baseline justify-between gap-4">
+                        <NextLink
+                          href={`${to("/tusul")}?${SIGNAL_PARAM}=${row.ruleId}`}
+                          className={cx(CARD_LINK, "min-w-0 break-words font-semibold after:rounded-none")}
+                        >
+                          {RULE_TITLES[row.ruleId] ?? row.ruleId}
+                        </NextLink>
+                        <span className="shrink-0 text-right tabular-nums">
+                          <span className="font-semibold">{row.projectCount}</span>{" "}
+                          <span className="text-small text-fg-muted">төсөл</span>
+                        </span>
+                      </div>
+                      <Bar share={(row.projectCount / projects.length) * 100} index={i} />
+                      {row.unverifiedCount > 0 ? (
+                        <span className="text-small text-fg-muted tabular-nums">
+                          {UNVERIFIED_BASIS}: {row.unverifiedCount}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          ))}
+        </div>
+        <MoreLink href={`${to("/burdel")}#coverage-signals`}>Дохио бүр хэдэн төсөлд тооцогдсоныг үзэх</MoreLink>
       </section>
 
       {/* Four ways into the district's projects, two abreast from 1024px. */}

@@ -154,15 +154,10 @@ export const CHAT = {
   },
 } as const;
 
-/**
- * The gap queue (components/pages/gaps-page.tsx) and the "send a document"
- * link. A gap is data the site does not have, never a finding: the wording
- * says "not recorded" or "not searched", never that something was not done.
- * Still to be reviewed by the team, like the rest of this file.
- */
 /** The project page's complaints section (components/project-complaints.tsx). */
 export const COMPLAINTS = {
   title: "Иргэний санал, гомдол",
+  officialTitle: "Тендерийн талаар албан ёсоор гаргасан гомдол",
   intro:
     "Энэ төслийн тендерийн талаар албан ёсоор гаргасан гомдлын бүртгэл. Гомдол гаргагчийн нэрийг бүртгэдэггүй; гомдол гарсан нь зөрчил байсан гэсэн нотолгоо биш.",
   noTender: "Энэ төсөлд тендер бүртгэгдээгүй тул гомдлын бүртгэлийг шалгах тендер алга.",
@@ -175,14 +170,43 @@ export const COMPLAINTS = {
     WITHDRAWN: "гомдлоо татсан",
     UNKNOWN: "шийдвэр нь бүртгэлд тодорхойгүй",
   },
-  sendTitle: "Танд хэлэх зүйл байна уу?",
-  sendText:
-    "Сайт сэтгэгдэл хадгалдаггүй, нийтэлдэггүй. Энэ төслийн талаарх мэдээлэл, баримтаа багт илгээвэл шалгаж, эх сурвалжтай нь бүртгэсний дараа л сайтад гарна.",
-  send: "Санал, мэдээлэл илгээх",
-  /** What the form's "item" field is prefilled with. */
-  formItem: "Санал, гомдол",
 } as const;
 
+/** What readers send about a project (components/report-form.tsx, lib/reports). */
+export const REPORTS = {
+  title: "Танд хэлэх зүйл байна уу?",
+  intro:
+    "Энэ төслийн талаар анзаарсан зүйлээ багт илгээнэ үү. Нэр, холбоо барих мэдээлэл асуухгүй. Таны бичсэн зүйл сайтад нийтлэгдэхгүй; баг шалгасны дараа зөвхөн асуудлын төрөл, тоо нь харагдана.",
+  open: "Гомдол, мэдээлэл илгээх",
+  issueLegend: "Ямар асуудал вэ?",
+  suggestedHint: "Энэ төслийн одоогийн байдалд тохирох сонголтыг эхэнд тавьсан.",
+  textLabel: "Дэлгэрэнгүй (заавал биш)",
+  textLabelOther: "Юу болсныг бичнэ үү",
+  textHint: "Хэзээ, хаана, юу харснаа бичвэл шалгахад тустай. Хүний нэр, утас, гэрийн хаяг бүү бичээрэй.",
+  send: "Илгээх",
+  sending: "Илгээж байна…",
+  cancel: "Болих",
+  sentTitle: "Баярлалаа, хүлээн авлаа.",
+  sentText: "Баг шалгасны дараа энэ асуудлын тоонд нэмэгдэнэ. Таны бичсэн зүйл нийтлэгдэхгүй.",
+  again: "Өөр асуудал илгээх",
+  errors: {
+    issue: "Асуудлын төрлөө сонгоно уу.",
+    "text-required": "«Бусад» сонгосон бол юу болсныг товч бичнэ үү.",
+    "text-long": "Бичвэр хэт урт байна. Товчилно уу.",
+    invalid: "Хуудсыг дахин ачаалаад илгээнэ үү.",
+    limit: "Өнөөдөр илгээх хязгаарт хүрлээ. Маргааш дахин илгээнэ үү.",
+    failed: "Илгээж чадсангүй. Түр хүлээгээд дахин оролдоно уу.",
+  },
+  countsTitle: "Иргэдийн мэдээлсэн асуудал",
+  countsNote: "Багийн хянасан мэдээллийн тоо. Иргэний мэдээлэл нь зөрчил байсан гэсэн нотолгоо биш.",
+} as const;
+
+/**
+ * The gap queue (components/pages/gaps-page.tsx) and the "send a document"
+ * link. A gap is data the site does not have, never a finding: the wording
+ * says "not recorded" or "not searched", never that something was not done.
+ * Still to be reviewed by the team, like the rest of this file.
+ */
 export const GAPS = {
   title: "Дутуу баримт",
   intro: "Төсөл бүрийн мөнгөний мөрөөс ямар баримт, мэдээлэл дутуу байгааг төсөвт өртөг ихтэйгээс нь эхлэн жагсаав.",

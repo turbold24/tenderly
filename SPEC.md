@@ -34,7 +34,9 @@ elegant.
 - Next.js (App Router, TypeScript strict), Tailwind, Prisma, PostgreSQL, zod,
   vitest, pnpm. One app, no separate backend.
 - No auth, no user tables, no admin UI, no cron/queues, no map or chart
-  library. No AI features other than the assistant (see "Assistant"), which
+  library. The one thing a reader can write is a report about a project
+  (see "Citizen reports"); it is anonymous and reviewed from the command
+  line. No AI features other than the assistant (see "Assistant"), which
   uses the Anthropic SDK and is off unless `ANTHROPIC_API_KEY` is set.
 - Rendering: dynamic server rendering for now. `pnpm build` must succeed with
   no reachable PostgreSQL database; verify this and document the actual
@@ -47,7 +49,8 @@ elegant.
 ## Data model (Prisma)
 
 Money is BigInt in MNT (tugrik). Companies only: never store data about
-private individuals.
+private individuals. A reader's report (CitizenReport) carries no name or
+contact, and its text is never shown.
 
 The sheet side of this model (tabs, columns, export rules) is the
 PM–developer contract in `docs/sheets.md`; `data/template/` holds each tab as
@@ -123,6 +126,13 @@ row may carry the PM's `notes?` (internal, never shown as a fact).
   districtCode, ref, amountMnt. One entry of the "what's new" list. The only
   table an import adds to instead of replacing; projectId is not a foreign
   key, because the project may be gone after a later import.
+- **CitizenReport**: projectId, issue, text?, status (NEW | REVIEWED |
+  REJECTED), createdAt, senderDay. What a reader sent through the form on a
+  project page. Not sheet data: an import never reads or clears it, and
+  projectId is not a foreign key, because an import deletes and recreates
+  every project. `issue` is a key of the catalogue in
+  `src/lib/reports/issues.ts`; `senderDay` is a keyed hash of the sender's
+  address and the day, kept only to cap reports per sender per day.
 
 ## Source provenance
 
@@ -438,6 +448,39 @@ nine district codes the import accepts.
   scope switcher: the country (on the national home), the city or one
   district. Clean, readable, mobile-first; no component library needed.
 
+## Citizen reports
+
+Any reader can tell the team about a problem with a project, from the
+"Иргэний санал, гомдол" section of its page. No account, no name, no
+contact.
+
+- **The form** (`src/components/report-form.tsx`). The reader picks one
+  issue from the catalogue (`src/lib/reports/issues.ts`) and may add up to
+  1,000 characters. Picking an issue fills the text box with a starter
+  sentence they can send as it is or change; "Бусад" needs their own words.
+- **Suggestions.** The whole catalogue is always offered. Its order comes
+  from the project: an issue that one of the project's FIRED signals points
+  at first, then one that fits its stage (budget only, at tender, under
+  contract, handed over), then the rest; "Бусад" last. A suggestion is a
+  head start, never a finding, and a starter sentence never names a company
+  or states a violation.
+- **Storing** (`src/lib/reports/action.ts`, a server action; `store.ts`).
+  A report is stored as NEW. The site's only write path.
+- **Keeping scripts out**, without a login or a puzzle: a hidden field
+  people never see, a minimum time between the form appearing and being
+  sent, one report per sender per project per issue per day, and five
+  reports per sender per day. A report that looks automated is answered
+  like a success and stored nowhere. The sender's address is never stored,
+  only a keyed hash of it with the date (`REPORT_HASH_KEY`, else
+  `DATABASE_URL`, as the key).
+- **Review** (`pnpm run reports`). The team reads NEW reports and accepts or
+  rejects each. There is no admin page.
+- **What the page shows.** Per issue, the number of REVIEWED reports, with
+  the note that a reader's report is not evidence of a violation. Never a
+  report's text, never NEW or REJECTED ones, and nothing when there are
+  none. Reports feed no signal, no risk index, no export and no assistant
+  answer.
+
 ## Assistant
 
 A panel on every page ("Өгөгдлөөс асуух") where a reader asks about the data
@@ -532,8 +575,10 @@ data, and any assistant beyond the one described under "Assistant".
 were added afterwards; see "Pages".)
 
 The gap queue's form link does not send anything on a reader's behalf: it
-opens a form the reader fills in and sends. A write route on the site, and
-reading the form's answers automatically, stay out of scope.
+opens a form the reader fills in and sends. Reading the form's answers
+automatically stays out of scope. The site's one write path is the report
+form (see "Citizen reports"); showing a report's text, replies, attachments
+and an admin page stay out of scope.
 
 ## Tests
 
@@ -554,6 +599,11 @@ coverage counts, the JSON export (round-trips as plain JSON, exact amounts),
 reading khoroo numbers from names, the gap queue (every kind of gap, the
 sort, a project with nothing missing left out, wording that never accuses)
 and the form link (off when unset, https only, exact prefill).
+
+Citizen reports: the catalogue (unique keys, only signals a project can
+have), the stage, the order of suggestions, validation (every refusal, the
+two automation checks), the sender key, and, in the database, the daily
+limits, counts of reviewed reports only, and a report surviving an import.
 
 ## Conventions
 

@@ -3,7 +3,8 @@
 // Shaped by the PM–developer sheet contract (docs/sheets.md) and the column
 // template in data/template/. All tables except ImportRun and ImportChange are
 // fully replaced by `pnpm run import <dir>`; ImportChange is the one table
-// an import only adds to.
+// an import only adds to. CitizenReport is not sheet data at all: readers
+// write it through the site and an import never touches it.
 //
 // Keys that appear in the Google Sheet (AdminUnit.code, SourceDocument.id,
 // Project.id, Tender.id) are the PM's stable text IDs; all other tables use
@@ -517,6 +518,37 @@ model ProjectRiskIndex {
   computedAt       DateTime
 
   project Project @relation(fields: [projectId], references: [id])
+}
+
+/// Where a reader's report stands. Only REVIEWED ones are counted on the page.
+enum CitizenReportStatus {
+  NEW
+  REVIEWED
+  REJECTED
+}
+
+/// What a reader told the team about a project through the form on its page
+/// (src/lib/reports). Not sheet data: an import never reads or clears it.
+/// Holds nothing that identifies the sender: no name, contact or address.
+model CitizenReport {
+  id        Int                 @id @default(autoincrement())
+  /// No relation on purpose: an import deletes and recreates every project.
+  projectId String
+  /// A key of the issue catalogue (src/lib/reports/issues.ts). Text, so the
+  /// catalogue can change without a migration.
+  issue     String
+  /// The reader's own words; null when they sent the suggested issue as is.
+  /// Never shown on the site.
+  text      String?
+  status    CitizenReportStatus @default(NEW)
+  createdAt DateTime            @default(now())
+  /// Keyed hash of the sender's address and the day, only to cap how many
+  /// reports one sender makes in a day. It changes every day and cannot be
+  /// turned back into an address.
+  senderDay String
+
+  @@index([projectId, status])
+  @@index([senderDay])
 }
 
 model ImportRun {

@@ -40,6 +40,7 @@ export function projectListItems(projects: ProjectRows) {
       // The import guarantees FOUND exactly when non-rejected rows exist.
       steps: [p.budgetLines.length > 0 ? "FOUND" : null, p.tenderSearchStatus, p.contractSearchStatus, p.progressSearchStatus],
       categories: SIGNAL_CATEGORIES.filter((c) => fired.has(c)),
+      rules: p.signals.map((s) => s.ruleId),
       headline: {
         label:
           headline && totalCost.length > 1
